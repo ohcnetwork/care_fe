@@ -1,8 +1,8 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 import {
   createReportViaApi,

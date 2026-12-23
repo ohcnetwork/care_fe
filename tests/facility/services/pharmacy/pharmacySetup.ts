@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import { createAccount } from "tests/helper/billing";
 import { createTestEncounter } from "tests/helper/encounter";
@@ -19,6 +18,7 @@ import {
 } from "tests/helper/pharmacy";
 import { guardRoute } from "tests/helper/route";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Setup for the pharmacy specs: a patient with an open encounter, medicines

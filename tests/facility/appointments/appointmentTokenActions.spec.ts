@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "tests/test";
 
 import { createPractitioner } from "tests/helper/appointments";
 import { guardRoute } from "tests/helper/route";

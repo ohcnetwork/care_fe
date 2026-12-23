@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import {
   createBillingSettingsFacility,
   discountCode,
@@ -7,6 +6,7 @@ import {
   setDiscountSettings,
 } from "tests/helper/billingSettings";
 import { expectToast } from "tests/helper/ui";
+import { expect, test, type Page } from "tests/test";
 
 /**
  * The facility's discount configuration: how many discounts apply to a charge

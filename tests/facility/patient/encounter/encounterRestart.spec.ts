@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { addHours } from "date-fns";
 import {
   createLifecycleEncounter,
@@ -13,6 +12,7 @@ import {
 } from "tests/facility/patient/encounter/encounterLifecycle";
 import { guardRoute } from "tests/helper/route";
 import { expectToast } from "tests/helper/ui";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

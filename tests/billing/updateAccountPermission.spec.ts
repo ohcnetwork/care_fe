@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import {
   accountEditButton,
   accountField,
@@ -16,6 +15,7 @@ import { inr } from "tests/helper/chargeItems";
 import { createTestPatient } from "tests/helper/patient";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 /**
  * Who can edit and rebalance an account (Can Update Account).

@@ -1,6 +1,6 @@
-import { expect, type Locator, type Page } from "@playwright/test";
 import { valueSetColumn } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { expect, type Locator, type Page } from "tests/test";
 
 /** Two `system-body-site-observation` codes, named as its search returns them. */
 export const BODY_SITES = [

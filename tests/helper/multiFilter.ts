@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "tests/test";
 
 export function selectedMultiFilterBar(page: Page, label: RegExp) {
   return page.getByRole("group", { name: label });

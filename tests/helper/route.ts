@@ -1,4 +1,4 @@
-import type { Route } from "@playwright/test";
+import type { Route } from "tests/test";
 
 /**
  * Errors a route handler gets when the page, its context or the fetched

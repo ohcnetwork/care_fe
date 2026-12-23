@@ -1,10 +1,10 @@
-import { expect, type Locator, Page } from "@playwright/test";
 import { format } from "date-fns";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, Page } from "tests/test";
 
 import type {
   ConsentCategory,

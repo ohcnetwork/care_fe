@@ -1,7 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
 import { openServiceLocation } from "tests/facility/services/helpers";
 import { listOrderDispenses } from "tests/helper/pharmacy";
 import { expectToast } from "tests/helper/ui";
+import { expect, type Page, test } from "tests/test";
 
 import {
   addMedicationPicker,

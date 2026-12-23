@@ -1,8 +1,8 @@
-import { expect, test } from "@playwright/test";
 import { setEncounterStatus } from "tests/helper/encounter";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   createReportViaApi,
@@ -104,19 +104,17 @@ test.describe("Enter diagnostic report results", () => {
 
     await test.step("A conclusion alone, or nothing, is not saved", async () => {
       await conclusion.fill("Conclusion without a result");
-      await expect(conclusion).toHaveText("Conclusion without a result");
       await saveResults.click();
       await expectAndDismissToast(
         page,
         "Cannot add conclusion without results",
       );
-      // The conclusion is a rich text editor: wait until it is empty before
-      // saving, or Save can still read the old conclusion and show the
-      // "conclusion without results" error again.
-      await expect(async () => {
-        await conclusion.clear();
-        await expect(conclusion).toHaveText("", { timeout: 1000 });
-      }).toPass();
+      // Clear it as a user does: the editor (Lexical) can put back text that
+      // locator.clear() removes from the page directly.
+      await conclusion.click();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.press("Backspace");
+      await expect(conclusion).toHaveText("");
       await saveResults.click();
       await expectAndDismissToast(page, "Please fill all results");
       const saved = await getDiagnosticReport(patientId, reportId);

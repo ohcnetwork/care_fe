@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
-import { expect, type APIRequestContext } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type APIRequestContext } from "tests/test";
 
 /** A code from a value set, as the API takes it. */
 export interface Coding {

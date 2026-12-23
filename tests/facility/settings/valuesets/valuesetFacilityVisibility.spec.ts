@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { facilityRootOrganizationId } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import {
@@ -8,6 +7,7 @@ import {
   shareFacilityValueSet,
 } from "tests/helper/valueSet";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   noValueSetsFound,

@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import {
   adminApiHeaders,
   apiBaseUrl,
@@ -9,6 +8,7 @@ import {
   setReferralStatus,
 } from "tests/helper/referrals";
 import { expectAndDismissToast } from "tests/helper/ui";
+import { expect, test } from "tests/test";
 
 import { expectCurrentStep, responsesSection } from "./referralUi";
 

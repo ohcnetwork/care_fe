@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import {
   getDispenseOrder,
   listOrderDispenses,
   payInvoiceInFull,
 } from "tests/helper/pharmacy";
 import { expectToast } from "tests/helper/ui";
+import { expect, test } from "tests/test";
 
 import {
   billPrescribedMedicine,

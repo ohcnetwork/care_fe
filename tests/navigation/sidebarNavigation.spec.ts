@@ -1,5 +1,3 @@
-import type { Page } from "@playwright/test";
-import { devices, expect, test } from "@playwright/test";
 import {
   createFacility,
   createHealthcareService,
@@ -14,6 +12,8 @@ import {
 import { facilityRootOrganizationId } from "tests/helper/roleUser";
 import { guardRoute } from "tests/helper/route";
 import { getFacilityId } from "tests/support/facilityId";
+import type { Page } from "tests/test";
+import { devices, expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

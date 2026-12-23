@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import {
   createServiceAccount,
   type ServiceAccount,
@@ -10,6 +9,7 @@ import {
 import { findMembership, pickRole } from "tests/helper/responsibility";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
+import { expect, test, type Page } from "tests/test";
 
 // Flow: "Change a service account's role or remove it", in a government
 // organization. Each test uses its own organization.

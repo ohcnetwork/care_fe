@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   checkVisibility,
   clearStringField,
@@ -13,6 +12,7 @@ import {
 import { questionBlock } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
 import { getQuestionnaireId } from "tests/support/questionnaireId";
+import { expect, test } from "tests/test";
 
 // Values that trigger (show) or keep safe (hide) dependent fields
 const EQUALS_TRIGGER = "Doctor"; // equals "Doctor" → dependents show

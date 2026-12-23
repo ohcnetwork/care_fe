@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { expect, Locator, Page, Request, test } from "@playwright/test";
 import { guardRoute } from "tests/helper/route";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, Locator, Page, Request, test } from "tests/test";
 
 import {
   ImmunizationPolicyRead,

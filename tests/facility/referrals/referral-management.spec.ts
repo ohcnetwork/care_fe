@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import {
   adminApiHeaders,
   apiBaseUrl,
@@ -7,6 +6,7 @@ import {
 import { createReferralFixture } from "tests/helper/referrals";
 import { guardRoute } from "tests/helper/route";
 import { expectAndDismissToast } from "tests/helper/ui";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

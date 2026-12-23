@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { guardRoute } from "tests/helper/route";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { expect, test } from "tests/test";
 
 import { Code } from "@/types/base/code/code";
 import { UserRead } from "@/types/user/user";
