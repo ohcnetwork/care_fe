@@ -67,6 +67,10 @@ test.describe("Manage patient tags", () => {
         tagPicker(page).getByRole("menuitemcheckbox", { name: tag.display }),
       ).toBeChecked();
       await page.keyboard.press("Escape");
+      // Removing the tag shows the same toast again: wait for this one to go.
+      await expect(
+        page.locator("li[data-sonner-toast]").filter({ hasText: TAGS_UPDATED }),
+      ).toHaveCount(0);
     });
 
     await test.step("The section and the header show the tag", async () => {

@@ -154,36 +154,37 @@ test.describe("Permissions matrix", () => {
       );
     }
     try {
-      let first: RolePage;
-      let second: RolePage;
-      for (let attempt = 1; ; attempt++) {
-        const firstResponse = rolePageResponse(page, 0);
-        await page.goto(MATRIX_PATH);
-        first = (await (await firstResponse).json()) as RolePage;
-        await expectMatrixFor(page, first.results);
+      const firstResponse = rolePageResponse(page, 0);
+      await page.goto(MATRIX_PATH);
+      const first = (await (await firstResponse).json()) as RolePage;
+      await expectMatrixFor(page, first.results);
 
-        const secondResponse = rolePageResponse(page, 15);
-        await page.getByRole("button", { name: "Go to page 2" }).click();
-        second = (await (await secondResponse).json()) as RolePage;
-        await expect(page).toHaveURL(/[?&]page=2(&|$)/);
-
-        // A role another spec adds in between moves the last role of page 1
-        // to page 2: when page 1 has changed, load both pages again.
-        const { results: nowFirst } = await apiRequest<RolePage>(
-          "/api/v1/role/?limit=15&offset=0",
-        );
-        const ids = (roles: RolePage["results"]) =>
-          roles.map((role) => role.id).join();
-        if (ids(nowFirst) === ids(first.results)) break;
-        expect(attempt, "other specs kept changing the roles").toBeLessThan(5);
-      }
+      const secondResponse = rolePageResponse(page, 15);
+      await page.getByRole("button", { name: "Go to page 2" }).click();
+      const second = (await (await secondResponse).json()) as RolePage;
+      await expect(page).toHaveURL(/[?&]page=2(&|$)/);
 
       await test.step("Page 2 lists other, older roles and their permissions", async () => {
         await expectMatrixFor(page, second.results);
+        // Other specs add roles meanwhile, which pushes the last roles of
+        // page 1 onto page 2. Roles are listed newest first and keep their
+        // order, so every role that page 2 adds is older than all of page 1.
         const firstIds = first.results.map((item) => item.id);
-        expect(
-          second.results.filter((item) => firstIds.includes(item.id)),
-        ).toHaveLength(0);
+        const added = second.results.filter(
+          (item) => !firstIds.includes(item.id),
+        );
+        expect(added.length).toBeGreaterThan(0);
+        const { results: newestFirst } = await apiRequest<RolePage>(
+          "/api/v1/role/?limit=100",
+        );
+        const position = new Map(
+          newestFirst.map((item, index) => [item.id, index]),
+        );
+        const listed = (ids: string[]) =>
+          ids.filter((id) => position.has(id)).map((id) => position.get(id)!);
+        const oldestOfFirst = Math.max(...listed(firstIds));
+        const newestAdded = Math.min(...listed(added.map((item) => item.id)));
+        expect(newestAdded).toBeGreaterThan(oldestOfFirst);
       });
     } finally {
       await deleteRoles(fillers.map((item) => item.id));

@@ -143,13 +143,15 @@ test.describe("Encounter class lists: default filters", () => {
 
     await test.step("The list asks only for visits created today", async () => {
       const params = new URL((await listRequest).url()).searchParams;
-      const after = new Date(params.get("created_date_after")!);
-      const before = new Date(params.get("created_date_before")!);
-      // From the start of today to its end.
-      expect(format(after, "yyyy-MM-dd HH:mm")).toBe(`${today} 00:00`);
-      const hours = (before.getTime() - after.getTime()) / 3_600_000;
-      expect(hours).toBeGreaterThan(23);
-      expect(hours).toBeLessThanOrEqual(24);
+      // From today's local midnight to tomorrow's. A local day is 23 or 25
+      // hours long when the clocks change, so compare the midnights.
+      const startOfToday = new Date(`${today}T00:00:00`);
+      const startOfTomorrow = new Date(startOfToday);
+      startOfTomorrow.setDate(startOfToday.getDate() + 1);
+      expect(params.get("created_date_after")).toBe(startOfToday.toISOString());
+      expect(params.get("created_date_before")).toBe(
+        startOfTomorrow.toISOString(),
+      );
     });
   });
 });

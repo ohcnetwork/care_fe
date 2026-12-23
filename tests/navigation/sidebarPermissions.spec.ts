@@ -81,17 +81,17 @@ test.describe("Facility sidebar by read permissions", () => {
   test("Billing is hidden for a role that reads no accounts, invoices or payments", async ({
     browser,
   }) => {
-    const user = await volunteerWithout(
-      READ_ACCOUNT,
-      READ_INVOICE,
-      READ_PAYMENT,
-    );
+    const user =
+      await test.step("Create a user whose role reads no billing", () =>
+        volunteerWithout(READ_ACCOUNT, READ_INVOICE, READ_PAYMENT));
 
-    await openFacility(browser, user, async (navigation) => {
-      await expect(billing(navigation)).toHaveCount(0);
-      for (const name of ["Accounts", "Invoices", "Payments"]) {
-        await expect(link(navigation, name)).toHaveCount(0);
-      }
+    await test.step("The sidebar has no Billing and no billing links", async () => {
+      await openFacility(browser, user, async (navigation) => {
+        await expect(billing(navigation)).toHaveCount(0);
+        for (const name of ["Accounts", "Invoices", "Payments"]) {
+          await expect(link(navigation, name)).toHaveCount(0);
+        }
+      });
     });
   });
 
@@ -104,15 +104,19 @@ test.describe("Facility sidebar by read permissions", () => {
     test(`Billing lists only ${shown.join(" and ")} for a role that reads only those`, async ({
       browser,
     }) => {
-      const user = await volunteerWithout(...removed);
+      const user =
+        await test.step(`Create a user whose role reads only ${shown.join(" and ")}`, () =>
+          volunteerWithout(...removed));
 
-      await openFacility(browser, user, async (navigation) => {
-        await billing(navigation).click();
-        for (const name of ["Accounts", "Invoices", "Payments"]) {
-          await expect(link(navigation, name)).toHaveCount(
-            shown.includes(name) ? 1 : 0,
-          );
-        }
+      await test.step(`Billing lists only ${shown.join(" and ")}`, async () => {
+        await openFacility(browser, user, async (navigation) => {
+          await billing(navigation).click();
+          for (const name of ["Accounts", "Invoices", "Payments"]) {
+            await expect(link(navigation, name)).toHaveCount(
+              shown.includes(name) ? 1 : 0,
+            );
+          }
+        });
       });
     });
   }

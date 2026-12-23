@@ -140,20 +140,23 @@ test.describe("Password reset with a phone number", () => {
   });
 
   test("Back to email reset opens the username form", async ({ page }) => {
-    await openPhoneReset(page);
+    await test.step("From the phone reset, click Back to email reset", async () => {
+      await openPhoneReset(page);
+      await card(page, "Reset using phone number")
+        .getByRole("button", { name: "Back to email reset", exact: true })
+        .click();
+    });
 
-    await card(page, "Reset using phone number")
-      .getByRole("button", { name: "Back to email reset", exact: true })
-      .click();
-
-    const usernameForm = card(page, "Forgot password?");
-    await expect(usernameForm).toBeVisible();
-    await expect(
-      usernameForm.getByRole("textbox", { name: "Username", exact: true }),
-    ).toBeVisible();
-    await expect(
-      usernameForm.getByRole("button", { name: "Send Reset Link" }),
-    ).toBeVisible();
-    await expect(card(page, "Reset using phone number")).toBeHidden();
+    await test.step("The username form replaces the phone reset", async () => {
+      const usernameForm = card(page, "Forgot password?");
+      await expect(usernameForm).toBeVisible();
+      await expect(
+        usernameForm.getByRole("textbox", { name: "Username", exact: true }),
+      ).toBeVisible();
+      await expect(
+        usernameForm.getByRole("button", { name: "Send Reset Link" }),
+      ).toBeVisible();
+      await expect(card(page, "Reset using phone number")).toBeHidden();
+    });
   });
 });

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { devices, expect, test } from "@playwright/test";
 import {
   createFacility,
@@ -15,6 +15,21 @@ import { facilityRootOrganizationId } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
+
+/**
+ * `route.fetch()` for a GET the test rewrites. The backend can close a
+ * kept-alive connection just as it is reused ("socket hang up", ECONNRESET);
+ * a GET is safe to send again.
+ */
+async function fetchGet(route: Route) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await route.fetch();
+    } catch (error) {
+      if (attempt >= 3 || !String(error).includes("ECONNRESET")) throw error;
+    }
+  }
+}
 
 function sidebar(page: Page) {
   return page.locator('[data-sidebar="sidebar"]');
@@ -204,7 +219,7 @@ test.describe("Shared workspace navigation", () => {
     let savedEncounterList: unknown = {};
     let failSaves = false;
     await page.route("**/api/v1/users/getcurrentuser/", async (route) => {
-      const response = await route.fetch();
+      const response = await fetchGet(route);
       const user = await response.json();
       await route.fulfill({
         response,
@@ -858,12 +873,12 @@ test.describe("Shared workspace navigation", () => {
   }) => {
     // Restrict read responses in this browser only; no role or fixture is changed.
     await page.route("**/api/v1/users/getcurrentuser/", async (route) => {
-      const response = await route.fetch();
+      const response = await fetchGet(route);
       const user = await response.json();
       await route.fulfill({ response, json: { ...user, is_superuser: false } });
     });
     await page.route(`**/api/v1${facilityPath}/`, async (route) => {
-      const response = await route.fetch();
+      const response = await fetchGet(route);
       const facility = await response.json();
       const hiddenPermissions = new Set([
         "can_list_booking",

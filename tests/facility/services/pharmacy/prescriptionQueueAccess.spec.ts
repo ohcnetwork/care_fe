@@ -44,14 +44,20 @@ test.describe("Who can see the prescription queue", () => {
           new URL(response.url()).pathname ===
           `/api/v1/facility/${patient.facilityId}/medication_prescription/summary/`,
       );
-      await openQueue(page, patient);
-      expect((await summary).status()).toBe(403);
-      await expectToast(
-        page,
-        "You do not have permission to view this facility",
-      );
-      await expect(queueRows(page)).toHaveCount(0);
-      await expect(page.getByText(patient.name)).toHaveCount(0);
+
+      await test.step("Open the Pharmacy's prescription queue", async () => {
+        await openQueue(page, patient);
+      });
+
+      await test.step("The queue is refused and lists no prescriptions", async () => {
+        expect((await summary).status()).toBe(403);
+        await expectToast(
+          page,
+          "You do not have permission to view this facility",
+        );
+        await expect(queueRows(page)).toHaveCount(0);
+        await expect(page.getByText(patient.name)).toHaveCount(0);
+      });
     });
   });
 

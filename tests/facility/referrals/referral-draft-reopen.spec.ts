@@ -110,7 +110,7 @@ test.describe("A doctor moves a referral back to draft or reopens it", () => {
       exact: true,
     });
     try {
-      await test.step("A completed referral offers no new response", async () => {
+      await test.step("A completed referral takes a response but can't be completed from it", async () => {
         await page.goto(referral.path);
         await expectCurrentStep(page, "Completed");
         await expect(
@@ -118,12 +118,19 @@ test.describe("A doctor moves a referral back to draft or reopens it", () => {
             exact: true,
           }),
         ).toBeVisible();
+        // A user who can write the referral may still add a response.
+        await responsesSection(page)
+          .getByRole("link", { name: "Add response", exact: true })
+          .click();
+        await expect(page).toHaveURL(
+          (url) => url.pathname === `${referral.path}/respond`,
+        );
         await expect(
-          responsesSection(page).getByRole("link", {
-            name: "Add response",
-            exact: true,
-          }),
-        ).toHaveCount(0);
+          page.getByRole("button", { name: "Save response", exact: true }),
+        ).toBeVisible();
+        await expect(saveAndComplete).toHaveCount(0);
+        await page.goto(referral.path);
+        await expectCurrentStep(page, "Completed");
       });
 
       await confirmStatusAction(page, "Reopen referral", "In progress");

@@ -185,6 +185,11 @@ test("an order from a definition with one location lists on that room's Service 
       await expect(
         page.getByRole("heading", { name: "Service Requests", level: 1 }),
       ).toBeVisible();
+      // The heading shows while the list still loads; its empty state only
+      // once the list has loaded.
+      await expect(
+        page.getByText("No service requests found", { exact: true }),
+      ).toBeVisible();
       await expect(requestRow(page)).toHaveCount(0);
       await expect(page.getByText(title)).toHaveCount(0);
     });

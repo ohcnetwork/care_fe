@@ -114,16 +114,27 @@ test.describe("Add Facility from a government organization", () => {
     const name = `E2E Leaf Facility ${faker.string.alphanumeric(8)}`;
     const district = await testDistrict();
     const area = await createArea({ parent: district.id });
-    await openAddFacility(page, area.id);
-    await expect(areaLevels(page)).toHaveText([
-      "Kerala",
-      district.name,
-      area.name,
-    ]);
 
-    await fillRequiredFields(page, name);
-    await sheet(page).getByRole("button", { name: "Create Facility" }).click();
-    await expect(page.getByText("Facility created successfully")).toBeVisible();
-    await expect.poll(async () => (await facilitiesNamed(name)).length).toBe(1);
+    await test.step("Add New Facility opens with the area filled in", async () => {
+      await openAddFacility(page, area.id);
+      await expect(areaLevels(page)).toHaveText([
+        "Kerala",
+        district.name,
+        area.name,
+      ]);
+    });
+
+    await test.step("With the other fields filled, the facility is created", async () => {
+      await fillRequiredFields(page, name);
+      await sheet(page)
+        .getByRole("button", { name: "Create Facility" })
+        .click();
+      await expect(
+        page.getByText("Facility created successfully"),
+      ).toBeVisible();
+      await expect
+        .poll(async () => (await facilitiesNamed(name)).length)
+        .toBe(1);
+    });
   });
 });

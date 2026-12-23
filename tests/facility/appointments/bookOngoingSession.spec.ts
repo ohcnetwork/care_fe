@@ -82,7 +82,6 @@ test("today's running session lists only slots that have not ended, marks the ru
     now < 95 || now >= 23 * 60,
     "The session must start and end on today's date in the facility",
   );
-  await awayFromSlotEnd();
   const facilityId = getFacilityId();
   const practitioner = await createPractitioner();
   // The session began an hour (and up to half an hour more) ago, and runs
@@ -102,25 +101,26 @@ test("today's running session lists only slots that have not ended, marks the ru
   expect(
     await getSlots(request, schedule, today, { scheduleId: schedule.id }),
   ).not.toHaveLength(0);
-  const running = asTime(runningSlotStart());
+  const patientId = await createTestPatient("Book Live Slot");
+  const patient = await readPatient(request, patientId);
+
+  // With the setup done, make sure the running slot has two minutes left,
+  // then read it once: the expected slots all come from this moment.
+  await awayFromSlotEnd();
+  const runningStart = runningSlotStart();
+  const running = asTime(runningStart);
   const ended: string[] = [];
-  for (
-    let start = sessionStart;
-    start < runningSlotStart();
-    start += SLOT_MINUTES
-  )
+  for (let start = sessionStart; start < runningStart; start += SLOT_MINUTES)
     ended.push(asTime(start));
   const upcoming: string[] = [];
   for (
-    let start = runningSlotStart() + SLOT_MINUTES;
+    let start = runningStart + SLOT_MINUTES;
     start < sessionEnd;
     start += SLOT_MINUTES
   )
     upcoming.push(asTime(start));
   expect(ended.length).toBeGreaterThanOrEqual(2);
 
-  const patientId = await createTestPatient("Book Live Slot");
-  const patient = await readPatient(request, patientId);
   await page.goto(patientHomePath(facilityId, { id: patientId, ...patient }));
   await page.getByRole("button", { name: /Schedule Appointment$/ }).click();
   const sheet = bookingSheet(page);

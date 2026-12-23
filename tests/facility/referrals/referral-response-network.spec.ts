@@ -89,6 +89,18 @@ test("a response saved just before the network drops is completed once, without 
     await test.step("Back online, Check saved responses finds the saved response", async () => {
       await context.setOffline(false);
       await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true);
+      // Finding the saved response completes the referral on its own. Fail
+      // that first completion so the manual Complete referral path runs.
+      let completions = 0;
+      await page.route(
+        (url) => url.pathname === `/api/v1/referral/${fixture.referralId}/`,
+        async (route) => {
+          if (route.request().method() !== "PATCH") return route.continue();
+          completions++;
+          if (completions === 1) return route.abort("connectionreset");
+          return route.continue();
+        },
+      );
       await checkSaved.click();
       await expect(
         page.getByText(
@@ -96,6 +108,12 @@ test("a response saved just before the network drops is completed once, without 
           { exact: true },
         ),
       ).toBeVisible();
+      // The automatic completion was tried and failed; nothing changed.
+      await expect.poll(() => completions).toBe(1);
+      await expect(
+        page.getByRole("button", { name: "Complete referral", exact: true }),
+      ).toBeEnabled();
+      expect((await readReferral()).status).toBe("in_progress");
     });
 
     await test.step("Complete referral completes it with one response", async () => {

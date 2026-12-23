@@ -12,6 +12,7 @@ import {
   gotoPaymentPage,
   paymentRadio,
   selectPaymentLocation,
+  submitPaymentSheet,
 } from "tests/helper/payments";
 import { completeOrder } from "tests/helper/pharmacy";
 
@@ -55,23 +56,14 @@ test("a credit note settles the refund invoice of a medication return", async ({
 
   await test.step("Record a cash refund", async () => {
     await selectPaymentLocation(page, sheet);
-    await expect(async () => {
+    await submitPaymentSheet(page, record, async () => {
       // A checked radio ignores a click; pick others first, in case the
       // form reset after loading.
       await paymentRadio(sheet, "payment-method", "ddpo").click();
       await paymentRadio(sheet, "payment-method", "cash").click();
       await paymentRadio(sheet, "payment-type", "advance").click();
       await paymentRadio(sheet, "payment-type", "payment").click();
-      const posted = page.waitForResponse(
-        (response) =>
-          response.request().method() === "POST" &&
-          new URL(response.url()).pathname.endsWith("/payment_reconciliation/"),
-        { timeout: 5_000 },
-      );
-      await record.click();
-      const response = await posted;
-      expect(response.ok(), await response.text()).toBe(true);
-    }).toPass({ timeout: 30_000 });
+    });
     await expect(
       sheet.getByText("Credit Note Recorded Successfully!"),
     ).toBeVisible();

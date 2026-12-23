@@ -85,15 +85,18 @@ test.describe("Observation charts: the starting time window", () => {
       const path = await encounterWithPulse(encounterClass, 4, "76");
       const { context, page } = await newSignedInPage(browser, doctor);
       try {
-        await openCharts(page, path);
-        await expectWindow(page, "This encounter");
-        await expect(
-          chartCard(page, "Pulse").getByRole("group", {
-            name: /^Pulse: 1 readings, latest 76 bpm/,
-          }),
-        ).toBeVisible();
-        await expect(page.getByText(AUTO_7D)).toHaveCount(0);
-        await expect(page.getByText(AUTO_ALL)).toHaveCount(0);
+        await test.step("Open the charts", () => openCharts(page, path));
+
+        await test.step("The window is This encounter, with the reading", async () => {
+          await expectWindow(page, "This encounter");
+          await expect(
+            chartCard(page, "Pulse").getByRole("group", {
+              name: /^Pulse: 1 readings, latest 76 bpm/,
+            }),
+          ).toBeVisible();
+          await expect(page.getByText(AUTO_7D)).toHaveCount(0);
+          await expect(page.getByText(AUTO_ALL)).toHaveCount(0);
+        });
       } finally {
         await context.close();
       }
@@ -106,14 +109,17 @@ test.describe("Observation charts: the starting time window", () => {
     const path = await encounterWithPulse("amb", 4, "82");
     const { context, page } = await newSignedInPage(browser, doctor);
     try {
-      await openCharts(page, path);
-      await expectWindow(page, "7 days");
-      await expect(page.getByText(AUTO_7D, { exact: true })).toBeVisible();
-      await expect(
-        chartCard(page, "Pulse").getByRole("group", {
-          name: /^Pulse: 1 readings, latest 82 bpm/,
-        }),
-      ).toBeVisible();
+      await test.step("Open the charts", () => openCharts(page, path));
+
+      await test.step("The window is 7 days, with the reading", async () => {
+        await expectWindow(page, "7 days");
+        await expect(page.getByText(AUTO_7D, { exact: true })).toBeVisible();
+        await expect(
+          chartCard(page, "Pulse").getByRole("group", {
+            name: /^Pulse: 1 readings, latest 82 bpm/,
+          }),
+        ).toBeVisible();
+      });
     } finally {
       await context.close();
     }
@@ -125,14 +131,17 @@ test.describe("Observation charts: the starting time window", () => {
     const path = await encounterWithPulse("amb", 10, "88");
     const { context, page } = await newSignedInPage(browser, doctor);
     try {
-      await openCharts(page, path);
-      await expectWindow(page, "All");
-      await expect(page.getByText(AUTO_ALL, { exact: true })).toBeVisible();
-      await expect(
-        chartCard(page, "Pulse").getByRole("group", {
-          name: /^Pulse: 1 readings, latest 88 bpm/,
-        }),
-      ).toBeVisible();
+      await test.step("Open the charts", () => openCharts(page, path));
+
+      await test.step("The window is All, with the reading", async () => {
+        await expectWindow(page, "All");
+        await expect(page.getByText(AUTO_ALL, { exact: true })).toBeVisible();
+        await expect(
+          chartCard(page, "Pulse").getByRole("group", {
+            name: /^Pulse: 1 readings, latest 88 bpm/,
+          }),
+        ).toBeVisible();
+      });
     } finally {
       await context.close();
     }

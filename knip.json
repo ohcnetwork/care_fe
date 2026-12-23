@@ -24,6 +24,8 @@
     "tests/fixtures/plugin/remoteEntry.js",
     "tests/fixtures/plugin/registeredGroupRemoteEntry.js",
     "tests/fixtures/plugin/slotsRemoteEntry.js",
+    "tests/fixtures/plugin/clinicalAppRemoteEntry.js",
+    "tests/fixtures/plugin/navItemsRemoteEntry.js",
     "tests/fixtures/date-range-picker/main.tsx",
     "tests/fixtures/date-picker-single/main.tsx",
     "tests/fixtures/diagnosis-order/main.tsx",

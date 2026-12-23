@@ -88,22 +88,26 @@ async function createEncounterFromPatientHome(page: Page, patientId: string) {
     await selectFirstAvailableDepartment(page, dialog);
   }
   const locked = "Encounter creation failed, try again after a while";
-  let id = "";
-  await expect(async () => {
+  const submit = async () => {
     const created = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === "/api/v1/encounter/" &&
         response.request().method() === "POST",
     );
     await dialog.getByRole("button", { name: "Create Encounter" }).click();
-    const response = await created;
-    if (!response.ok() && (await response.text()).includes(locked)) {
-      await expectAndDismissToast(page, locked);
-      throw new Error(locked);
-    }
-    expect(response.status()).toBe(200);
-    id = ((await response.json()) as { id: string }).id;
-  }).toPass({ intervals: [500, 1_000, 2_000], timeout: 30_000 });
+    return created;
+  };
+  // Only the lock refusal is sent again; it changed nothing. Any other
+  // response is the result.
+  let response = await submit();
+  for (const delay of [500, 1_000, 2_000, 4_000, 4_000]) {
+    if (response.ok() || !(await response.text()).includes(locked)) break;
+    await expectAndDismissToast(page, locked);
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    response = await submit();
+  }
+  expect(response.status(), await response.text()).toBe(200);
+  const { id } = (await response.json()) as { id: string };
   await expect(page.getByText("Encounter created successfully")).toBeVisible();
   return id;
 }

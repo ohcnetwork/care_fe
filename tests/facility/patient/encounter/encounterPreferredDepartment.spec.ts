@@ -190,17 +190,20 @@ test.describe("Preferred encounter department", () => {
     const patientId = await createTestPatient("Sole Dept");
     const { context, page } = await newNurse(browser, [department]);
     try {
-      const dialog = await openEncounterForm(page, patientId);
-      await expect(departmentCards(dialog)).toHaveCount(1);
-      await expect(departmentCards(dialog)).toContainText(department.name);
-      // It is preselected, not preferred.
-      await expect(
-        departmentCards(dialog).getByRole("button", {
-          name: "Mark as preferred",
-          exact: true,
-        }),
-      ).toBeVisible();
-      await cancelEncounterForm(page);
+      const dialog = await test.step("Open the encounter form", () =>
+        openEncounterForm(page, patientId));
+
+      await test.step("Her one department is preselected, not preferred", async () => {
+        await expect(departmentCards(dialog)).toHaveCount(1);
+        await expect(departmentCards(dialog)).toContainText(department.name);
+        await expect(
+          departmentCards(dialog).getByRole("button", {
+            name: "Mark as preferred",
+            exact: true,
+          }),
+        ).toBeVisible();
+        await cancelEncounterForm(page);
+      });
     } finally {
       await context.close();
     }

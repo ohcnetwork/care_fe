@@ -1,5 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
+import {
+  expect,
+  type Page,
+  type Request,
+  type Response,
+  test,
+} from "@playwright/test";
 import { createAccount } from "tests/helper/billing";
 import type { SeededStock } from "tests/helper/inventory";
 import { TABLET } from "tests/helper/medication";
@@ -49,6 +55,27 @@ const DOSE_RANGE_INSTRUCTION = {
 };
 
 /**
+ * The response to the invoice that billing creates last, after the
+ * dispenses. retryLockedBillingWrites may send its lock-refused writes again
+ * first, so it can come well after the click; the test timeout bounds it.
+ */
+function billingInvoiceResponse(page: Page, facilityId: string) {
+  return new Promise<Response | null>((resolve) => {
+    const onRequest = (request: Request) => {
+      if (
+        request.method() !== "POST" ||
+        new URL(request.url()).pathname !==
+          `/api/v1/facility/${facilityId}/invoice/`
+      )
+        return;
+      page.off("request", onRequest);
+      resolve(request.response());
+    };
+    page.on("request", onRequest);
+  });
+}
+
+/**
  * A medicine's line on the bill: its grid cells, wrapped in a
  * `display: contents` element.
  */
@@ -85,6 +112,8 @@ test.describe("Lots the bill picks from the dosage", () => {
   test("only a countable dose gets a lot; the others need one picked", async ({
     page,
   }) => {
+    // Seeds three stocked medicines and their prescriptions before billing.
+    test.slow();
     const patient = await createPharmacyPatient();
     await createAccount(patient.facilityId, patient.id, {
       name: `E2E Pharmacy account ${faker.string.alphanumeric(8)}`,
@@ -152,12 +181,11 @@ test.describe("Lots the bill picks from the dosage", () => {
 
     await test.step("With lots for all, the three are billed with their quantities", async () => {
       await pickLot(page, ranged, "6");
+      const invoiced = billingInvoiceResponse(page, patient.facilityId);
       await billSelected.click();
-      // Three medicines in one batch, each refused write sent again by
-      // retryLockedBillingWrites: under load this can take over 10s.
-      await expectToast(page, "Medications billed successfully", {
-        timeout: 30_000,
-      });
+      const invoice = await invoiced;
+      expect(invoice?.ok(), await invoice?.text()).toBe(true);
+      await expectToast(page, "Medications billed successfully");
       await page.waitForURL(
         new RegExp(
           `/locations/${patient.pharmacy.id}/medication_dispense/order/[0-9a-f-]{36}`,

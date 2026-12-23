@@ -35,29 +35,43 @@ async function hoverAge(page: Page, shown: string) {
 }
 
 test.describe("Patient age in the profile header", () => {
+  // The header counts the age in the browser's time zone; the dates below
+  // are days in India.
+  test.use({ timezoneId: "Asia/Kolkata" });
+
   test.beforeEach(async ({ page }) => {
-    await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00`));
+    await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00+05:30`));
   });
 
   for (const { dateOfBirth, shown, breakdown } of AGES) {
     test(`a patient born ${dateOfBirth} is ${shown} on ${TODAY}`, async ({
       page,
     }) => {
-      const patient = await createSeededPatient({ dateOfBirth });
-      await openProfile(page, patient.id, patient.name);
-      const tooltip = await hoverAge(page, shown);
-      await expect(tooltip).toHaveText(breakdown);
+      await test.step("Open the patient's profile", async () => {
+        const patient = await createSeededPatient({ dateOfBirth });
+        await openProfile(page, patient.id, patient.name);
+      });
+
+      await test.step(`The header shows ${shown}, and hovering it the full age`, async () => {
+        const tooltip = await hoverAge(page, shown);
+        await expect(tooltip).toHaveText(breakdown);
+      });
     });
   }
 
   test("a deceased patient's age is their age at death", async ({ page }) => {
-    // Born 15 Jan 1990, died 5 Mar 2024 (at noon in India).
-    const patient = await createSeededPatient({
-      dateOfBirth: "1990-01-15",
-      deceasedDatetime: "2024-03-05T06:30:00Z",
+    await test.step("Open the profile of a patient who has died", async () => {
+      // Born 15 Jan 1990, died 5 Mar 2024 (at noon in India).
+      const patient = await createSeededPatient({
+        dateOfBirth: "1990-01-15",
+        deceasedDatetime: "2024-03-05T06:30:00Z",
+      });
+      await openProfile(page, patient.id, patient.name);
     });
-    await openProfile(page, patient.id, patient.name);
-    const tooltip = await hoverAge(page, "34y");
-    await expect(tooltip).toHaveText("34 years, 1 month, 19 days");
+
+    await test.step("The header shows the age at death", async () => {
+      const tooltip = await hoverAge(page, "34y");
+      await expect(tooltip).toHaveText("34 years, 1 month, 19 days");
+    });
   });
 });

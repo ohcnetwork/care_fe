@@ -38,6 +38,13 @@ import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
+/**
+ * The edit window the app was built with, in minutes
+ * (REACT_QUESTIONNAIRE_RESPONSE_EDIT_WINDOW_MINUTES, 120 by default).
+ */
+const EDIT_WINDOW_MINUTES =
+  Number(process.env.REACT_QUESTIONNAIRE_RESPONSE_EDIT_WINDOW_MINUTES) || 120;
+
 const AMENDING = "Amending a submitted response";
 const SKIPPED_ONE =
   "1 saved answer could not be carried over because its question has changed or can't be edited on this form.";
@@ -338,9 +345,9 @@ test.describe("The edit window of a response, as a doctor", () => {
     try {
       // The backend stamps a response with the time it is filed, so the
       // response cannot be made older; the browser's clock moves past the
-      // 120-minute window instead.
+      // edit window instead.
       await page.clock.install({
-        time: new Date(Date.now() + 121 * 60 * 1000),
+        time: new Date(Date.now() + (EDIT_WINDOW_MINUTES + 5) * 60 * 1000),
       });
       await page.goto(
         `${patientPath(patientId)}/encounter/${encounterId}/responses`,

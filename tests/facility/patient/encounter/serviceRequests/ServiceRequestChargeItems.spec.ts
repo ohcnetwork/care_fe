@@ -139,14 +139,19 @@ test.describe("Charge items of a service request", () => {
     await completeServiceRequestViaApi(facilityId, order.id);
     const card = requestCard(page, order.title);
 
-    await openServiceRequest(page, order);
-    await expect(card.getByText("Completed", { exact: true })).toBeVisible();
-    await expect(
-      card.getByRole("button", { name: "1 Charge Item", exact: true }),
-    ).toBeVisible();
-    await expect(
-      card.getByRole("button", { name: /^Add Charge Items/ }),
-    ).toHaveCount(0);
+    await test.step("Open the completed request", async () => {
+      await openServiceRequest(page, order);
+      await expect(card.getByText("Completed", { exact: true })).toBeVisible();
+    });
+
+    await test.step("It lists its charge item but offers no Add Charge Items", async () => {
+      await expect(
+        card.getByRole("button", { name: "1 Charge Item", exact: true }),
+      ).toBeVisible();
+      await expect(
+        card.getByRole("button", { name: /^Add Charge Items/ }),
+      ).toHaveCount(0);
+    });
   });
 
   test("the header line counts the items and their total, and shows Paid once the invoice is paid", async ({
