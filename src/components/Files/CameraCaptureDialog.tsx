@@ -50,6 +50,9 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     lastUsedCameraDeviceIdAtom,
   );
   const webRef = useRef<Webcam>(null);
+  // Saving a photo finishes after its preview shows. Retake and Close
+  // discard the photo, so they invalidate a save that is still running.
+  const captureIdRef = useRef(0);
 
   const videoConstraints =
     isLaptopScreen && selectedDeviceId
@@ -92,11 +95,12 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
 
   const captureImage = () => {
     if (!webRef.current) return;
+    const captureId = ++captureIdRef.current;
     const screenshot = webRef.current.getScreenshot();
     setPreviewImage(screenshot);
     const canvas = webRef.current.getCanvas();
     canvas?.toBlob((blob: Blob | null) => {
-      if (!blob) return;
+      if (!blob || captureId !== captureIdRef.current) return;
       const extension = blob.type.split("/").pop();
       const myFile = new File([blob], `capture.${extension}`, {
         type: blob.type,
@@ -120,6 +124,7 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
   }, [open, cameraFacingMode]);
 
   const handleClose = () => {
+    captureIdRef.current += 1;
     setPreviewImage(null);
     onResetCapture();
     setPreview?.(false);
@@ -128,7 +133,11 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    // Escape (or any other dismissal) discards the photo, as Close does.
+    <Sheet
+      open={open}
+      onOpenChange={(isOpen) => (isOpen ? onOpenChange(true) : handleClose())}
+    >
       <SheetContent
         side="bottom"
         className="[&>button:first-of-type]:hidden h-[100vh] w-full p-0"
@@ -276,6 +285,7 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
                   <Button
                     variant="secondary"
                     onClick={() => {
+                      captureIdRef.current += 1;
                       setPreviewImage(null);
                       onResetCapture();
                       setPreview?.(false);
