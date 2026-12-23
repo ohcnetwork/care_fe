@@ -842,23 +842,17 @@ test.describe("Diagnostic report review", () => {
       toolbar.getByRole("button", { name: "Undo", exact: true }),
     ).toBeEnabled();
     await formatting.click();
-    const highlight = page.getByRole("menuitemcheckbox", {
-      name: "Highlight",
-      exact: true,
-    });
-    await highlight.click();
-    // A click that lands while the menu is still placing itself can be
-    // missed: the menu then stays open with Highlight off. Click it again.
-    const menuClosed = await expect(page.getByRole("menu"))
-      .toHaveCount(0, { timeout: 3000 })
-      .then(
-        () => true,
-        () => false,
-      );
-    if (!menuClosed) {
-      await expect(highlight).toHaveAttribute("aria-checked", "false");
-      await highlight.click();
-    }
+    // Let the menu finish opening (it zooms in) before choosing from it.
+    const menu = page.getByRole("menu");
+    await expect(menu).toHaveAttribute("data-open");
+    await menu.evaluate((element) =>
+      Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      ),
+    );
+    await page
+      .getByRole("menuitemcheckbox", { name: "Highlight", exact: true })
+      .click();
     await expect(page.getByRole("menu")).toHaveCount(0);
     await textStyle.press("Enter");
     await page

@@ -413,6 +413,13 @@ test.describe("Encounter navigation", () => {
         await page.goto(
           `${patientPath}/encounter/${primaryEncounterId}/updates`,
         );
+        // On a phone the failure's toast covers Back, and stays while the
+        // pointer is over it, so let it close first.
+        await expect(
+          page.locator('li[data-sonner-toast][data-type="error"]').first(),
+        ).toBeVisible();
+        await page.mouse.move(0, (page.viewportSize()?.height ?? 900) - 1);
+        await expect(page.locator("li[data-sonner-toast]")).toHaveCount(0);
         // No sidebar or header on this route, so Back is the only way out.
         await page.getByRole("button", { name: "Back", exact: true }).click();
         await expect(page).toHaveURL((url) => url.pathname === patientPath);
@@ -1012,28 +1019,34 @@ test.describe("Encounter tab links", () => {
       loaded("/api/v1/workspace/"),
     ]);
 
-    await page.goto(
-      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/medicines`,
-    );
-
-    await test.step("While the patient loads, the page stays on the tab", async () => {
-      await encounterAndWorkspaces;
-      // Let the page render what those responses changed.
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) =>
-            requestAnimationFrame(() => setTimeout(resolve, 0)),
-          ),
+    try {
+      await page.goto(
+        `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/medicines`,
       );
-      await expect(page).toHaveURL(/\/encounter\/[^/]+\/medicines$/);
-    });
 
-    await test.step("Once the patient loads, the Medications tab opens", async () => {
+      await test.step("While the patient loads, the page stays on the tab", async () => {
+        await encounterAndWorkspaces;
+        // Let the page render what those responses changed.
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => setTimeout(resolve, 0)),
+            ),
+        );
+        await expect(page).toHaveURL(/\/encounter\/[^/]+\/medicines$/);
+      });
+
+      await test.step("Once the patient loads, the Medications tab opens", async () => {
+        releasePatient();
+        await expect(
+          page.getByRole("tab", { name: "Medications" }),
+        ).toHaveAttribute("aria-selected", "true");
+        await expect(page).toHaveURL(/\/encounter\/[^/]+\/medicines$/);
+      });
+    } finally {
+      // The route handler waits for this; a failed check must not leave it
+      // waiting until the test times out.
       releasePatient();
-      await expect(
-        page.getByRole("tab", { name: "Medications" }),
-      ).toHaveAttribute("aria-selected", "true");
-      await expect(page).toHaveURL(/\/encounter\/[^/]+\/medicines$/);
-    });
+    }
   });
 });
