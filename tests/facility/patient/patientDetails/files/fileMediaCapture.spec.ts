@@ -131,33 +131,44 @@ async function trackCameraStreams(page: Page) {
 
 /**
  * Once {@link startHoldingDeviceLists} is called, keeps the page's device
- * lists (`enumerateDevices`) until {@link releaseDeviceLists}, as on a slow
- * device, so a test can close the camera while it is still starting.
+ * lists (`enumerateDevices`) until they are released, as on a slow device, so
+ * a test can close the camera while it is still starting. Released with
+ * `fail`, the lists fail instead.
  */
 async function holdDeviceLists(page: Page) {
   await page.addInitScript(() => {
     let holding = false;
-    const held: (() => void)[] = [];
+    const held: ((fail: boolean) => void)[] = [];
     const devices = navigator.mediaDevices;
     const enumerateDevices = devices.enumerateDevices.bind(devices);
     devices.enumerateDevices = () =>
       holding
-        ? new Promise((resolve) => held.push(() => resolve(enumerateDevices())))
+        ? new Promise((resolve, reject) =>
+            held.push((fail) =>
+              fail
+                ? reject(new DOMException("No devices", "AbortError"))
+                : resolve(enumerateDevices()),
+            ),
+          )
         : enumerateDevices();
     Object.assign(window, {
       deviceLists: {
         hold: () => (holding = true),
         held: () => held.length,
-        release: () => {
+        release: (fail: boolean) => {
           holding = false;
-          held.splice(0).forEach((release) => release());
+          held.splice(0).forEach((release) => release(fail));
         },
       },
     });
   });
 }
 
-type DeviceLists = { hold(): void; held(): number; release(): void };
+type DeviceLists = {
+  hold(): void;
+  held(): number;
+  release(fail: boolean): void;
+};
 const deviceLists = (page: Page) => ({
   hold: () =>
     page.evaluate(() =>
@@ -167,9 +178,13 @@ const deviceLists = (page: Page) => ({
     page.evaluate(() =>
       (window as unknown as { deviceLists: DeviceLists }).deviceLists.held(),
     ),
-  release: () =>
-    page.evaluate(() =>
-      (window as unknown as { deviceLists: DeviceLists }).deviceLists.release(),
+  release: ({ fail = false } = {}) =>
+    page.evaluate(
+      (fail) =>
+        (window as unknown as { deviceLists: DeviceLists }).deviceLists.release(
+          fail,
+        ),
+      fail,
     ),
 });
 
@@ -421,10 +436,35 @@ test.describe("Take a photo or record audio", () => {
 
       await page.keyboard.press("Escape");
       await expect(camera).toBeHidden();
+      // Closing stops the camera at once, not when the device list is back.
+      await expect.poll(() => liveCameraTracks(page)).toBe(0);
     });
 
     await test.step("Once the device list comes back, no camera track is left on", async () => {
       await lists.release();
+      await expect.poll(() => liveCameraTracks(page)).toBe(0);
+    });
+  });
+
+  test("the camera still opens when the device list fails", async ({
+    page,
+  }) => {
+    await trackCameraStreams(page);
+    await holdDeviceLists(page);
+    await openFiles(page);
+    const lists = deviceLists(page);
+    await lists.hold();
+    const camera = await openCamera(page);
+    await expect.poll(lists.held).toBeGreaterThan(0);
+
+    await test.step("The device list fails: the live picture shows", async () => {
+      await lists.release({ fail: true });
+      await expectLiveCamera(camera);
+    });
+
+    await test.step("Close leaves no camera track on", async () => {
+      await cameraButtons(camera).close.click();
+      await expect(camera).toBeHidden();
       await expect.poll(() => liveCameraTracks(page)).toBe(0);
     });
   });

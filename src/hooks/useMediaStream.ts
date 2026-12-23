@@ -63,9 +63,14 @@ export const useMediaStream = ({
 
       // Store the stream before waiting again, so a stop meanwhile ends it.
       streamRef.current = mediaStream;
-      const devices = await getCameraDevices();
+      // The device list only feeds the camera picker; the camera works
+      // without it.
+      const devices = await getCameraDevices().catch((err) => {
+        console.error("Error listing devices:", err);
+        return null;
+      });
       if (startId !== startIdRef.current) return;
-      setDevices(devices);
+      if (devices) setDevices(devices);
       setcameraPermission("accepted");
 
       return mediaStream;
