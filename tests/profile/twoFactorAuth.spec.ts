@@ -134,6 +134,10 @@ async function readBackupCodes(dialog: Locator): Promise<string[]> {
 }
 
 test.describe("Two-factor authentication", () => {
+  // Each test signs in several times in fresh browsers and can wait for the
+  // next TOTP window, so it takes 40-60s on a busy runner.
+  test.slow();
+
   test("turns on 2FA, then signs in with an app code and a single-use backup code", async ({
     browser,
   }) => {

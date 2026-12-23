@@ -95,12 +95,12 @@ test.describe("Encounter Notes - Thread Messaging (Multi-user & Single-user)", (
     userBMessage = `User B message: ${faker.lorem.sentence()}`;
 
     // An encounter of its own: the newest rows of a shared encounter list
-    // belong to specs running in parallel.
+    // belong to specs running in parallel. Its Notes page is opened by URL:
+    // switching tabs is covered by the encounter navigation specs.
     const patientId = await createTestPatient("Encounter Notes");
     const encounterId = await createTestEncounter(facilityId, patientId);
-    encounterUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/updates`;
+    encounterUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/notes`;
     await page.goto(encounterUrl);
-    await page.getByRole("tab", { name: "Notes" }).click();
     // Wait for notes to load by checking for the "New" button
     await expect(
       page.getByRole("button", { name: "New", exact: true }),
@@ -182,7 +182,6 @@ test.describe("Encounter Notes - Thread Messaging (Multi-user & Single-user)", (
     );
 
     await userBPage.goto(encounterUrl);
-    await userBPage.getByRole("tab", { name: "Notes" }).click();
     await threadsListPromise;
     await expect(threadButton).toBeVisible();
 
@@ -201,7 +200,6 @@ test.describe("Encounter Notes - Thread Messaging (Multi-user & Single-user)", (
 
     // Refresh User A's view and verify both messages appear
     await page.goto(encounterUrl);
-    await page.getByRole("tab", { name: "Notes" }).click();
     await page.getByRole("button").filter({ hasText: threadTitle }).click();
 
     await expect(page.getByText(userAMessage1)).toBeVisible();

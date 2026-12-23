@@ -16,6 +16,7 @@ import {
   openResponseActions,
   responseCard,
   submitResponse,
+  updatesCard,
 } from "tests/helper/questionnaireResponses";
 import { apiRequest } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
@@ -28,7 +29,8 @@ import { expect, type Page, test } from "tests/test";
  * read its text. "Print all" prints every response to the form, scoped to
  * the encounter inside an encounter and to the patient from the clinical
  * history, and leaves out responses marked entered in error (the v3.1 doc
- * says they print unmarked).
+ * says they print unmarked). An entered-in-error response offers no print
+ * action, and its print page prints none of its answers.
  */
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -187,6 +189,92 @@ test.describe("Print questionnaire responses", () => {
       expect(text).not.toContain(wrongAnswer);
       expect(occurrences(text, "Created By:")).toBe(2);
     });
+  });
+
+  test("Print all of a patient form on Updates leaves out its entered-in-error response", async ({
+    page,
+  }) => {
+    const stamp = faker.string.alphanumeric(8);
+    const facilityId = getFacilityId();
+    const { patientId } = await createQuestionnaireEncounter(facilityId);
+    const form = await createResponseForm({
+      title: `Print patient ${stamp}`,
+      subjectType: "patient",
+    });
+    const validAnswer = `Lives alone ${stamp}`;
+    const wrongAnswer = `Wrong entry ${stamp}`;
+    const wrong = await submitResponse(form, {
+      patientId,
+      answers: { complaint: wrongAnswer },
+    });
+    await markResponseEnteredInError(patientId, wrong);
+    await submitResponse(form, {
+      patientId,
+      answers: { complaint: validAnswer },
+    });
+    await stubWindowPrint(page, { canShare: false });
+
+    await test.step("Print all from the valid response on Updates", async () => {
+      await page.goto(`${patientPath(patientId)}/updates`);
+      const validCard = updatesCard(page, form.title).filter({
+        hasText: validAnswer,
+      });
+      const menu = await openResponseActions(validCard);
+      await menu
+        .getByRole("menuitem", { name: `Print all ${form.title} responses` })
+        .click();
+      await expect(page).toHaveURL(
+        new RegExp(
+          `/facility/${facilityId}/patient/${patientId}/questionnaire/${form.id}/responses/print$`,
+        ),
+      );
+    });
+
+    await test.step("The PDF has only the valid response", async () => {
+      const text = await printedText(page);
+      expect(text).toContain(form.title);
+      expect(text).toContain(`Chief complaint ${validAnswer}`);
+      expect(text).not.toContain(wrongAnswer);
+      expect(occurrences(text, "Created By:")).toBe(1);
+    });
+  });
+
+  test("the print page of an entered-in-error response prints none of its answers", async ({
+    page,
+  }) => {
+    const stamp = faker.string.alphanumeric(8);
+    const { patientId, encounterId } =
+      await createQuestionnaireEncounter(getFacilityId());
+    const form = await createResponseForm({ title: `Print error ${stamp}` });
+    const wrongAnswer = `Wrong entry ${stamp}`;
+    const wrong = await submitResponse(form, {
+      patientId,
+      encounterId,
+      answers: { complaint: wrongAnswer, pain: 9 },
+    });
+    await markResponseEnteredInError(patientId, wrong);
+    await stubWindowPrint(page, { canShare: false });
+
+    // The response has no actions menu, so its print page is reachable only
+    // by URL: from the encounter, and from the clinical history.
+    for (const [where, printUrl] of [
+      [
+        "the encounter",
+        `${patientPath(patientId)}/encounter/${encounterId}/questionnaire_response/${wrong}/print`,
+      ],
+      [
+        "the clinical history",
+        `${patientPath(patientId)}/questionnaire_response/${wrong}/print`,
+      ],
+    ] as const) {
+      await test.step(`From ${where}, the PDF has no answers and no Created By`, async () => {
+        await page.goto(printUrl);
+        const text = await printedText(page);
+        expect(text).not.toContain(wrongAnswer);
+        expect(text).not.toContain("Pain score");
+        expect(occurrences(text, "Created By:")).toBe(0);
+      });
+    }
   });
 
   test.describe("on a touch device", () => {
