@@ -157,7 +157,9 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     let timer: NodeJS.Timeout;
     if (open) {
       timer = setTimeout(() => {
-        startStream();
+        // A camera switch schedules this too; once a photo is on screen the
+        // camera is not needed (Keep let go of it).
+        if (!shownCaptureRef.current) startStream();
       }, 100);
     }
 

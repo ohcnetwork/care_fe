@@ -6,6 +6,7 @@ import {
   InputHTMLAttributes,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -89,7 +90,15 @@ export default function useFileUpload(
   const [uploadFileNames, setUploadFileNames] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<null | number>(null);
-  const [cameraModalOpen, setCameraModalOpen] = useState(false);
+  const [cameraModalOpen, setCameraModalOpenState] = useState(false);
+  // Read when a photo arrives: clearFiles closes the camera at once, before
+  // it re-renders closed, so a photo that finishes saving in between is
+  // still turned away.
+  const cameraOpenRef = useRef(false);
+  const setCameraModalOpen = useCallback((open: boolean) => {
+    cameraOpenRef.current = open;
+    setCameraModalOpenState(open);
+  }, []);
   const [audioModalOpen, setAudioModalOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -342,7 +351,7 @@ export default function useFileUpload(
     setError(null);
     setUploadFileNames([]);
     setCameraModalOpen(false);
-  }, []);
+  }, [setCameraModalOpen]);
 
   const Dialogues = (
     <>
@@ -350,6 +359,7 @@ export default function useFileUpload(
         open={cameraModalOpen}
         onOpenChange={(open) => setCameraModalOpen(open)}
         onCapture={(file) => {
+          if (!cameraOpenRef.current) return;
           setFiles((prev) => [...prev, file]);
         }}
         setPreview={setPreviewing}
