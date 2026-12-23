@@ -77,6 +77,11 @@ test.describe("Manage patient tags", () => {
     });
 
     await test.step("Remove the tag under Selected Tags", async () => {
+      // Removing it shows the same toast: wait for the first one to close.
+      // Its Close button would also close the picker.
+      await expect(
+        page.locator("li[data-sonner-toast]").filter({ hasText: TAGS_UPDATED }),
+      ).toHaveCount(0);
       await openTagPicker(page);
       await expect(tagPicker(page).getByText("Selected Tags")).toBeVisible();
       await tagPicker(page)
