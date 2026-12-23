@@ -147,6 +147,9 @@ test("on a phone, one row: text style with lists, and formatting, in two menus",
   const choose = async (menu: typeof style, name: string) => {
     await menu.click();
     await page.getByRole("menuitemcheckbox", { name, exact: true }).click();
+    // Let the menu finish closing: it decides where focus goes as it does,
+    // and a menu opened before then loses its focus and closes.
+    await expect(page.getByRole("menu")).toHaveCount(0);
     // Focus goes back to the note.
     await expect(content(page)).toBeFocused();
   };
