@@ -108,16 +108,18 @@ for (const resource of RESOURCES) {
     const patient = await readPatient(request, patientId);
     await enableTokenGeneration(page);
 
+    await page.goto(patientHomePath(facilityId, { id: patientId, ...patient }));
+    await expect(
+      page.getByRole("heading", { name: patient.name, exact: true }),
+    ).toBeVisible();
+    // The sheet loads the categories of its resource type as it opens
+    // (Practitioner first) and again when another type is chosen.
     const categories = page.waitForResponse(
       (response) =>
         response.request().method() === "GET" &&
         response.url().includes("/token/category/") &&
         response.url().includes(`resource_type=${resource.type}`),
     );
-    await page.goto(patientHomePath(facilityId, { id: patientId, ...patient }));
-    await expect(
-      page.getByRole("heading", { name: patient.name, exact: true }),
-    ).toBeVisible();
     await page.getByRole("button", { name: /Generate Token/ }).click();
     const sheet = page.getByRole("dialog", { name: "Create Token" });
     await expect(sheet).toBeVisible();
