@@ -168,6 +168,14 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     dropCapture();
   }, [open]);
 
+  // Or unmount it (the avatar editor does), which ends the photo on screen.
+  useEffect(
+    () => () => {
+      shownCaptureRef.current = null;
+    },
+    [],
+  );
+
   const handleClose = () => {
     dropCapture();
     setPreview?.(false);

@@ -83,7 +83,7 @@ async function expectLiveCamera(camera: Locator) {
 async function holdPhotos(page: Page) {
   await page.addInitScript(() => {
     let saving = 0;
-    const held: (() => void)[] = [];
+    const held: ((fail: boolean) => void)[] = [];
     const toBlob = HTMLCanvasElement.prototype.toBlob;
     HTMLCanvasElement.prototype.toBlob = function (callback, ...rest) {
       saving += 1;
@@ -91,15 +91,15 @@ async function holdPhotos(page: Page) {
         this,
         (blob) => {
           saving -= 1;
-          held.push(() => callback(blob));
+          held.push((fail) => callback(fail ? null : blob));
         },
         ...rest,
       );
     };
     Object.assign(window, {
-      releasePhotos: async () => {
+      releasePhotos: async (fail: boolean) => {
         while (saving > 0) await new Promise((r) => setTimeout(r, 10));
-        held.splice(0).forEach((release) => release());
+        held.splice(0).forEach((release) => release(fail));
         // Let React render what the photos changed.
         await new Promise((r) =>
           requestAnimationFrame(() => requestAnimationFrame(r)),
@@ -109,12 +109,19 @@ async function holdPhotos(page: Page) {
   });
 }
 
-/** Hands the held photos to the page; see {@link holdPhotos}. */
-async function releasePhotos(page: Page) {
-  await page.evaluate(() =>
-    (
-      window as unknown as { releasePhotos: () => Promise<void> }
-    ).releasePhotos(),
+/**
+ * Hands the held photos to the page, or with `fail` reports that they could
+ * not be saved; see {@link holdPhotos}.
+ */
+async function releasePhotos(page: Page, { fail = false } = {}) {
+  await page.evaluate(
+    (fail) =>
+      (
+        window as unknown as {
+          releasePhotos: (fail: boolean) => Promise<void>;
+        }
+      ).releasePhotos(fail),
+    fail,
   );
 }
 
@@ -282,6 +289,28 @@ test.describe("Take a photo or record audio", () => {
       await releasePhotos(page);
       await expect(camera).toBeHidden();
       await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+
+    await test.step("If the photo Keep waits for can't be saved, the camera goes back to live", async () => {
+      const camera = await openCamera(page);
+      await takePhoto(camera);
+      await cameraButtons(camera).keep.click();
+      await expect(waitingKeep(camera)).toBeDisabled();
+      await releasePhotos(page, { fail: true });
+      await expectToast(
+        page,
+        "The photo could not be saved. Please take it again.",
+      );
+      await expect(waitingKeep(camera)).toHaveCount(0);
+      await expect(
+        camera.getByRole("img", { name: "Camera preview" }),
+      ).toHaveCount(0);
+      await expectLiveCamera(camera);
+      await expect(
+        page.getByRole("dialog", { name: "Upload File" }),
+      ).toHaveCount(0);
+      await cameraButtons(camera).close.click();
+      await expect(camera).toBeHidden();
     });
 
     await test.step("Keep waits with the camera open, then opens the photo in the upload dialog", async () => {
