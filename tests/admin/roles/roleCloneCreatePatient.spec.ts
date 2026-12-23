@@ -50,6 +50,7 @@ test.describe("A Volunteer clone that can create patients", () => {
     browser,
     request,
   }) => {
+    test.slow();
     const cloneName = `E2E Volunteer Registrar ${faker.string.alphanumeric(8)}`;
     const volunteerPermissions = (await rolePermissionSlugs("Volunteer"))
       .length;

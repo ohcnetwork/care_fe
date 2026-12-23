@@ -127,7 +127,7 @@ test.describe("A doctor moves a referral back to draft or reopens it", () => {
         );
         await expect(
           page.getByRole("button", { name: "Save response", exact: true }),
-        ).toBeVisible();
+        ).toBeEnabled();
         await expect(saveAndComplete).toHaveCount(0);
         await page.goto(referral.path);
         await expectCurrentStep(page, "Completed");

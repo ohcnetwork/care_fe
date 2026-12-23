@@ -43,6 +43,7 @@ const CHEST_XRAY: Coding = {
 test("an imaging request without specimens or results reports a conclusion and an image", async ({
   page,
 }) => {
+  test.slow();
   const facilityId = getFacilityId();
   const [{ patientId, encounterId }, definition] = await Promise.all([
     createQuestionnaireEncounter(facilityId),

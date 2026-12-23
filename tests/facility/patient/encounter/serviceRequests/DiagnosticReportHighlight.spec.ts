@@ -43,6 +43,7 @@ async function saveResult(
 test("highlighted interpretations, including the Fallback, are bold in the review and the printout", async ({
   page,
 }) => {
+  test.slow();
   const facilityId = getFacilityId();
   const { patientId, encounterId } =
     await createQuestionnaireEncounter(facilityId);

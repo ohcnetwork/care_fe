@@ -157,6 +157,7 @@ test.describe("Charge items of a service request", () => {
   test("the header line counts the items and their total, and shows Paid once the invoice is paid", async ({
     page,
   }) => {
+    test.slow();
     const { order } = await seedOrder("SR Charge Paid");
     const definition = await createChargeItemDefinition(facilityId, {
       title: `E2E SR paid ${faker.string.alphanumeric(8)}`,

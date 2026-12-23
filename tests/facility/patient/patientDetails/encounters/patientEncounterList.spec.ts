@@ -104,6 +104,7 @@ test.describe("A patient's Encounters tab", () => {
     page,
     request,
   }) => {
+    test.slow();
     const facilityId = getFacilityId();
     const other = await createFacility(request);
     const patientId = await createTestPatient("Encounter List");

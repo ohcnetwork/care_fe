@@ -106,10 +106,13 @@ export async function gotoWithFormsReady(
     await settleRender(page);
     for (const request of fetches) {
       const response = await request.response();
-      expect(response?.ok(), "extension schemas").toBe(true);
+      // No response: the request was aborted (e.g. the previous page's, cut
+      // off by the navigation), so it can't reset a form.
+      if (!response) continue;
+      expect(response.ok(), "extension schemas").toBe(true);
       // The response resolves with the headers; the form resets once the
       // body is in.
-      await response?.finished();
+      await response.finished();
     }
     if (fetches.length) await settleRender(page);
   } finally {

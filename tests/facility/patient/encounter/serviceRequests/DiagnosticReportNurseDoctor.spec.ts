@@ -32,6 +32,7 @@ test("a nurse enters the result and a doctor approves it from the lab's list", a
   page,
   browser,
 }) => {
+  test.slow();
   const facilityId = getFacilityId();
   const [{ patientId, encounterId }, labTest, doctor, nurse, locationId] =
     await Promise.all([

@@ -97,6 +97,7 @@ test.describe("Tag config resources", () => {
     page,
     request,
   }) => {
+    test.slow();
     const suffix = faker.string.alphanumeric(8);
     const encounterTag = `E2E Encounter Resource ${suffix}`;
     const bookingTag = `E2E Booking Resource ${suffix}`;

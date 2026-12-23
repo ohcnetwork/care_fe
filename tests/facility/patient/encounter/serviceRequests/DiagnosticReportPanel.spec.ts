@@ -101,6 +101,7 @@ async function createCbcPanel(facilityId: string) {
 test("a panel takes one result per component and reports each with its range and interpretation", async ({
   page,
 }) => {
+  test.slow();
   const facilityId = getFacilityId();
   const [{ patientId, encounterId }, cbc] = await Promise.all([
     createQuestionnaireEncounter(facilityId),

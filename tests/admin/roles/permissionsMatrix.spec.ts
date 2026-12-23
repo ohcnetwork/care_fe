@@ -163,13 +163,23 @@ test.describe("Permissions matrix", () => {
       await page.getByRole("button", { name: "Go to page 2" }).click();
       const second = (await (await secondResponse).json()) as RolePage;
       await expect(page).toHaveURL(/[?&]page=2(&|$)/);
+      // Roles that other specs added meanwhile push the last roles of page 1
+      // onto page 2; only those may show on both pages.
+      const { results: nowFirst } = await apiRequest<RolePage>(
+        "/api/v1/role/?limit=15&offset=0",
+      );
 
       await test.step("Page 2 lists other, older roles and their permissions", async () => {
         await expectMatrixFor(page, second.results);
-        // Other specs add roles meanwhile, which pushes the last roles of
-        // page 1 onto page 2. Roles are listed newest first and keep their
-        // order, so every role that page 2 adds is older than all of page 1.
         const firstIds = first.results.map((item) => item.id);
+        const nowFirstIds = nowFirst.map((item) => item.id);
+        const pushedOff = firstIds.filter((id) => !nowFirstIds.includes(id));
+        const onBoth = second.results
+          .map((item) => item.id)
+          .filter((id) => firstIds.includes(id));
+        expect(pushedOff).toEqual(expect.arrayContaining(onBoth));
+        // Roles are listed newest first and keep their order, so every role
+        // that page 2 adds is older than all of page 1.
         const added = second.results.filter(
           (item) => !firstIds.includes(item.id),
         );
@@ -180,10 +190,12 @@ test.describe("Permissions matrix", () => {
         const position = new Map(
           newestFirst.map((item, index) => [item.id, index]),
         );
-        const listed = (ids: string[]) =>
+        const positionsOf = (ids: string[]) =>
           ids.filter((id) => position.has(id)).map((id) => position.get(id)!);
-        const oldestOfFirst = Math.max(...listed(firstIds));
-        const newestAdded = Math.min(...listed(added.map((item) => item.id)));
+        const oldestOfFirst = Math.max(...positionsOf(firstIds));
+        const newestAdded = Math.min(
+          ...positionsOf(added.map((item) => item.id)),
+        );
         expect(newestAdded).toBeGreaterThan(oldestOfFirst);
       });
     } finally {
