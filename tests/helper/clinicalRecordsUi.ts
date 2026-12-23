@@ -226,17 +226,24 @@ export function visibleText(scope: Locator, text: string) {
 
 /**
  * Asserts the fill page refused the save: the "Failed to submit
- * questionnaire" toast and the error panel at the top of the form.
+ * questionnaire" toast and the error panel at the top of the form. Closes the
+ * toast after, as the next refusal in a test shows the same text.
  */
 export async function expectSubmitRefused(page: Page) {
-  await expect(
-    page
-      .locator(".toaster.group [data-sonner-toast]")
-      .filter({ hasText: "Failed to submit questionnaire" }),
-  ).toBeVisible();
+  // A closing toast stays in the page (data-removed) while it animates out.
+  const toast = page
+    .locator('.toaster.group [data-sonner-toast]:not([data-removed="true"])')
+    .filter({ hasText: "Failed to submit questionnaire" });
+  await expect(toast).toBeVisible();
   await expect(
     page
       .getByRole("alert")
       .filter({ hasText: "Failed to submit questionnaire" }),
   ).toBeVisible();
+  // Best effort: the toast can close on its own before the click lands.
+  await toast
+    .getByRole("button", { name: "Close toast", exact: true })
+    .click({ timeout: 2000 })
+    .catch(() => {});
+  await expect(toast).toHaveCount(0);
 }
