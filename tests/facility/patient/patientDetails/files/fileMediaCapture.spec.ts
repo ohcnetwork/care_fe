@@ -247,6 +247,36 @@ test.describe("Take a photo or record audio", () => {
     });
   });
 
+  test("a kept photo still reaches the upload dialog when another photo is taken before it saves", async ({
+    page,
+  }) => {
+    await holdPhotos(page);
+    await openFiles(page);
+    const previews = page
+      .getByRole("dialog", { name: "Upload Files", exact: true })
+      .getByRole("img", { name: /^Preview of capture\./ });
+
+    for (const photo of ["first", "second"]) {
+      await test.step(`Take and keep the ${photo} photo while it is still being saved`, async () => {
+        const camera = await openCamera(page);
+        const buttons = cameraButtons(camera);
+        await expectLiveCamera(camera);
+        await buttons.capture.click();
+        await expect(
+          camera.getByRole("img", { name: "Camera preview" }),
+        ).toBeVisible();
+        await buttons.keep.click();
+        await expect(camera).toBeHidden();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+      });
+    }
+
+    await test.step("Both photos open in the upload dialog once saved", async () => {
+      await releasePhotos(page);
+      await expect(previews).toHaveCount(2);
+    });
+  });
+
   test("records audio and uploads it", async ({ page }) => {
     const name = `Voice note ${faker.string.alphanumeric(6)}`;
     await openFiles(page);

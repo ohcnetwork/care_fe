@@ -154,36 +154,43 @@ test.describe("Permissions matrix", () => {
       );
     }
     try {
-      const firstResponse = rolePageResponse(page, 0);
-      await page.goto(MATRIX_PATH);
-      const first = (await (await firstResponse).json()) as RolePage;
-      await expectMatrixFor(page, first.results);
+      // Roles that other specs add or delete meanwhile shift the pages while
+      // they load. Load both again until page 1 stayed the same from its load
+      // until after page 2's; then no role is on both pages.
+      const loadPages = async () => {
+        const firstResponse = rolePageResponse(page, 0);
+        await page.goto(MATRIX_PATH);
+        const first = (await (await firstResponse).json()) as RolePage;
+        await expectMatrixFor(page, first.results);
 
-      const secondResponse = rolePageResponse(page, 15);
-      await page.getByRole("button", { name: "Go to page 2" }).click();
-      const second = (await (await secondResponse).json()) as RolePage;
-      await expect(page).toHaveURL(/[?&]page=2(&|$)/);
-      // Roles that other specs added meanwhile push the last roles of page 1
-      // onto page 2; only those may show on both pages.
-      const { results: nowFirst } = await apiRequest<RolePage>(
-        "/api/v1/role/?limit=15&offset=0",
+        const secondResponse = rolePageResponse(page, 15);
+        await page.getByRole("button", { name: "Go to page 2" }).click();
+        const second = (await (await secondResponse).json()) as RolePage;
+        await expect(page).toHaveURL(/[?&]page=2(&|$)/);
+        const { results: nowFirst } = await apiRequest<RolePage>(
+          "/api/v1/role/?limit=15&offset=0",
+        );
+        const ids = (roles: RolePage["results"]) =>
+          roles.map((item) => item.id).join();
+        return { first, second, stable: ids(nowFirst) === ids(first.results) };
+      };
+      let pages = await loadPages();
+      for (let attempt = 1; !pages.stable && attempt < 5; attempt += 1) {
+        pages = await loadPages();
+      }
+      expect(pages.stable, "page 1 stays the same while page 2 loads").toBe(
+        true,
       );
+      const { first, second } = pages;
 
       await test.step("Page 2 lists other, older roles and their permissions", async () => {
         await expectMatrixFor(page, second.results);
         const firstIds = first.results.map((item) => item.id);
-        const nowFirstIds = nowFirst.map((item) => item.id);
-        const pushedOff = firstIds.filter((id) => !nowFirstIds.includes(id));
-        const onBoth = second.results
-          .map((item) => item.id)
-          .filter((id) => firstIds.includes(id));
-        expect(pushedOff).toEqual(expect.arrayContaining(onBoth));
+        const secondIds = second.results.map((item) => item.id);
+        expect(secondIds.length).toBeGreaterThan(0);
+        expect(secondIds.filter((id) => firstIds.includes(id))).toEqual([]);
         // Roles are listed newest first and keep their order, so every role
-        // that page 2 adds is older than all of page 1.
-        const added = second.results.filter(
-          (item) => !firstIds.includes(item.id),
-        );
-        expect(added.length).toBeGreaterThan(0);
+        // on page 2 is older than all of page 1.
         const { results: newestFirst } = await apiRequest<RolePage>(
           "/api/v1/role/?limit=100",
         );
@@ -193,10 +200,8 @@ test.describe("Permissions matrix", () => {
         const positionsOf = (ids: string[]) =>
           ids.filter((id) => position.has(id)).map((id) => position.get(id)!);
         const oldestOfFirst = Math.max(...positionsOf(firstIds));
-        const newestAdded = Math.min(
-          ...positionsOf(added.map((item) => item.id)),
-        );
-        expect(newestAdded).toBeGreaterThan(oldestOfFirst);
+        const newestOfSecond = Math.min(...positionsOf(secondIds));
+        expect(newestOfSecond).toBeGreaterThan(oldestOfFirst);
       });
     } finally {
       await deleteRoles(fillers.map((item) => item.id));

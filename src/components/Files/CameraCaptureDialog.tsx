@@ -51,8 +51,14 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
   );
   const webRef = useRef<Webcam>(null);
   // Saving a photo finishes after its preview shows. Retake and Close
-  // discard the photo, so they invalidate a save that is still running.
-  const captureIdRef = useRef(0);
+  // discard the photo on screen, so its save must not deliver it. A photo
+  // the user kept is delivered even if they take another before it saves.
+  const shownCaptureRef = useRef<{ discarded: boolean } | null>(null);
+
+  const discardShownCapture = () => {
+    if (shownCaptureRef.current) shownCaptureRef.current.discarded = true;
+    shownCaptureRef.current = null;
+  };
 
   const videoConstraints =
     isLaptopScreen && selectedDeviceId
@@ -95,12 +101,13 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
 
   const captureImage = () => {
     if (!webRef.current) return;
-    const captureId = ++captureIdRef.current;
+    const capture = { discarded: false };
+    shownCaptureRef.current = capture;
     const screenshot = webRef.current.getScreenshot();
     setPreviewImage(screenshot);
     const canvas = webRef.current.getCanvas();
     canvas?.toBlob((blob: Blob | null) => {
-      if (!blob || captureId !== captureIdRef.current) return;
+      if (!blob || capture.discarded) return;
       const extension = blob.type.split("/").pop();
       const myFile = new File([blob], `capture.${extension}`, {
         type: blob.type,
@@ -124,7 +131,7 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
   }, [open, cameraFacingMode]);
 
   const handleClose = () => {
-    captureIdRef.current += 1;
+    discardShownCapture();
     setPreviewImage(null);
     onResetCapture();
     setPreview?.(false);
@@ -285,7 +292,7 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
                   <Button
                     variant="secondary"
                     onClick={() => {
-                      captureIdRef.current += 1;
+                      discardShownCapture();
                       setPreviewImage(null);
                       onResetCapture();
                       setPreview?.(false);
@@ -298,6 +305,7 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
                   <Button
                     variant="primary"
                     onClick={() => {
+                      shownCaptureRef.current = null;
                       onOpenChange(false);
                       setPreviewImage(null);
                       setPreview?.(false);
