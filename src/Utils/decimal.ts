@@ -202,6 +202,7 @@ export function toString(value: string | number | Decimal): string {
 /**
  * Zod schema for decimal input fields
  * Validates as number, transforms to string for API submission
+ * Rounds to accounting precision unless `exact` is set
  *
  * Usage:
  *   const schema = z.object({
@@ -212,6 +213,7 @@ export const zodDecimal = (options?: {
   min?: number;
   max?: number;
   message?: string;
+  exact?: boolean;
 }) =>
   z
     .string()
@@ -224,7 +226,7 @@ export const zodDecimal = (options?: {
     .refine((val) => options?.max === undefined || Number(val) <= options.max, {
       message: `Must be at most ${options?.max}`,
     })
-    .transform(round);
+    .transform(options?.exact ? toString : round);
 
 /**
  * Absolute value of a decimal value
