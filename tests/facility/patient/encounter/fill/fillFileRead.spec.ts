@@ -42,9 +42,7 @@ test("reads a file as a data URL", async ({ page }) => {
 });
 
 for (const failure of ["error", "abort"] as const) {
-  test(`rejects on ${failure} and allows a retry`, async ({
-    page,
-  }) => {
+  test(`rejects on ${failure} and allows a retry`, async ({ page }) => {
     const result = await page.evaluate(async (failure) => {
       const modulePath = "/src/Utils/utils.ts";
       const { readFileAsDataURL } = await import(modulePath);
