@@ -249,6 +249,24 @@ test.describe("Prescription print pages", () => {
     });
   });
 
+  test("a dose with three decimals is printed as prescribed", async ({
+    page,
+  }) => {
+    await prescribeViaApi({
+      patientId,
+      encounterId,
+      medication: RX_MEDICINES.senna,
+      dose: { value: "0.125" },
+    });
+
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/prescriptions/print`,
+    );
+    expect(await printedText(page)).toContain(
+      `1 ${RX_MEDICINES.senna.display} 0.125 tablets QD (Once a day) 1 day`,
+    );
+  });
+
   test("the print-all page of an encounter without prescriptions says so", async ({
     page,
   }) => {
