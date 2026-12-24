@@ -106,7 +106,11 @@ export default function useFileUpload(
 
       for (const [index, file] of files.entries()) {
         const imgData = new Uint8Array(await file.arrayBuffer());
-        pdf.addImage(imgData, "JPEG", 10, 10, 190, 0);
+        // Shrink an image taller than the page, so its bottom is not cut off.
+        const bitmap = await createImageBitmap(file);
+        const width = Math.min(190, (277 * bitmap.width) / bitmap.height);
+        bitmap.close();
+        pdf.addImage(imgData, "JPEG", 10, 10, width, 0);
         if (index < files.length - 1) pdf.addPage();
         const progress = Math.round(((index + 1) / totalFiles) * 100);
         setProgress(progress);
