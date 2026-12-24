@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { setEncounterStatus } from "tests/helper/encounter";
 import { createDepartment } from "tests/helper/facilitySeed";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
@@ -18,6 +17,7 @@ import {
 import { createRoleUser } from "tests/helper/roleUser";
 import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 import {
   assignedTo,

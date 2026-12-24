@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { type Browser, expect, type Page, test } from "@playwright/test";
 import { createPatient } from "tests/helper/patient";
 import {
   DEFAULT_DISPOSABLE_USER_PASSWORD,
@@ -8,6 +7,7 @@ import {
 } from "tests/helper/user";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { type Browser, expect, type Page, test } from "tests/test";
 
 /**
  * The patient page shows one message when the patient cannot be loaded: the

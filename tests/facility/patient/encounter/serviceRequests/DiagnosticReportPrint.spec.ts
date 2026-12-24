@@ -1,10 +1,10 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import { jsPDF } from "jspdf";
 import { readPrintedPages, readPrintedText } from "tests/helper/printPdf";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -64,6 +64,36 @@ async function mockReport(
     `**/api/v1/patient/${patientId}/diagnostic_report/${report.id}/`,
     (route) => route.fulfill({ json: report }),
   );
+}
+
+/**
+ * The reports whose attachment list the page has loaded. Start it before the
+ * navigation that loads them, so no response is missed.
+ */
+function trackAttachmentLists(page: Page): Set<string> {
+  const loaded = new Set<string>();
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    const reportId = url.searchParams.get("associating_id");
+    if (url.pathname === "/api/v1/files/" && reportId) loaded.add(reportId);
+  });
+  return loaded;
+}
+
+/**
+ * Waits for the print preview's PDF in its two steps: the reports and their
+ * attachment lists load, then the PDF is built from them (Print turns on).
+ * On a busy runner the two together can take longer than one wait allows.
+ */
+async function expectPrintReady(
+  page: Page,
+  attachmentLists: Set<string>,
+  reportIds: string[],
+) {
+  await expect
+    .poll(() => reportIds.every((id) => attachmentLists.has(id)))
+    .toBe(true);
+  await expect(page.getByRole("button", { name: /^print/i })).toBeEnabled();
 }
 
 test.describe("Diagnostic report printing", () => {
@@ -160,9 +190,10 @@ test.describe("Diagnostic report printing", () => {
       route.fulfill({ json: { count: 0, results: [] } }),
     );
 
+    const attachmentLists = trackAttachmentLists(page);
     await page.goto(printUrl);
 
-    await expect(page.getByRole("button", { name: /^print/i })).toBeEnabled();
+    await expectPrintReady(page, attachmentLists, [report.id]);
     await expect(page.locator(".react-pdf__Page__canvas")).toHaveCount(1);
     const text = await readPrintedText(page);
     expect(text).toContain(report.code.display);
@@ -257,12 +288,13 @@ test.describe("Diagnostic report printing", () => {
         .getByRole("checkbox", { name: report.service_request.title })
         .click();
     }
+    const attachmentLists = trackAttachmentLists(page);
     await page.getByRole("button", { name: "Print Selected" }).click();
 
     await expect(page).toHaveURL(
       new RegExp(`/diagnostic_reports/${first.id},${last.id}/print$`),
     );
-    await expect(page.getByRole("button", { name: /^print/i })).toBeEnabled();
+    await expectPrintReady(page, attachmentLists, [first.id, last.id]);
     const pages = await readPrintedPages(page);
     const text = pages.join(" ");
     expect(text).toContain(first.code.display);

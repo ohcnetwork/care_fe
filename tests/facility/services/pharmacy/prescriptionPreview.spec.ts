@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { filterSelectButton } from "tests/helper/searchParams";
 import { expectToast } from "tests/helper/ui";
+import { expect, type Page, test } from "tests/test";
 
 import {
   createPharmacyPatient,

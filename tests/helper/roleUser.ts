@@ -30,14 +30,6 @@
  *   Member (ROLE_ORG). No fixture user holds Pharmacist.
  */
 import { faker } from "@faker-js/faker";
-import {
-  type Browser,
-  type BrowserContext,
-  type BrowserContextOptions,
-  expect,
-  type Page,
-  test,
-} from "@playwright/test";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import {
   DEFAULT_DISPOSABLE_USER_PASSWORD,
@@ -45,6 +37,14 @@ import {
   type StorageState,
 } from "tests/helper/user";
 import { getFacilityId } from "tests/support/facilityId";
+import {
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  expect,
+  type Page,
+  test,
+} from "tests/test";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 

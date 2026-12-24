@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { getFieldErrorMessage } from "tests/helper/error";
 import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
 } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 import {
   addMedicineToForm,

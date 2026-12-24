@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { issueInvoice, setInvoiceStatus } from "tests/helper/billing";
 import {
   addDefinitionChargeItems,
@@ -14,6 +13,7 @@ import {
   stubWindowPrint,
 } from "tests/helper/printPdf";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

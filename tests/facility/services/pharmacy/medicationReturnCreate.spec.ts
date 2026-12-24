@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { openServiceLocation } from "tests/facility/services/helpers";
 import { createAccount } from "tests/helper/billing";
 import { getFieldErrorMessage } from "tests/helper/error";
+import { expect, test } from "tests/test";
 import { createPharmacyPatient } from "./pharmacySetup";
 
 test.use({ storageState: "tests/.auth/user.json" });

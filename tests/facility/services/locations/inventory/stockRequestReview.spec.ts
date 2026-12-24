@@ -1,10 +1,10 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Request } from "@playwright/test";
 import { createStockRequest, SEEDED_MEDICINES } from "tests/helper/inventory";
 import { getPharmacyLocation } from "tests/helper/pharmacy";
 import { getLocationByName } from "tests/helper/supply";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Request } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

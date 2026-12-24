@@ -1,10 +1,10 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   createUserViaApi,
   newSignedInPage,
   type ApiUser,
 } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 // The admin (a superuser) edits the avatar of a disposable user; one test
 // signs in as that user to edit their own avatar.

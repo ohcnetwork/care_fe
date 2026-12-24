@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page } from "@playwright/test";
 import { apiRequest } from "tests/helper/roleUser";
+import { expect, type Locator, type Page } from "tests/test";
 
 import type { LocationRead } from "@/types/location/location";
 

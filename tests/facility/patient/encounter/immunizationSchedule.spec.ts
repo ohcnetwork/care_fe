@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, type Request, test } from "@playwright/test";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import {
   createTestEncounter,
@@ -26,6 +25,7 @@ import { createTestPatient } from "tests/helper/patient";
 import { apiRequest } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, type Request, test } from "tests/test";
 
 import type { ImmunizationRead } from "../../../../src/types/emr/immunization/immunization";
 import type { ImmunizationRecommendationRead } from "../../../../src/types/emr/immunizationRecommendation/immunizationRecommendation";
