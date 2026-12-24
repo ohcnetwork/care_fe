@@ -339,6 +339,84 @@ test.describe("File viewer", () => {
     });
   });
 
+  test("previews a CSV file as a read-only table", async ({ page }) => {
+    const name = uniqueName("viewer-csv");
+
+    await test.step("Upload a CSV file and open it", async () => {
+      await uploadPatientFile(page, FILE_FIXTURES.csv, name);
+      await openInViewer(page, name, "csv");
+    });
+
+    await test.step("Verify its rows show as a table", async () => {
+      const viewer = fileViewer(page, `${name}.csv`);
+      await expect(viewer.getByText("3 rows · 4 columns")).toBeVisible();
+      await expect(viewer.getByText("Read-only preview")).toBeVisible();
+      const table = viewer.getByRole("table");
+      await expect(table.getByRole("columnheader")).toHaveText([
+        "Time",
+        "Pulse",
+        "SpO2",
+        "Note",
+      ]);
+      // A quoted comma stays inside its cell.
+      await expect(table.getByRole("row").nth(1).getByRole("cell")).toHaveText([
+        "08:00",
+        "72",
+        "98",
+        "Resting, calm",
+      ]);
+    });
+  });
+
+  test("shows files as a grid, with thumbnails for images", async ({
+    page,
+  }) => {
+    const image = uniqueName("viewer-grid-image");
+    const pdf = uniqueName("viewer-grid-pdf");
+
+    await test.step("Upload an image and a PDF", async () => {
+      await uploadPatientFile(page, FILE_FIXTURES.png, image);
+      await uploadPatientFile(page, FILE_FIXTURES.pdf, pdf);
+    });
+
+    const gridView = page.getByRole("button", { name: "Grid view" });
+
+    await test.step("Switch to the grid view", async () => {
+      await gridView.click();
+      await expect(gridView).toHaveAttribute("aria-pressed", "true");
+    });
+
+    await test.step("Verify the image shows its thumbnail and the PDF its icon", async () => {
+      const thumbnail = fileListItem(page, image).locator("img");
+      await expect(thumbnail).toBeVisible();
+      // The thumbnail's bytes were read back from the storage.
+      await expect
+        .poll(() =>
+          thumbnail.evaluate(
+            (element: HTMLImageElement) => element.naturalWidth,
+          ),
+        )
+        .toBeGreaterThan(0);
+      await expect(fileListItem(page, pdf).locator("img")).toHaveCount(0);
+    });
+
+    await test.step("A card opens its file in the viewer", async () => {
+      await fileListItem(page, image)
+        .getByRole("button", { name: `Open ${image}.png`, exact: true })
+        .click();
+      const viewer = fileViewer(page, `${image}.png`);
+      await expect(viewer).toBeVisible();
+      await viewer.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(viewer).toBeHidden();
+    });
+
+    await test.step("The grid view stays after a reload", async () => {
+      await page.reload();
+      await expect(gridView).toHaveAttribute("aria-pressed", "true");
+      await expect(fileListItem(page, image).locator("img")).toBeVisible();
+    });
+  });
+
   test("shows a PDF with its page count and zoom tools", async ({ page }) => {
     const name = uniqueName("viewer-pdf");
 

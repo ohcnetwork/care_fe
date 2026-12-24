@@ -47,6 +47,8 @@ export const FILE_FIXTURES = {
   /** Two seconds of a tone. */
   wav: "tests/fixtures/sample_audio.wav",
   xlsx: "tests/fixtures/sample_file.xlsx",
+  /** A header and three rows; one cell holds a quoted comma. */
+  csv: "tests/fixtures/sample_vitals.csv",
 } as const;
 
 /**
