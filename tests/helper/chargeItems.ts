@@ -1,7 +1,7 @@
-import { expect, type Locator, type Page } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import { createAccount, type SeededAccount } from "tests/helper/billing";
 import { createTestPatient } from "tests/helper/patient";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Seeding and UI helpers for the charge item and payment specs. For the

@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, Locator, Page, test } from "@playwright/test";
 import { format } from "date-fns";
 import fs from "node:fs";
 import {
@@ -14,6 +13,7 @@ import {
 } from "tests/helper/consent";
 import { apiRequest } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
+import { expect, Locator, Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

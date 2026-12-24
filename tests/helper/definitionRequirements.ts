@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * The requirement pickers of the activity definition form, which list the

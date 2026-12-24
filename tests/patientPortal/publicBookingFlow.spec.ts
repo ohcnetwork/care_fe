@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { APIRequestContext, expect, test, type Page } from "@playwright/test";
+import { APIRequestContext, expect, test, type Page } from "tests/test";
 
 import {
   PatientSession,

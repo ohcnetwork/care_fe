@@ -1,12 +1,4 @@
 import {
-  APIRequestContext,
-  BrowserContext,
-  expect,
-  Page,
-  Response,
-  test,
-} from "@playwright/test";
-import {
   apiLogin,
   createRoleUser,
   newSignedInPage,
@@ -14,6 +6,14 @@ import {
 } from "tests/helper/roleUser";
 import { getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import {
+  APIRequestContext,
+  BrowserContext,
+  expect,
+  Page,
+  Response,
+  test,
+} from "tests/test";
 
 // Every test works on a disposable Staff user of its own, so the appearance
 // it saves never reaches care-staff, whom other specs sign in as, and copies

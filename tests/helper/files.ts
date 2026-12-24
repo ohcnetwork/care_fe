@@ -2,7 +2,6 @@
  * Files on the Files tab of a patient or an encounter: seeding through the
  * files API and the locators the file specs share.
  */
-import { expect, type Locator, type Page } from "@playwright/test";
 import { format } from "date-fns";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -10,6 +9,7 @@ import { apiRequest } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, type Locator, type Page } from "tests/test";
 
 /** What a file is attached to: a patient or an encounter. */
 export type FileAssociation = "patient" | "encounter";

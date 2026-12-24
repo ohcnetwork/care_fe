@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import {
   FILE_FIXTURES,
   fileListItem,
@@ -9,6 +8,7 @@ import {
 } from "tests/helper/files";
 import { filterSelectButton } from "tests/helper/searchParams";
 import { expectToast } from "tests/helper/ui";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

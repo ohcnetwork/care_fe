@@ -1,7 +1,7 @@
-import { expect, type Locator, type Page } from "@playwright/test";
 import { addDays, format, isSameMonth } from "date-fns";
 import { pickCondition } from "tests/helper/conditionQuestion";
 import { valueSetColumn } from "tests/helper/ui";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Page helpers for the allergy, symptom and diagnosis forms, the encounter

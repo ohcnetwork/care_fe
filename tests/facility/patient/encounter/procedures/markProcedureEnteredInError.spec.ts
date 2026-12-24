@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { nthValueSetCoding } from "tests/helper/clinicalRecords";
 import {
   chooseOption,
@@ -14,6 +13,7 @@ import {
   submitAndExpectSuccess,
 } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   dateCell,

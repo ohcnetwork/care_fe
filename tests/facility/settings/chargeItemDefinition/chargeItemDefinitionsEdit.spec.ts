@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   definitionRow,
   definitionUrl,
@@ -9,6 +8,7 @@ import {
 import { inr } from "tests/helper/chargeItems";
 import { expectToast, getCardByTitle } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 /**
  * Updating a charge item definition, on a definition of the spec's own.

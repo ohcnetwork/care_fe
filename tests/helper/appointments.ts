@@ -1,10 +1,10 @@
+import { format, parse, parseISO } from "date-fns";
 import {
   expect,
   type APIRequestContext,
   type Locator,
   type Page,
-} from "@playwright/test";
-import { format, parse, parseISO } from "date-fns";
+} from "tests/test";
 
 import type { AppointmentRead } from "@/types/scheduling/schedule";
 import type { TokenRead } from "@/types/tokens/token/token";

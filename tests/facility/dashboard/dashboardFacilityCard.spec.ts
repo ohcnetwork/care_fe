@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import { createFacility } from "tests/helper/facilitySeed";
 import {
   createRoleUser,
   newSignedInPage,
   setFacilityOrganizationRole,
 } from "tests/helper/roleUser";
+import { expect, test } from "tests/test";
 
 // Flow: "View a facility" (flows/facility/facility/view-facility.mdx), step
 // 1: the dashboard's Facilities tab lists the facilities where you belong to

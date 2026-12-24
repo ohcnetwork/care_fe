@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { type Download, expect, type Page, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createTestEncounter } from "tests/helper/encounter";
 import {
@@ -20,6 +19,7 @@ import {
 } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { type Download, expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
