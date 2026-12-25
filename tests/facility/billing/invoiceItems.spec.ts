@@ -1,9 +1,16 @@
-import { getInvoice, listChargeItems } from "tests/helper/billing";
+import {
+  createChargeItemDefinition,
+  getInvoice,
+  listChargeItems,
+} from "tests/helper/billing";
+import { searchAndPickDefinition } from "tests/helper/chargeItems";
+import { navigateInApp } from "tests/helper/history";
 import {
   addDefinitionChargeItems,
   chargeItemTitle,
   createBillingPatient,
   createDraftInvoice,
+  invoiceHeading,
   invoiceLines,
   openAccountChargeItem,
   openInvoice,
@@ -30,6 +37,19 @@ async function seedDraft(items: { title: string; amount: string }[]) {
     chargeItems[0].id,
   ]);
   return { patient, chargeItems, invoice };
+}
+
+/** Opens Add Charge Items to Invoice from the page of a draft invoice. */
+async function openAddItems(page: Page) {
+  await page.getByRole("button", { name: /^Add Charge Item/ }).click();
+  const sheet = page.getByRole("dialog", {
+    name: "Add Charge Items to Invoice",
+  });
+  await expect(sheet).toBeVisible();
+  const addSelected = sheet.getByRole("button", {
+    name: /^Add Selected Items/,
+  });
+  return { sheet, addSelected };
 }
 
 /** The Total line under the invoice lines. */
@@ -131,6 +151,131 @@ test.describe("Change the items of a draft invoice", () => {
       await expect(
         row.getByRole("link", { name: invoice.number }),
       ).toBeVisible();
+    });
+  });
+
+  test("does not show another patient's charge items", async ({ page }) => {
+    const other = await seedDraft([
+      { title: chargeItemTitle("Room"), amount: "500" },
+      { title: chargeItemTitle("Nursing"), amount: "150" },
+    ]);
+    const own = await seedDraft([
+      { title: chargeItemTitle("Consultation"), amount: "300" },
+    ]);
+    const otherItem = other.chargeItems[1];
+
+    await test.step("List the other patient's items on their invoice", async () => {
+      const { id, number } = other.invoice;
+      await openInvoice(page, facilityId, id, number);
+      const { sheet } = await openAddItems(page);
+      await expect(sheet.getByText(otherItem.title)).toBeVisible();
+      await sheet.getByRole("button", { name: /^Cancel/ }).click();
+      await expect(sheet).toBeHidden();
+    });
+
+    // Holds this patient's list back, so a list kept from the other invoice
+    // would stay on screen.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const isOwnList = (url: URL) =>
+      url.pathname === `/api/v1/facility/${facilityId}/charge_item/` &&
+      url.searchParams.get("account") === own.patient.account.id;
+    await page.route(isOwnList, async (route) => {
+      await held;
+      await route.continue();
+    });
+
+    // A page load would empty the query cache, so move within the app.
+    await navigateInApp(
+      page,
+      `/facility/${facilityId}/billing/invoices/${own.invoice.id}`,
+    );
+    await expect(invoiceHeading(page, own.invoice.number)).toBeVisible();
+    const listRequest = page.waitForRequest((request) =>
+      isOwnList(new URL(request.url())),
+    );
+    const { sheet, addSelected } = await openAddItems(page);
+
+    await test.step("While this patient's items load, nothing is offered", async () => {
+      await listRequest;
+      await expect(sheet.getByText(otherItem.title)).toHaveCount(0);
+      await expect(addSelected).toBeDisabled();
+    });
+
+    await test.step("This patient has no more items to add", async () => {
+      release();
+      await expect(sheet.getByText("No charge items found")).toBeVisible();
+      await expect(addSelected).toBeDisabled();
+    });
+  });
+
+  test("cannot add items that a search leaves out", async ({ page }) => {
+    const {
+      chargeItems: [, item],
+      invoice,
+    } = await seedDraft([
+      { title: chargeItemTitle("Room"), amount: "500" },
+      { title: chargeItemTitle("Nursing"), amount: "150" },
+    ]);
+    await openInvoice(page, facilityId, invoice.id, invoice.number);
+    const { sheet, addSelected } = await openAddItems(page);
+    const search = sheet.getByPlaceholder("Search Charge Items");
+    const checkbox = sheet
+      .getByRole("row")
+      .filter({ hasText: item.title })
+      .getByRole("checkbox");
+    await expect(checkbox).toBeChecked();
+    await expect(addSelected).toBeEnabled();
+
+    await test.step("A search with no match leaves nothing to add", async () => {
+      await search.fill(chargeItemTitle("No match"));
+      await expect(sheet.getByText("No charge items found")).toBeVisible();
+      await expect(addSelected).toBeDisabled();
+    });
+
+    await test.step("Clearing the search selects the item again", async () => {
+      await search.clear();
+      await expect(checkbox).toBeChecked();
+      await expect(addSelected).toBeEnabled();
+    });
+  });
+
+  test("lists and selects an item added with Other Charge Items", async ({
+    page,
+  }) => {
+    const { invoice } = await seedDraft([
+      { title: chargeItemTitle("Room"), amount: "500" },
+    ]);
+    const definition = await createChargeItemDefinition(facilityId, {
+      title: chargeItemTitle("Oxygen"),
+      amount: "90",
+    });
+    await openInvoice(page, facilityId, invoice.id, invoice.number);
+    const { sheet, addSelected } = await openAddItems(page);
+    await expect(sheet.getByText("No charge items found")).toBeVisible();
+    await expect(addSelected).toBeDisabled();
+
+    await test.step("Add an item with Other Charge Items", async () => {
+      await sheet.getByRole("button", { name: /^Other Charge Items/ }).click();
+      const other = page.getByRole("dialog", {
+        name: "Add Charge Items",
+        exact: true,
+      });
+      await searchAndPickDefinition(page, other, definition.title);
+      await other.getByRole("button", { name: /^Add Items/ }).click();
+      await expect(other).toBeHidden();
+    });
+
+    await test.step("The sheet lists the new item, selected", async () => {
+      await expect(
+        sheet
+          .getByRole("row")
+          .filter({ hasText: definition.title })
+          .getByRole("checkbox"),
+      ).toBeChecked();
+      await expect(addSelected).toBeEnabled();
     });
   });
 

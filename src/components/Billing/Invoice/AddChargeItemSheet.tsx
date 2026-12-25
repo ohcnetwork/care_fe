@@ -82,7 +82,7 @@ export default function AddChargeItemSheet({
 
   const handleChargeItemsAdded = () => {
     queryClient.invalidateQueries({
-      queryKey: ["chargeItems", qParams],
+      queryKey: ["chargeItems", accountId],
     });
   };
 
@@ -93,7 +93,7 @@ export default function AddChargeItemSheet({
   };
 
   const { data: response, isLoading } = useQuery({
-    queryKey: ["chargeItems", qParams],
+    queryKey: ["chargeItems", accountId, qParams],
     queryFn: query.debounced(chargeItemApi.listChargeItem, {
       pathParams: { facilityId },
       queryParams: {
@@ -128,11 +128,10 @@ export default function AddChargeItemSheet({
     [response?.results],
   );
 
-  // select all by default
+  // Select every listed item by default. An empty list clears the selection, so
+  // items that are no longer listed can't be added.
   useEffect(() => {
-    if (items.length > 0) {
-      setSelectedItems(new Set(items.map((item) => item.id)));
-    }
+    setSelectedItems(new Set(items.map((item) => item.id)));
   }, [items]);
 
   const handleSelectAll = (checked: boolean) => {
