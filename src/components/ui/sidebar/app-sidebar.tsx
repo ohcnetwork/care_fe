@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/sidebar";
 import { AdminNav } from "@/components/ui/sidebar/admin-nav";
 import { useAppSidebar } from "@/components/ui/sidebar/app-sidebar-provider";
+import { CustomNavLinks } from "@/components/ui/sidebar/custom-nav-links";
 import { FacilityNav } from "@/components/ui/sidebar/facility/facility-nav";
 import { LocationNav } from "@/components/ui/sidebar/facility/location/location-nav";
 import { LocationSwitcher } from "@/components/ui/sidebar/facility/location/location-switcher";
@@ -38,6 +39,7 @@ import { ServiceSwitcher } from "./facility/service/service-switcher";
 
 import PinPageDialog from "@/components/Common/PinPageDialog";
 import { FacilityBareMinimum } from "@/types/facility/facility";
+import type { NavScope } from "@/types/nav/customNavLink";
 import { CurrentUserRead } from "@/types/user/user";
 
 // The sidebar always carries the Care wordmark, whatever REACT_MAIN_LOGO is.
@@ -54,6 +56,25 @@ export enum SidebarFor {
   FACILITY = "facility",
   PATIENT = "patient",
   ADMIN = "admin",
+}
+
+interface OpenSidebar {
+  location: boolean;
+  service: boolean;
+  facility: boolean;
+  admin: boolean;
+  patient: boolean;
+  organization: boolean;
+}
+
+function getNavScope(open: OpenSidebar): NavScope {
+  if (open.location) return "location";
+  if (open.service) return "service";
+  if (open.facility) return "facility";
+  if (open.admin) return "admin";
+  if (open.patient) return "patient";
+  if (open.organization) return "organization";
+  return "all";
 }
 
 export function AppSidebar({
@@ -139,6 +160,15 @@ export function AppSidebar({
     return userOrganizations.find((org) => org.id === organizationId);
   }, [userOrganizations, organizationId]);
 
+  const navScope = getNavScope({
+    location: facilityLocationSidebar,
+    service: facilityServiceSidebar,
+    facility: facilitySidebar || facilitySettingsSidebar,
+    admin: adminSidebar,
+    patient: patientSidebar,
+    organization: !!(responsibilityId || organizationId),
+  });
+
   React.useEffect(() => {
     if (
       !user?.facilities ||
@@ -174,7 +204,7 @@ export function AppSidebar({
         inert={!showHeader}
         aria-hidden={!showHeader}
         className={cn(
-          "overflow-hidden border-b",
+          "shrink-0 overflow-hidden border-b",
           showHeader
             ? "border-border min-h-14 py-2"
             : "max-h-0 border-transparent py-0",
@@ -227,7 +257,7 @@ export function AppSidebar({
         )}
       </SidebarHeader>
 
-      <SidebarContent ref={contentRef}>
+      <SidebarContent ref={contentRef} className="flex-auto">
         {facilityLocationSidebar && <LocationNav />}
         {facilitySettingsSidebar && <FacilitySettingsNav />}
         {facilityServiceSidebar && <ServiceNav />}
@@ -249,6 +279,7 @@ export function AppSidebar({
           facilitySettingsSidebar) && <PinPageDialog />}
       </SidebarContent>
 
+      <CustomNavLinks scope={navScope} />
       <SidebarFooter className="border-t">
         {patientSidebar ? (
           <PatientNavUser />
