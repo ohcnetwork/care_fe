@@ -364,14 +364,9 @@ export default function AuthUserProvider({ children }: Props) {
         ].includes(event.key);
       // localStorage.clear() elsewhere (e.g. the loading screen's reset)
       // fires one event with no key. Only a signed-in tab has a session to end.
-      const hasStoredSession =
-        (!!localStorage.getItem(LocalStorageKeys.accessToken) &&
-          !!localStorage.getItem(LocalStorageKeys.refreshToken)) ||
-        !!localStorage.getItem(LocalStorageKeys.patientTokenKey);
       const storageCleared =
         event.key === null &&
         event.storageArea === localStorage &&
-        !hasStoredSession &&
         (!!accessToken || !!patientToken);
 
       if (tokenRemoved || storageCleared) {
