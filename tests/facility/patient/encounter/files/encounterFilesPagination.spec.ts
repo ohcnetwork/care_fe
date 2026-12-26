@@ -1,4 +1,5 @@
 import { faker } from "@faker-js/faker";
+import { fileListItem } from "tests/helper/files";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
@@ -21,8 +22,11 @@ const isEncounterFilesListRequest = (request: Request, encounterId: string) => {
 };
 
 // The Files table shows each file as its name followed by its extension.
-const fileLabel = (file: { name: string; extension: string }) =>
-  `${file.name}${file.extension}`;
+// The name as the list shows it: lower-case extension after one dot.
+const fileLabel = (file: { name: string; extension: string }) => {
+  const extension = file.extension.replace(/^\./, "").toLowerCase();
+  return extension ? `${file.name}.${extension}` : file.name;
+};
 
 test.describe("Encounter Files Pagination", () => {
   test("sends a numeric offset and paginates encounter files", async ({
@@ -91,9 +95,7 @@ test.describe("Encounter Files Pagination", () => {
     expect(firstPage.count).toBeGreaterThanOrEqual(FILES_TO_CREATE);
     expect(firstPage.results).toHaveLength(PAGE_SIZE);
     await expect(
-      page
-        .getByRole("row")
-        .filter({ hasText: fileLabel(firstPage.results[0]) }),
+      fileListItem(page, fileLabel(firstPage.results[0])),
     ).toBeVisible();
 
     // Page 2
@@ -123,9 +125,7 @@ test.describe("Encounter Files Pagination", () => {
       expect(firstPageIds.has(file.id)).toBe(false);
     }
     await expect(
-      page
-        .getByRole("row")
-        .filter({ hasText: fileLabel(secondPage.results[0]) }),
+      fileListItem(page, fileLabel(secondPage.results[0])),
     ).toBeVisible();
 
     // No list request can send a missing or non-numeric offset.

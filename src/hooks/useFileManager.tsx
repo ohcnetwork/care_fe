@@ -1,48 +1,34 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Archive,
-  Clock,
-  File as FileIcon,
-  LucideIcon,
-  User,
-} from "lucide-react";
-import { useRef, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { cn } from "@/lib/utils";
-
-import CareIcon from "@/CAREUI/icons/CareIcon";
-
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 
-import FilePreviewDialog, {
-  StateInterface,
-} from "@/components/Common/FilePreviewDialog";
+import { FileArchiveForm } from "@/components/Files/FileViewer/FileArchiveForm";
+import { FileRenameForm } from "@/components/Files/FileViewer/FileRenameForm";
+import { FileViewer } from "@/components/Files/FileViewer/FileViewer";
+import { getFullFileName } from "@/components/Files/FileViewer/fileActions";
+import { getFileKind } from "@/components/Files/FileViewer/fileKind";
+import { ViewerUrlQuery } from "@/components/Files/FileViewer/types";
 
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
-import { formatDateTime, formatName } from "@/Utils/utils";
-import {
-  FILE_EXTENSIONS,
-  FileReadMinimal,
-  FileUpdate,
-  PREVIEWABLE_FILE_EXTENSIONS,
-} from "@/types/files/file";
+import { FILE_EXTENSIONS, FileReadMinimal } from "@/types/files/file";
 import fileApi from "@/types/files/fileApi";
 
 export interface FileManagerOptions {
   type: string;
   uploadedFiles?: FileReadMinimal[];
+  /** Names the files in the viewer's filmstrip, such as "Files". */
+  title?: string;
+  /** Lets the viewer rename and archive files. */
+  canEdit?: boolean;
 }
 export interface FileManagerResult {
   viewFile: (file: FileReadMinimal, associating_id: string) => void;
@@ -61,46 +47,26 @@ export interface FileManagerResult {
     file: FileReadMinimal,
     associating_id: string,
   ) => Promise<void>;
+  /** The query for a file's signed URL, shared with the viewer's cache. */
+  getUrlQuery: (file: FileReadMinimal) => ViewerUrlQuery;
   type: string;
 }
+
+type FileWithContext = FileReadMinimal & { associating_id: string };
 
 export default function useFileManager(
   options: FileManagerOptions,
 ): FileManagerResult {
-  const { type: fileType, uploadedFiles } = options;
+  const { type: fileType, uploadedFiles, title, canEdit = false } = options;
 
   const { t } = useTranslation();
-  const [file_state, setFileState] = useState<StateInterface>({
-    open: false,
-    isImage: false,
-    name: "",
-    extension: "",
-    isZoomInDisabled: false,
-    isZoomOutDisabled: false,
-  });
-  const [fileUrl, setFileUrl] = useState<string>("");
-  const [downloadURL, setDownloadURL] = useState<string>("");
-  const [archiveDialogueOpen, setArchiveDialogueOpen] = useState<
-    (FileReadMinimal & { associating_id: string }) | null
-  >(null);
-  const [archiveReason, setArchiveReason] = useState("");
-  const [archiveReasonError, setArchiveReasonError] = useState("");
-  const [archiving, setArchiving] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [editDialogueOpen, setEditDialogueOpen] =
-    useState<FileReadMinimal | null>(null);
-  const [editError, setEditError] = useState("");
-  const [currentIndex, setCurrentIndex] = useState<number>(-1);
-  // Identifies the latest preview load, so a load that finishes after the
-  // preview was closed or moved to another file cannot reopen or replace it.
-  const previewRequest = useRef(0);
   const queryClient = useQueryClient();
-
-  const getExtension = (url: string) => {
-    const div1 = url.split("?")[0].split(".");
-    const ext: string = div1[div1.length - 1].toLowerCase();
-    return ext;
-  };
+  const [viewing, setViewing] = useState<FileWithContext | null>(null);
+  // Whether the open file came from `uploadedFiles`. Fixed when it opens, so
+  // archiving it (which drops it from an "Active" list) keeps the filmstrip.
+  const [viewingFromList, setViewingFromList] = useState(false);
+  const [archiving, setArchiving] = useState<FileWithContext | null>(null);
+  const [renaming, setRenaming] = useState<FileWithContext | null>(null);
 
   const retrieveUpload = async (
     file: FileReadMinimal,
@@ -118,71 +84,54 @@ export default function useFileManager(
     });
   };
 
-  const viewFile = async (file: FileReadMinimal, associating_id: string) => {
-    const request = ++previewRequest.current;
-    const index = uploadedFiles?.findIndex((f) => f.id === file.id) ?? -1;
-    setCurrentIndex(index);
-    setFileUrl("");
-    setFileState({ ...file_state, open: true });
+  const getUrlQuery = useCallback(
+    (file: FileReadMinimal): ViewerUrlQuery => {
+      const associating_id = file.associating_id || viewing?.associating_id;
+      return {
+        queryKey: ["file-url", fileType, associating_id, file.id],
+        queryFn: async () => {
+          // The viewer shows its own error, so no toast; an expired session
+          // still goes to the session-expired page.
+          const data = await query(fileApi.get, {
+            queryParams: { file_type: fileType, associating_id },
+            pathParams: { fileId: file.id },
+            silent: (res) => res.status !== 401,
+          })({ signal: new AbortController().signal });
+          return data.read_signed_url;
+        },
+      };
+    },
+    [fileType, viewing?.associating_id],
+  );
 
-    const data = await retrieveUpload(file, associating_id);
-
-    if (!data || request !== previewRequest.current) return;
-
-    const signedUrl = data.read_signed_url as string;
-    const extension = getExtension(signedUrl);
-
-    setFileState({
-      ...file_state,
-      open: true,
-      name: data.name as string,
-      extension,
-      isImage: FILE_EXTENSIONS.IMAGE.includes(
-        extension as (typeof FILE_EXTENSIONS.IMAGE)[number],
-      ),
-    });
-    setDownloadURL(signedUrl);
-    setFileUrl(signedUrl);
-  };
-
-  const validateArchiveReason = (name: string) => {
-    if (name.trim() === "") {
-      setArchiveReasonError(t("please_enter_a_valid_reason"));
-      return false;
-    } else {
-      setArchiveReasonError("");
-      return true;
-    }
+  const viewFile = (file: FileReadMinimal, associating_id: string) => {
+    setViewing({ ...file, associating_id });
+    setViewingFromList(!!uploadedFiles?.some(({ id }) => id === file.id));
   };
 
   const { mutateAsync: archiveUpload } = useMutation({
-    mutationFn: (body: { id: string; archive_reason: string }) =>
+    mutationFn: (body: {
+      id: string;
+      archive_reason: string;
+      associating_id: string;
+    }) =>
       mutate(fileApi.archive, {
         pathParams: { fileId: body.id },
       })({ archive_reason: body.archive_reason }),
-    onSuccess: () => {
+    onSuccess: (_, body) => {
       toast.success(t("file_archived_successfully"));
       queryClient.invalidateQueries({
-        queryKey: ["files", fileType, archiveDialogueOpen?.associating_id],
+        queryKey: ["files", fileType, body.associating_id],
       });
     },
   });
 
-  const handleFileArchive = async (archiveFile: typeof archiveDialogueOpen) => {
-    if (!validateArchiveReason(archiveReason)) {
-      setArchiving(false);
-      return;
-    }
-
-    await archiveUpload({
-      id: archiveFile?.id || "",
-      archive_reason: archiveReason,
+  const archive = (file: FileWithContext, reason: string) =>
+    archiveUpload({
+      id: file.id,
+      archive_reason: reason,
+      associating_id: file.associating_id,
     });
-
-    setArchiveDialogueOpen(null);
-    setArchiving(false);
-    setArchiveReason("");
-  };
 
   const archiveFile = (
     file: FileReadMinimal,
@@ -190,325 +139,110 @@ export default function useFileManager(
     skipPrompt?: { reason: string },
   ) => {
     if (skipPrompt) {
-      setArchiving(true);
-      setArchiveReason(skipPrompt.reason);
-      handleFileArchive({
-        ...file,
-        associating_id,
-      });
+      archive({ ...file, associating_id }, skipPrompt.reason);
       return;
     }
-    setArchiveDialogueOpen({ ...file, associating_id });
+    setArchiving({ ...file, associating_id });
   };
 
-  const handleFilePreviewClose = () => {
-    previewRequest.current++;
-    setDownloadURL("");
-    setFileState({
-      ...file_state,
-      open: false,
-      isZoomInDisabled: false,
-      isZoomOutDisabled: false,
-    });
-  };
-
-  const archiveInfoItems: {
-    label: string;
-    content?: string;
-    icon: LucideIcon;
-  }[] = [
-    {
-      label: t("file_name"),
-      content: archiveDialogueOpen?.name,
-      icon: FileIcon,
-    },
-    {
-      label: t("uploaded_by"),
-      content: formatName(archiveDialogueOpen?.uploaded_by),
-      icon: User,
-    },
-    {
-      label: t("uploaded_on"),
-      content: formatDateTime(archiveDialogueOpen?.created_date),
-      icon: Clock,
-    },
-    {
-      label: t("archive_reason"),
-      content: archiveDialogueOpen?.archive_reason,
-      icon: Archive,
-    },
-    {
-      label: t("archived_by"),
-      content: formatName(archiveDialogueOpen?.archived_by),
-      icon: User,
-    },
-    {
-      label: t("archived_on"),
-      content: formatDateTime(archiveDialogueOpen?.archived_datetime),
-      icon: Clock,
-    },
-  ];
-
-  const validateEditFileName = (name: string) => {
-    if (name.trim() === "") {
-      setEditError(t("please_enter_a_name"));
-      return false;
-    } else {
-      setEditError("");
-      return true;
-    }
-  };
-
-  const { mutateAsync: editUpload } = useMutation<
-    FileReadMinimal,
-    Error,
-    FileUpdate
-  >({
-    mutationFn: (data) =>
+  const { mutateAsync: editUpload } = useMutation({
+    mutationFn: (data: { id: string; name: string }) =>
       mutate(fileApi.update, {
         pathParams: { fileId: data.id },
       })(data),
     onSuccess: (data) => {
       toast.success(t("file_name_changed_successfully"));
-      setEditDialogueOpen(null);
       queryClient.invalidateQueries({
         queryKey: ["files", fileType, data.associating_id],
       });
     },
   });
 
-  const partialupdateFileName = async (file: FileReadMinimal) => {
-    if (!validateEditFileName(file.name || "")) {
-      setEditing(false);
-      return;
-    }
-
-    await editUpload({
-      id: file.id || "",
-      name: file.name || "",
-    });
-
-    setEditing(false);
-  };
-
   const editFile = (file: FileReadMinimal, associating_id: string) => {
-    setEditDialogueOpen({ ...file, associating_id });
+    setRenaming({ ...file, associating_id });
   };
+
+  const viewerFiles =
+    viewing && viewingFromList && uploadedFiles
+      ? uploadedFiles
+      : viewing
+        ? [viewing]
+        : [];
 
   const Dialogues = (
     <>
-      <FilePreviewDialog
-        show={file_state.open}
-        fileUrl={fileUrl}
-        file_state={file_state}
-        downloadURL={downloadURL}
-        uploadedFiles={uploadedFiles}
-        onClose={handleFilePreviewClose}
-        className="h-[80vh] w-full md:h-screen"
-        loadFile={viewFile}
-        currentIndex={currentIndex}
+      <FileViewer
+        open={!!viewing}
+        onClose={() => setViewing(null)}
+        files={viewerFiles}
+        fileId={viewing?.id}
+        urlQuery={getUrlQuery}
+        title={title}
+        onRename={
+          canEdit
+            ? (file, name) => editUpload({ id: file.id, name })
+            : undefined
+        }
+        onArchive={
+          canEdit
+            ? (file, reason) =>
+                archive(
+                  {
+                    ...file,
+                    associating_id:
+                      file.associating_id || viewing?.associating_id || "",
+                  },
+                  reason,
+                )
+            : undefined
+        }
       />
       <Dialog
-        open={
-          archiveDialogueOpen !== null &&
-          archiveDialogueOpen.archived_datetime === null
-        }
-        onOpenChange={() => setArchiveDialogueOpen(null)}
+        open={!!archiving}
+        onOpenChange={(open) => !open && setArchiving(null)}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              <div className="flex flex-row">
-                <div className="my-1 mr-3 rounded-full bg-red-100 px-5 py-4 text-center">
-                  <CareIcon
-                    icon="l-exclamation-triangle"
-                    className="text-lg text-danger-500"
-                  />
-                </div>
-                <div className="text-sm">
-                  <h1 className="text-xl text-black">{t("archive_file")}</h1>
-                  <span className="text-sm text-secondary-600">
-                    {t("this_action_is_irreversible")}
-                  </span>
-                </div>
-              </div>
-            </DialogTitle>
+            <DialogTitle>{t("archive_file")}</DialogTitle>
           </DialogHeader>
-
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              handleFileArchive(archiveDialogueOpen);
-            }}
-            className="mx-2 my-4 flex w-full flex-col"
-          >
-            <div>
-              <Label className="text-gray-800 mb-2">
-                <Trans
-                  i18nKey="state_reason_for_archiving"
-                  values={{ name: archiveDialogueOpen?.name }}
-                  components={{ strong: <strong /> }}
-                />
-              </Label>
-              <Textarea
-                name="editFileName"
-                id="archive-file-reason"
-                rows={6}
-                required
-                placeholder={t("type_the_reason")}
-                value={archiveReason}
-                onChange={(e) => setArchiveReason(e.target.value)}
-                className={cn(
-                  archiveReasonError &&
-                    "border-red-500 focus-visible:ring-red-500",
-                )}
-              />
-              {archiveReasonError && (
-                <p className="text-sm text-red-500">{archiveReasonError}</p>
-              )}
-            </div>
-            <div className="mt-4 flex flex-col-reverse justify-end gap-2 md:flex-row">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setArchiveReason("");
-                  setArchiveDialogueOpen(null);
-                }}
-              >
-                {t("cancel")}
-              </Button>
-              <Button type="submit" variant="primary" disabled={archiving}>
-                {t("proceed")}
-              </Button>
-            </div>
-          </form>
+          {archiving && (
+            <FileArchiveForm
+              fileName={getFullFileName(archiving)}
+              onSubmit={async (reason) => {
+                await archive(archiving, reason);
+                setArchiving(null);
+              }}
+              onCancel={() => setArchiving(null)}
+            />
+          )}
         </DialogContent>
       </Dialog>
       <Dialog
-        open={
-          archiveDialogueOpen !== null &&
-          archiveDialogueOpen.archived_datetime !== null
-        }
-        onOpenChange={() => setArchiveDialogueOpen(null)}
-      >
-        <DialogContent className="md:w-[700px]">
-          <DialogHeader>
-            <DialogTitle className="text-xl text-black">
-              {archiveDialogueOpen?.name} {t("archived")}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="mb-8 text-xs text-secondary-700">
-            <CareIcon icon="l-archive" className="mr-2" />
-            {t("this_file_has_been_archived")}
-          </div>
-          <div className="flex flex-col gap-4 md:grid md:grid-cols-2">
-            {archiveInfoItems.map((item, index) => (
-              <div key={index} className="flex gap-2">
-                <div className="flex aspect-square h-10 items-center justify-center rounded-full bg-primary-100">
-                  <item.icon className="size-5 text-primary-500" />
-                </div>
-                <div>
-                  <div className="text-xs uppercase text-secondary-700">
-                    {item.label}
-                  </div>
-                  <div
-                    className="break-words text-base"
-                    data-archive-info={item.label}
-                  >
-                    {item.content}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-10 flex justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setArchiveDialogueOpen(null)}
-            >
-              {t("cancel")}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-      <Dialog
-        open={editDialogueOpen !== null}
-        onOpenChange={() => setEditDialogueOpen(null)}
+        open={!!renaming}
+        onOpenChange={(open) => !open && setRenaming(null)}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              <div className="flex flex-row">
-                <div className="rounded-full bg-primary-100 px-5 py-4">
-                  <CareIcon
-                    icon="l-edit-alt"
-                    className="text-lg text-primary-500"
-                  />
-                </div>
-                <div className="m-4">
-                  <h1 className="text-xl text-black">{t("rename_file")}</h1>
-                </div>
-              </div>
-            </DialogTitle>
+            <DialogTitle>{t("rename_file")}</DialogTitle>
           </DialogHeader>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              setEditing(true);
-              if (editDialogueOpen) partialupdateFileName(editDialogueOpen);
-            }}
-            className="flex w-full flex-col"
-          >
-            <div>
-              <Label className="mb-3">{t("enter_the_file_name")}</Label>
-              <Input
-                name="editFileName"
-                id="edit-file-name"
-                value={editDialogueOpen?.name}
-                onChange={(e) => {
-                  if (editDialogueOpen) {
-                    setEditDialogueOpen({
-                      ...editDialogueOpen,
-                      name: e.target.value,
-                    });
-                  }
-                }}
-              />
-              {editError && <p className="text-sm text-red-500">{editError}</p>}
-            </div>
-            <div className="mt-4 flex flex-col-reverse justify-end gap-2 md:flex-row">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setEditDialogueOpen(null)}
-              >
-                {t("cancel")}
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={
-                  editing === true ||
-                  editDialogueOpen?.name === "" ||
-                  editDialogueOpen?.name?.length === 0
-                }
-              >
-                {t("proceed")}
-              </Button>
-            </div>
-          </form>
+          {renaming && (
+            <FileRenameForm
+              name={renaming.name}
+              extension={renaming.extension}
+              onSubmit={async (name) => {
+                await editUpload({ id: renaming.id, name });
+                setRenaming(null);
+              }}
+              onCancel={() => setRenaming(null)}
+            />
+          )}
         </DialogContent>
       </Dialog>
     </>
   );
 
   const isPreviewable = (file: FileReadMinimal) =>
-    !!file.extension &&
-    PREVIEWABLE_FILE_EXTENSIONS.includes(
-      file.extension.slice(1) as (typeof PREVIEWABLE_FILE_EXTENSIONS)[number],
-    );
+    getFileKind(file.extension, file.mime_type) !== "other";
 
   const getFileType: (
     f: FileReadMinimal,
@@ -538,7 +272,7 @@ export default function useFileManager(
 
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = file.name || "file";
+      a.download = getFullFileName(file) || "file";
       document.body.appendChild(a);
       a.click();
 
@@ -559,6 +293,7 @@ export default function useFileManager(
     isPreviewable,
     getFileType,
     downloadFile,
+    getUrlQuery,
     type: fileType,
   };
 }
