@@ -29,7 +29,7 @@ env:
   REACT_CARE_API_URL: http://localhost:9000
   REACT_ENABLE_QUESTIONNAIRE_DRAFT: "true"
   BACKEND_STARTUP_TIMEOUT: 120
-  TEST_SHARDS: 16
+  TEST_SHARDS: 32
   # The instrumented build (see the build step) runs slower. With 6 workers
   # on a 4-vCPU runner, the encounter shards timed out.
   TEST_WORKERS: 4
@@ -46,9 +46,14 @@ jobs:
     if: github.repository == 'ohcnetwork/care_fe'
     runs-on: ubuntu-latest
     outputs:
+      shards: ${{ steps.matrix.outputs.shards }}
       tests: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.tests == 'true' }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Generate shard numbers
+        id: matrix
+        run: echo "shards=$(seq 1 "$TEST_SHARDS" | jq -cs '.')" >> "$GITHUB_OUTPUT"
 
       - uses: dorny/paths-filter@v3
         id: filter
@@ -211,8 +216,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Keep in sync with TEST_SHARDS.
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        shard: ${{ fromJSON(needs.changes.outputs.shards) }}
 
     steps:
       - name: Checkout
