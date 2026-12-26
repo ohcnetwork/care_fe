@@ -163,6 +163,85 @@ test.describe("Update a patient's details", () => {
     });
   });
 
+  for (const { part, placeholder, value, saved } of [
+    { part: "day", placeholder: "DD", value: "16", saved: "1990-01-16" },
+    { part: "year", placeholder: "YYYY", value: "1991", saved: "1991-01-15" },
+  ]) {
+    test(`does not save the old date of birth when the ${part} is cleared`, async ({
+      page,
+    }) => {
+      const input = page.getByPlaceholder(placeholder, { exact: true });
+
+      await openProfile(page, facilityId, patient.id);
+      await openUpdateForm(page);
+
+      await test.step("The form asks for the date and saves nothing", async () => {
+        await nameInput(page).fill(
+          `E2E Updated ${faker.string.alphanumeric(8)}`,
+        );
+        await input.clear();
+        await updateButton(page).click();
+        await expect(fieldError(page, "Date of Birth/Age")).toHaveText(
+          "This field is required",
+        );
+        await expect(page.getByPlaceholder("MM", { exact: true })).toHaveValue(
+          "01",
+        );
+        expect((await getPatient(patient.id)).name).toBe(patient.name);
+      });
+
+      await test.step("The completed date is saved", async () => {
+        await input.fill(value);
+        await updateButton(page).click();
+        await expectToast(page, "Patient Updated Successfully");
+        expect((await getPatient(patient.id)).date_of_birth).toBe(saved);
+      });
+    });
+  }
+
+  test("keeps the typed date of birth when the new month has no such day", async ({
+    page,
+  }) => {
+    const day = page.getByPlaceholder("DD", { exact: true });
+    const month = page.getByPlaceholder("MM", { exact: true });
+    const year = page.getByPlaceholder("YYYY", { exact: true });
+
+    await openProfile(page, facilityId, patient.id);
+    await openUpdateForm(page);
+
+    await test.step("31 February stays on screen", async () => {
+      await day.fill("31");
+      await month.fill("02");
+      await expect(day).toHaveValue("31");
+      await expect(month).toHaveValue("02");
+      await expect(year).toHaveValue("1990");
+    });
+
+    await test.step("Only the day needs correcting", async () => {
+      await day.fill("28");
+      await updateButton(page).click();
+      await expectToast(page, "Patient Updated Successfully");
+      expect((await getPatient(patient.id)).date_of_birth).toBe("1990-02-28");
+    });
+  });
+
+  test("an age can be saved after clearing part of the date of birth", async ({
+    page,
+  }) => {
+    const age = 40;
+
+    await openProfile(page, facilityId, patient.id);
+    await openUpdateForm(page);
+    await page.getByPlaceholder("YYYY", { exact: true }).clear();
+    await page.getByRole("tab", { name: "Age" }).click();
+    await page.getByPlaceholder("Age").fill(String(age));
+    await updateButton(page).click();
+    await expectToast(page, "Patient Updated Successfully");
+    const saved = await getPatient(patient.id);
+    expect(saved.date_of_birth).toBeNull();
+    expect(saved.year_of_birth).toBe(new Date().getFullYear() - age);
+  });
+
   test("keeps the form open on invalid input", async ({ page }) => {
     const nextYear = String(new Date().getFullYear() + 1);
 
