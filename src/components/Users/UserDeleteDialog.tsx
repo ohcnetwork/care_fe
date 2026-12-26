@@ -9,8 +9,9 @@ import CriticalActionConfirmationDialog from "@/components/Common/CriticalAction
 
 import { UserReadMinimal } from "@/types/user/user";
 import userApi from "@/types/user/userApi";
+import { navigateBackFrom } from "@/Utils/navigationTrail";
 import mutate from "@/Utils/request/mutate";
-import { goBack } from "@/Utils/utils";
+import { useParams } from "@tanstack/react-router";
 
 interface ConfirmDialogProps {
   user: UserReadMinimal;
@@ -25,6 +26,10 @@ const UserDeleteDialog = (props: ConfirmDialogProps) => {
 
   const [open, setOpen] = useState(false);
 
+  const { facilityId } = useParams({ strict: false });
+
+  const usersListPath = facilityId ? `/facility/${facilityId}/users` : "/";
+
   const { mutate: deleteUser, isPending } = useMutation({
     mutationFn: mutate(userApi.delete, {
       pathParams: { username: props.user.username || "" },
@@ -32,7 +37,10 @@ const UserDeleteDialog = (props: ConfirmDialogProps) => {
     onSuccess: () => {
       toast.success(t("user_deleted_successfully"));
       setOpen(false);
-      goBack("/");
+      navigateBackFrom(
+        (pathname) => pathname.endsWith("/users"),
+        usersListPath,
+      );
     },
     onError: () => {
       setOpen(false);
