@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import {
   departmentCards,
   departmentTrigger,
   selectDepartment,
 } from "tests/helper/departmentSelect";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   getEncounterCreateDialog,

@@ -1,11 +1,4 @@
 import { faker } from "@faker-js/faker";
-import {
-  type BrowserContext,
-  expect,
-  type Locator,
-  type Page,
-  test,
-} from "@playwright/test";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import {
   adminApiHeaders,
@@ -23,6 +16,13 @@ import {
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { DEFAULT_DISPOSABLE_USER_PASSWORD, signIn } from "tests/helper/user";
 import { getFacilityId } from "tests/support/facilityId";
+import {
+  type BrowserContext,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

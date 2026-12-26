@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import { openServiceLocation } from "tests/facility/services/helpers";
 import {
   createQuestionnaireEncounter,
@@ -6,6 +5,7 @@ import {
 } from "tests/helper/questionnaire";
 import { filterSelectButton } from "tests/helper/searchParams";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -105,8 +105,17 @@ test.describe("Prescriptions preview search params", () => {
     await page.goto(previewUrl);
     await expect(statusSelect(page)).toContainText("All");
 
+    const senna = page.getByText("Senna 15 mg oral tablet", { exact: true });
+    await expect(senna).toBeVisible();
     await searchBox(page).fill("para");
     await expect(page).toHaveURL(/[?&]search=para(&|$)/);
+    // The search hides the medicine it does not match
+    await expect(senna).toBeHidden();
+    await expect(
+      page.getByText("No Medications", { exact: true }),
+    ).toBeVisible();
+    await searchBox(page).fill("senna");
+    await expect(senna).toBeVisible();
 
     await statusSelect(page).click();
     await page
@@ -114,6 +123,8 @@ test.describe("Prescriptions preview search params", () => {
       .click();
     await expect(page).toHaveURL(/[?&]status=partial(&|$)/);
     await expect(statusSelect(page)).toContainText("Partial");
+    // Senna is not dispensed yet, so the Partial filter hides it
+    await expect(senna).toBeHidden();
   });
 
   test("restores the search and the status from a bookmarked URL", async ({
@@ -123,6 +134,9 @@ test.describe("Prescriptions preview search params", () => {
 
     await expect(searchBox(page)).toHaveValue("para");
     await expect(statusSelect(page)).toContainText("Complete");
+    await expect(
+      page.getByText("No Medications", { exact: true }),
+    ).toBeVisible();
   });
 
   test("ignores an invalid status", async ({ page }) => {

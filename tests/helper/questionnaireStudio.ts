@@ -1,10 +1,5 @@
 import { faker } from "@faker-js/faker";
-import {
-  expect,
-  type Locator,
-  type Page,
-  type Request,
-} from "@playwright/test";
+import { expect, type Locator, type Page, type Request } from "tests/test";
 
 import { adminApiHeaders, apiBaseUrl } from "./questionnaireV2";
 import { expectAndDismissToast } from "./ui";

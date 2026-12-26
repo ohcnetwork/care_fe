@@ -352,14 +352,14 @@ export default function useFileUpload(
         onResetCapture={clearFiles}
         setPreview={setPreviewing}
       />
-      <AudioCaptureDialog
-        show={audioModalOpen}
-        onHide={() => setAudioModalOpen(false)}
-        onCapture={(file) => {
-          setFiles((prev) => [...prev, file]);
-        }}
-        autoRecord
-      />
+      {audioModalOpen && (
+        <AudioCaptureDialog
+          onHide={() => setAudioModalOpen(false)}
+          onCapture={(file) => {
+            setFiles((prev) => [...prev, file]);
+          }}
+        />
+      )}
     </>
   );
 

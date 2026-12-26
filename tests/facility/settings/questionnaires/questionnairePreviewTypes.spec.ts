@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import {
   KITCHEN_SINK_FACILITY_SLUG,
   getQuestionnaireIdBySlug,
@@ -6,6 +5,7 @@ import {
 } from "tests/helper/questionnaireV2";
 import { valueSetColumn } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

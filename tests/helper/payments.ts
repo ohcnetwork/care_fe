@@ -1,0 +1,192 @@
+import Decimal from "decimal.js";
+import { gotoWithFormsReady } from "tests/helper/accounts";
+import { apiRequest } from "tests/helper/api";
+import {
+  createChargeItem,
+  createInvoice,
+  issueInvoice,
+  type InvoiceRead,
+} from "tests/helper/billing";
+import { locationTrigger, selectLocation } from "tests/helper/ui";
+import { expect, type Locator, type Page } from "tests/test";
+
+/**
+ * Seeding and UI helpers for the payment reconciliation specs. The basic
+ * `createPayment` (a cash advance) is in `tests/helper/billing.ts`.
+ */
+
+/** The fixture location that the admin can pick in the payment form. */
+export const PAYMENT_LOCATION = "Bio-Chemistry Lab";
+
+export type PaymentMethod =
+  "cash" | "ccca" | "cchk" | "cdac" | "chck" | "ddpo" | "debc";
+
+/** A payment as the retrieve endpoint returns it. Amounts are decimal strings. */
+export interface PaymentRead {
+  id: string;
+  status: "active" | "cancelled" | "draft" | "entered_in_error";
+  reconciliation_type: "payment" | "advance" | "adjustment";
+  method: PaymentMethod;
+  amount: string;
+  tendered_amount: string;
+  returned_amount: string;
+  is_credit_note: boolean;
+  target_invoice?: { id: string; number: string; status: string } | null;
+}
+
+/**
+ * Records a payment (or, with `isCreditNote`, a credit note) through the
+ * API. The backend saves `tendered - returned` as the amount; `returned`
+ * defaults to 0, so `amount` is also the tendered amount unless `tendered`
+ * says otherwise.
+ */
+export function createPaymentRecord(
+  facilityId: string,
+  opts: {
+    accountId: string;
+    amount: string;
+    tendered?: string;
+    method?: PaymentMethod;
+    reconciliationType?: "payment" | "advance" | "adjustment";
+    isCreditNote?: boolean;
+    targetInvoiceId?: string;
+    paymentDatetime?: Date;
+    referenceNumber?: string;
+    note?: string;
+  },
+): Promise<PaymentRead> {
+  const tendered = opts.tendered ?? opts.amount;
+  return apiRequest(
+    "POST",
+    `/api/v1/facility/${facilityId}/payment_reconciliation/`,
+    {
+      account: opts.accountId,
+      target_invoice: opts.targetInvoiceId,
+      reconciliation_type: opts.reconciliationType ?? "advance",
+      status: "active",
+      kind: "deposit",
+      issuer_type: "patient",
+      outcome: "complete",
+      method: opts.method ?? "cash",
+      payment_datetime: (opts.paymentDatetime ?? new Date()).toISOString(),
+      tendered_amount: tendered,
+      returned_amount: new Decimal(tendered).minus(opts.amount).toString(),
+      is_credit_note: opts.isCreditNote ?? false,
+      reference_number: opts.referenceNumber,
+      note: opts.note,
+    },
+  );
+}
+
+/** Reads a payment. */
+export function getPayment(
+  facilityId: string,
+  paymentId: string,
+): Promise<PaymentRead> {
+  return apiRequest(
+    "GET",
+    `/api/v1/facility/${facilityId}/payment_reconciliation/${paymentId}/`,
+  );
+}
+
+/**
+ * Seeds one charge item of `amount` on the account, puts it on an invoice
+ * and issues the invoice. Returns the issued invoice.
+ */
+export async function seedIssuedInvoice(
+  facilityId: string,
+  opts: { patientId: string; accountId: string; title: string; amount: string },
+): Promise<InvoiceRead> {
+  const item = await createChargeItem(facilityId, opts);
+  const invoice = await createInvoice(facilityId, {
+    accountId: opts.accountId,
+    chargeItemIds: [item.id],
+  });
+  return issueInvoice(facilityId, invoice.id);
+}
+
+/**
+ * Opens a page that holds the payment sheet (an account or an invoice) and
+ * waits until `ready` (content that renders with the sheet; by default the
+ * page's amounts) shows and the extension schemas the sheet loads, fetched
+ * or restored from the cache, are applied. The sheet resets its form when
+ * they arrive, so a choice made before that is lost (the method radio stays
+ * checked, but the form forgets it).
+ */
+export async function gotoPaymentPage(
+  page: Page,
+  url: string,
+  ready: () => Promise<void> = () =>
+    expect(page.locator('[data-slot="monetary-value"]').first()).toBeVisible(),
+) {
+  await gotoWithFormsReady(page, url, ready);
+}
+
+/**
+ * The column of each payment field in the payments table, which stacks the
+ * fields: Account over Issuer Type, "Type · Status" over Method (and Issuer
+ * Type, when the table has no Account column), Date over Payment ID.
+ */
+const PAYMENT_COLUMNS: Record<string, RegExp> = {
+  Account: /^Account/,
+  "Issuer Type": /Issuer Type/,
+  Type: /^Type · Status/,
+  Status: /^Type · Status/,
+  Method: /^Type · Status/,
+  Invoice: /^Invoice/,
+  Date: /^Date/,
+  Amount: /^Amount/,
+};
+
+/**
+ * Asserts that each field of a payment row shows in its column (e.g.
+ * `{ Type: "Advance", Method: "Cash" }`). A payment without an invoice shows
+ * "—" under Invoice, and an Active payment shows no status badge.
+ */
+export async function expectPaymentRowCells(
+  table: Locator,
+  row: Locator,
+  cells: Partial<Record<keyof typeof PAYMENT_COLUMNS, string | RegExp>>,
+) {
+  await expect(row).toBeVisible();
+  const headers = (await table.getByRole("columnheader").allTextContents()).map(
+    (header) => header.trim(),
+  );
+  for (const [field, text] of Object.entries(cells)) {
+    const index = headers.findIndex((header) =>
+      PAYMENT_COLUMNS[field].test(header),
+    );
+    expect(index, `column of "${field}" in ${headers.join(", ")}`).not.toBe(-1);
+    const cell = row.getByRole("cell").nth(index);
+    if (field === "Status" && text === "Active") {
+      // Only the other statuses show a badge.
+      await expect(cell.locator('[data-slot="badge"]'), field).toHaveCount(0);
+    } else {
+      await expect(cell, field).toContainText(text!);
+    }
+  }
+}
+
+/** Picks the location in the open payment sheet. */
+export async function selectPaymentLocation(
+  page: Page,
+  sheet: Locator,
+  name = PAYMENT_LOCATION,
+) {
+  const trigger = locationTrigger(sheet);
+  await selectLocation(page, trigger, name);
+  await expect(trigger).toContainText(name);
+}
+
+/**
+ * A radio of the payment sheet. The radios are named by value, e.g.
+ * `payment-method-cash`, `payment-type-advance`, `issuer-type-patient`; the
+ * visible label is the text of the card around each one.
+ */
+export function paymentRadio(
+  sheet: Locator,
+  group: "payment-method" | "payment-type" | "issuer-type",
+  value: string,
+): Locator {
+  return sheet.getByRole("radio", { name: `${group}-${value}` });
+}

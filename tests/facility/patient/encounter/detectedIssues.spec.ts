@@ -1,9 +1,12 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type APIRequestContext } from "@playwright/test";
-import { createTestEncounter } from "tests/helper/encounter";
+import {
+  createTestEncounter,
+  setEncounterStatus,
+} from "tests/helper/encounter";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type APIRequestContext } from "tests/test";
 
 // The split view needs a wide screen; the last test covers the narrow one.
 test.use({
@@ -657,16 +660,7 @@ test.describe("Encounter detected issues", () => {
       `/api/v1/patient/${patientId}/detected_issue/${issueId}/mitigations/`,
       { note },
     );
-    const start = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    await send(request, "put", `/api/v1/encounter/${encounterId}/`, {
-      patient: patientId,
-      facility: facilityId,
-      status: "completed",
-      encounter_class: "amb",
-      period: { start, end: new Date().toISOString() },
-      priority: "routine",
-      organizations: [],
-    });
+    await setEncounterStatus(encounterId, "completed");
 
     await page.goto(encounterUrl("detected_issues"));
     const detail = page.getByRole("article", {

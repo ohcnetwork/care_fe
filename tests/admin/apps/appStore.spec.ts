@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
 import fs from "fs";
 import path from "path";
+import { expect, test, type Page } from "tests/test";
 
 import { queryParam, withSearch } from "tests/helper/searchParams";
 import { testPluginRemoteEntryUrl } from "tests/helper/testPlugin";
@@ -304,6 +304,43 @@ test.describe("App store", () => {
       await expect(
         page.getByRole("heading", { name: "All apps" }),
       ).toBeVisible();
+    });
+  });
+
+  test("focuses the search with /, also while it has text", async ({
+    page,
+  }) => {
+    await mockAppStore(page, { apps: [SLOT_CHART, SCRIBE, WHITEBOARD] });
+    await page.goto("/admin/apps");
+    const searchInput = page.getByRole("textbox", {
+      name: "Search apps, publishers and tags",
+    });
+
+    await test.step("Press / to focus the search", async () => {
+      await expect(
+        page.getByRole("region", { name: "All apps" }).getByRole("article"),
+      ).toHaveCount(3);
+      await expect(searchInput).not.toBeFocused();
+      await page.keyboard.press("/");
+      await expect(searchInput).toBeFocused();
+      // The shortcut key itself is not typed into the search.
+      await expect(searchInput).toHaveValue("");
+    });
+
+    await test.step("Type a search without clicking the box", async () => {
+      await page.keyboard.type("dictate");
+      await expect(page.getByRole("heading", { name: "1 app" })).toBeVisible();
+      // Shortcuts ignore a second press within 300ms. The URL catches up
+      // 300ms after the typing stops, so the next / counts.
+      await expect(page).toHaveURL(queryParam("q", "dictate"));
+    });
+
+    await test.step("Press / again after leaving the box", async () => {
+      await searchInput.blur();
+      await expect(searchInput).not.toBeFocused();
+      await page.keyboard.press("/");
+      await expect(searchInput).toBeFocused();
+      await expect(searchInput).toHaveValue("dictate");
     });
   });
 

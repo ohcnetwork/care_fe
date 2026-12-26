@@ -1,16 +1,17 @@
 import { faker } from "@faker-js/faker";
+import { createAccount } from "tests/helper/billing";
+import { SEEDED_MEDICINES, type SeededMedicine } from "tests/helper/inventory";
+import { findSeededMedicine, prescribeViaApi } from "tests/helper/medication";
+import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
+import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { getFacilityId } from "tests/support/facilityId";
 import {
   type APIRequestContext,
   expect,
   type Locator,
   type Page,
   test,
-} from "@playwright/test";
-import { createAccount } from "tests/helper/billing";
-import { SEEDED_MEDICINES, type SeededMedicine } from "tests/helper/inventory";
-import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
-import { getFacilityId } from "tests/support/facilityId";
+} from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -18,7 +19,7 @@ test.use({ storageState: "tests/.auth/user.json" });
 async function setUpBill(page: Page, request: APIRequestContext) {
   const facilityId = getFacilityId();
   const locationsResponse = await request.get(
-    `${getApiUrl()}/api/v1/facility/${facilityId}/location/?mode=kind&limit=100`,
+    `${getApiUrl()}/api/v1/facility/${facilityId}/location/?mode=kind&name=Pharmacy&limit=100`,
     { headers: getApiHeaders() },
   );
   expect(locationsResponse.ok()).toBe(true);
@@ -48,92 +49,19 @@ async function setUpBill(page: Page, request: APIRequestContext) {
  * auto-selects a lot for, and returns the prescription's id
  */
 async function prescribe(
-  request: APIRequestContext,
   bill: { facilityId: string; patientId: string; encounterId: string },
   medicine: SeededMedicine,
 ) {
-  const headers = getApiHeaders();
-  const productsResponse = await request.get(
-    `${getApiUrl()}/api/v1/product_knowledge/`,
-    {
-      headers,
-      // include_instance also lists products shared by all facilities
-      params: {
-        facility: bill.facilityId,
-        include_instance: true,
-        name: medicine.search,
-      },
-    },
-  );
-  expect(productsResponse.ok()).toBe(true);
-  const products = (await productsResponse.json()) as {
-    results: { id: string; name: string }[];
-  };
-  const product = products.results.find((p) => medicine.name.test(p.name));
-  expect(
-    product,
-    `The seeded facility must have ${medicine.search}`,
-  ).toBeDefined();
-
-  const response = await request.post(
-    `${getApiUrl()}/api/v1/patient/${bill.patientId}/medication/request/upsert/`,
-    {
-      headers,
-      data: {
-        datapoints: [
-          {
-            status: "active",
-            intent: "order",
-            category: "outpatient",
-            priority: "routine",
-            do_not_perform: false,
-            requested_product: product!.id,
-            authored_on: new Date().toISOString(),
-            encounter: bill.encounterId,
-            dosage_instruction: [
-              {
-                as_needed_boolean: false,
-                timing: {
-                  code: {
-                    code: "QD",
-                    system:
-                      "http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation",
-                    display: "Once a day",
-                  },
-                  repeat: {
-                    frequency: 1,
-                    period: 1,
-                    period_unit: "d",
-                    bounds_duration: { value: 1, unit: "d" },
-                  },
-                },
-                dose_and_rate: {
-                  type: "ordered",
-                  dose_quantity: {
-                    value: 1,
-                    unit: {
-                      code: "{tbl}",
-                      system: "http://unitsofmeasure.org",
-                      display: "tablets",
-                    },
-                  },
-                },
-              },
-            ],
-            create_prescription: {
-              status: "active",
-              alternate_identifier: `${bill.encounterId}-${faker.string.uuid()}`,
-            },
-          },
-        ],
-      },
-    },
-  );
-  expect(response.ok(), await response.text()).toBe(true);
-  const [created] = (await response.json()) as {
-    prescription: { id: string };
-  }[];
-  return created.prescription.id;
+  const product = await findSeededMedicine(medicine, bill.facilityId);
+  const { prescriptionId } = await prescribeViaApi({
+    patientId: bill.patientId,
+    encounterId: bill.encounterId,
+    productId: product.id,
+    category: "outpatient",
+    frequency: "QD",
+    bounds: { bounds_duration: { value: "1", unit: "d" } },
+  });
+  return prescriptionId;
 }
 
 /** Picks a medicine in Add Medication and returns the sheet */
@@ -238,7 +166,6 @@ test.describe("Bill Medications layout", () => {
 
     await test.step("Prescribe Paracetamol, whose stock has a long lot number", async () => {
       const prescriptionId = await prescribe(
-        request,
         bill,
         SEEDED_MEDICINES.paracetamol,
       );

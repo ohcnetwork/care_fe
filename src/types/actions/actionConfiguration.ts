@@ -6,7 +6,8 @@ import { UserReadMinimal } from "@/types/user/user";
  * (`care/emr/resources/action/spec.py`): a named list of actions evaluated
  * for a record that is not a questionnaire. Viewsets opt in per model
  * (`EMRActionBaseViewSet`): bookings and slots run the `APPOINTMENT`
- * configurations when an appointment is created. Instance-level only for
+ * configurations when an appointment is created, and encounters the
+ * `ENCOUNTER` ones when an encounter is created. Instance-level only for
  * now — the API rejects facility-scoped configurations.
  */
 
@@ -14,6 +15,7 @@ import { UserReadMinimal } from "@/types/user/user";
 export const ACTION_CONFIGURATION_CONTEXTS = [
   "APPOINTMENT",
   "PATIENT",
+  "ENCOUNTER",
 ] as const;
 
 export type ActionConfigurationContext =
@@ -21,7 +23,10 @@ export type ActionConfigurationContext =
 
 /** Standalone triggers implemented for this release. Patient context
  * fields used by appointments/questionnaires are independent of this list. */
-export const SUPPORTED_ACTION_CONFIGURATION_CONTEXTS = ["APPOINTMENT"] as const;
+export const SUPPORTED_ACTION_CONFIGURATION_CONTEXTS = [
+  "APPOINTMENT",
+  "ENCOUNTER",
+] as const;
 
 export type SupportedActionConfigurationContext =
   (typeof SUPPORTED_ACTION_CONFIGURATION_CONTEXTS)[number];
@@ -43,6 +48,7 @@ export const ACTION_CONFIGURATION_CONTEXT_TYPES: Record<
 > = {
   APPOINTMENT: "Appointment",
   PATIENT: "Patient",
+  ENCOUNTER: "Encounter",
 };
 
 export interface ActionConfigurationBase {
