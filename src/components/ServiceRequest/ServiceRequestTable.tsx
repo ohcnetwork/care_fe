@@ -69,7 +69,7 @@ export default function ServiceRequestTable({
       <Table>
         <TableHeader className="bg-gray-100">
           <TableRow className="divide-gray-200">
-            {showSelection && <TableHead className="min-w-8" />}
+            {showSelection && <TableHead className="w-10" />}
             {showPatientInfo && <TableHead>{t("patient_name")}</TableHead>}
             <TableHead>{t("service_type")}</TableHead>
             <TableHead>
@@ -91,15 +91,17 @@ export default function ServiceRequestTable({
               className="divide-x divide-gray-200 group"
             >
               {showSelection && (
-                <TableCell>
+                <TableCell className="[&:has([role=checkbox])]:pr-2">
                   {selection.canSelect(request) && (
-                    <Checkbox
-                      checked={selection.isSelected(request)}
-                      onCheckedChange={(checked) =>
-                        selection.setSelected(request, checked)
-                      }
-                      aria-label={request.title}
-                    />
+                    <div className="flex w-full items-center justify-center">
+                      <Checkbox
+                        checked={selection.isSelected(request)}
+                        onCheckedChange={(checked) =>
+                          selection.setSelected(request, checked)
+                        }
+                        aria-label={request.title}
+                      />
+                    </div>
                   )}
                 </TableCell>
               )}
