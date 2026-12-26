@@ -39,11 +39,6 @@ import {
 import deliveryOrderApi from "@/types/inventory/deliveryOrder/deliveryOrderApi";
 import mutate from "@/Utils/request/mutate";
 
-const medicationReturnSchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
-  note: z.string().optional(),
-});
-
 interface MedicationReturnSheetProps {
   facilityId: string;
   locationId: string;
@@ -60,6 +55,12 @@ export function MedicationReturnSheet({
   onSuccess,
 }: MedicationReturnSheetProps) {
   const { t } = useTranslation();
+
+  const medicationReturnSchema = z.object({
+    name: z.string().trim().min(1, t("name_is_required")),
+    note: z.string().optional(),
+  });
+
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -79,13 +80,13 @@ export function MedicationReturnSheet({
     }),
     onSuccess: (deliveryOrder: DeliveryOrderRetrieve) => {
       queryClient.invalidateQueries({ queryKey: ["deliveryOrders"] });
-      toast.success("Medication return created successfully");
+      toast.success(t("medication_return_created"));
       setIsOpen(false);
       form.reset();
       onSuccess?.(deliveryOrder);
     },
     onError: () => {
-      toast.error("Error creating medication return");
+      toast.error(t("error_creating_medication_return"));
     },
   });
 

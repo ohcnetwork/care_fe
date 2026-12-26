@@ -51,25 +51,6 @@ import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { useBatchRequest } from "@/Utils/request/batch";
 import { formatDateTime } from "@/Utils/utils";
 
-const returnItemSchema = z.object({
-  supplied_inventory_item: z.string().min(1, "Please select a stock item"),
-  supplied_item: z.string().optional(), // Product ID from the inventory item
-  supplied_item_quantity: zodDecimal({ min: 1 }),
-  original_dispense_quantity: z.string().optional(),
-  product_knowledge: z
-    .custom<ProductKnowledgeBase>()
-    .refine((data) => data?.slug, {
-      message: "Item is required",
-    }),
-});
-
-const formSchema = z.object({
-  items: z.array(returnItemSchema).min(1, "At least one item is required"),
-});
-
-type FormValues = z.infer<typeof formSchema>;
-type ReturnItemValues = z.infer<typeof returnItemSchema>;
-
 interface Props {
   deliveryOrderId: string;
   facilityId: string;
@@ -86,6 +67,28 @@ export function AddMedicationReturnItemForm({
   medicationDispenses = [],
 }: Props) {
   const { t } = useTranslation();
+
+  const returnItemSchema = z.object({
+    supplied_inventory_item: z.string().min(1, t("select_stock_item")),
+    supplied_item: z.string().optional(), // Product ID from the inventory item
+    supplied_item_quantity: zodDecimal({ min: 1 }),
+    original_dispense_quantity: z.string().optional(),
+    product_knowledge: z
+      .custom<ProductKnowledgeBase>()
+      .refine((data) => data?.slug, {
+        message: t("item_is_required"),
+      }),
+  });
+
+  const formSchema = z.object({
+    items: z
+      .array(returnItemSchema)
+      .min(1, t("at_least_one_return_item_required")),
+  });
+
+  type FormValues = z.infer<typeof formSchema>;
+  type ReturnItemValues = z.infer<typeof returnItemSchema>;
+
   const queryClient = useQueryClient();
   const [newlyAddedRowIndex, setNewlyAddedRowIndex] = useState<number | null>(
     null,

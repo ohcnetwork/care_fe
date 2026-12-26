@@ -39,9 +39,12 @@ export interface QualifiedRange {
   valueset_interpretation?: CustomValueSet[];
   _interpretation_type: InterpretationType;
 }
-//To do: Translations not being loaded for playwright tests, need to debug and fix
+
 const interpretationSchema = z.object({
-  display: z.string().trim().min(1, "Display is required"),
+  display: z
+    .string()
+    .trim()
+    .min(1, { error: () => t("display_is_required") }),
   highlight: z.boolean().optional(),
   code: z.object({ code: z.string(), display: z.string() }).optional(),
 });
@@ -70,7 +73,7 @@ export const qualifiedRangeSchema = z.array(
               return false;
             },
             {
-              message: "Either min or max value is required",
+              error: () => t("min_or_max_value_required"),
               path: ["min"],
             },
           )
@@ -81,7 +84,7 @@ export const qualifiedRangeSchema = z.array(
               return Number(data.min) <= Number(data.max);
             },
             {
-              message: t("min_less_max_error"),
+              error: () => t("min_less_max_error"),
               path: ["max"],
             },
           ),
@@ -93,7 +96,7 @@ export const qualifiedRangeSchema = z.array(
         .array(
           z.object({
             interpretation: interpretationSchema,
-            valueset: z.string().min(1, t("required")),
+            valueset: z.string().min(1, { error: () => t("required") }),
           }),
         )
         .optional(),
