@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import TagConfigForm from "./TagConfigForm";
+import TagConfigTable from "./components/TagConfigTable";
 
 import Page from "@/components/Common/Page";
 import { FormSkeleton } from "@/components/Common/SkeletonLoading";
@@ -26,7 +28,6 @@ import tagConfigApi from "@/types/emr/tagConfig/tagConfigApi";
 
 import BackButton from "@/components/Common/BackButton";
 import { navigate } from "@/lib/router/navigate";
-import TagConfigTable from "./components/TagConfigTable";
 
 interface TagConfigViewProps {
   tagId: string;
@@ -39,6 +40,8 @@ export default function TagConfigView({
 }: TagConfigViewProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const [childTagToEdit, setChildTagToEdit] = useState<TagConfig | null>(null);
+  const [isChildEditOpen, setIsChildEditOpen] = useState(false);
 
   // Fetch tag details
   const { data: tagConfig, isLoading } = useQuery({
@@ -111,6 +114,18 @@ export default function TagConfigView({
     queryClient.invalidateQueries({
       queryKey: ["tagConfig", "children", tagId, facilityId],
     });
+  };
+  const handleEditChild = (child: TagConfig) => {
+    setChildTagToEdit(child);
+    setIsChildEditOpen(true);
+  };
+
+  const handleEditChildSuccess = () => {
+    queryClient.invalidateQueries({
+      queryKey: ["tagConfig", "children", tagId, facilityId],
+    });
+    setIsChildEditOpen(false);
+    setChildTagToEdit(null);
   };
 
   const handleViewChild = (configId: string) => {
@@ -333,10 +348,27 @@ export default function TagConfigView({
               </div>
             </CardHeader>
             <CardContent>
+              <TagConfigForm
+                key={childTagToEdit?.id ?? "no-child-selected"}
+                title={t("edit_tag_config")}
+                configId={childTagToEdit?.id}
+                facilityId={facilityId}
+                open={isChildEditOpen}
+                onOpenChange={(open) => {
+                  setIsChildEditOpen(open);
+                  if (!open) {
+                    setChildTagToEdit(null);
+                  }
+                }}
+                onSuccess={handleEditChildSuccess}
+                trigger={<Button type="button" className="hidden" />}
+              />
+
               <TagConfigTable
                 configs={children}
                 isLoading={isLoadingChildren}
                 onView={handleViewChild}
+                onEdit={handleEditChild}
                 onArchive={handleArchiveChild}
                 showChildrenColumn={false}
                 showArchiveAction={true}

@@ -301,7 +301,11 @@ export default function TagConfigForm({
           expiry_offset: compactExpiryOffset(data.expiry_offset),
         }),
       },
-      ...(parentId && { parent: parentId }),
+      ...(isEditing
+        ? { parent: existingConfig?.parent?.id ?? null }
+        : parentId
+          ? { parent: parentId }
+          : {}),
       ...(facilityId && { facility: facilityId }),
       facility_organization: data.facility_organization,
       organization: data.organization,
@@ -428,10 +432,10 @@ export default function TagConfigForm({
                           type="number"
                           placeholder={t("enter_priority")}
                           {...field}
+                          disabled={isLoading}
                           onChange={(e) =>
                             field.onChange(parseInt(e.target.value) || 0)
                           }
-                          disabled={isLoading}
                         />
                       </FormControl>
                       <FormMessage />
