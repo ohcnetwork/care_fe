@@ -49,7 +49,9 @@ async function openAddItems(page: Page) {
   const addSelected = sheet.getByRole("button", {
     name: /^Add Selected Items/,
   });
-  return { sheet, addSelected };
+  const checkbox = (title: string) =>
+    sheet.getByRole("row").filter({ hasText: title }).getByRole("checkbox");
+  return { sheet, addSelected, checkbox };
 }
 
 /** The Total line under the invoice lines. */
@@ -213,20 +215,18 @@ test.describe("Change the items of a draft invoice", () => {
 
   test("cannot add items that a search leaves out", async ({ page }) => {
     const {
-      chargeItems: [, item],
+      chargeItems: [, selected, deselected],
       invoice,
     } = await seedDraft([
       { title: chargeItemTitle("Room"), amount: "500" },
       { title: chargeItemTitle("Nursing"), amount: "150" },
+      { title: chargeItemTitle("Laundry"), amount: "40" },
     ]);
     await openInvoice(page, facilityId, invoice.id, invoice.number);
-    const { sheet, addSelected } = await openAddItems(page);
+    const { sheet, addSelected, checkbox } = await openAddItems(page);
     const search = sheet.getByPlaceholder("Search Charge Items");
-    const checkbox = sheet
-      .getByRole("row")
-      .filter({ hasText: item.title })
-      .getByRole("checkbox");
-    await expect(checkbox).toBeChecked();
+    await checkbox(deselected.title).click();
+    await expect(checkbox(deselected.title)).not.toBeChecked();
     await expect(addSelected).toBeEnabled();
 
     await test.step("A search with no match leaves nothing to add", async () => {
@@ -235,26 +235,32 @@ test.describe("Change the items of a draft invoice", () => {
       await expect(addSelected).toBeDisabled();
     });
 
-    await test.step("Clearing the search selects the item again", async () => {
+    await test.step("Clearing the search brings the selection back", async () => {
       await search.clear();
-      await expect(checkbox).toBeChecked();
+      await expect(checkbox(selected.title)).toBeChecked();
+      await expect(checkbox(deselected.title)).not.toBeChecked();
       await expect(addSelected).toBeEnabled();
     });
   });
 
-  test("lists and selects an item added with Other Charge Items", async ({
+  test("Other Charge Items selects the new item and keeps the others as they were", async ({
     page,
   }) => {
-    const { invoice } = await seedDraft([
+    const {
+      chargeItems: [, deselected],
+      invoice,
+    } = await seedDraft([
       { title: chargeItemTitle("Room"), amount: "500" },
+      { title: chargeItemTitle("Laundry"), amount: "40" },
     ]);
-    const definition = await createChargeItemDefinition(facilityId, {
+    const added = await createChargeItemDefinition(facilityId, {
       title: chargeItemTitle("Oxygen"),
       amount: "90",
     });
     await openInvoice(page, facilityId, invoice.id, invoice.number);
-    const { sheet, addSelected } = await openAddItems(page);
-    await expect(sheet.getByText("No charge items found")).toBeVisible();
+    const { sheet, addSelected, checkbox } = await openAddItems(page);
+    await checkbox(deselected.title).click();
+    await expect(checkbox(deselected.title)).not.toBeChecked();
     await expect(addSelected).toBeDisabled();
 
     await test.step("Add an item with Other Charge Items", async () => {
@@ -263,19 +269,19 @@ test.describe("Change the items of a draft invoice", () => {
         name: "Add Charge Items",
         exact: true,
       });
-      await searchAndPickDefinition(page, other, definition.title);
+      await searchAndPickDefinition(page, other, added.title);
       await other.getByRole("button", { name: /^Add Items/ }).click();
       await expect(other).toBeHidden();
+      await expect(checkbox(added.title)).toBeChecked();
+      await expect(checkbox(deselected.title)).not.toBeChecked();
     });
 
-    await test.step("The sheet lists the new item, selected", async () => {
-      await expect(
-        sheet
-          .getByRole("row")
-          .filter({ hasText: definition.title })
-          .getByRole("checkbox"),
-      ).toBeChecked();
-      await expect(addSelected).toBeEnabled();
+    await test.step("Only the new item goes on the invoice", async () => {
+      await addSelected.click();
+      await expect(sheet).toBeHidden();
+      const lines = invoiceLines(page);
+      await expect(lines.getByText(added.title)).toBeVisible();
+      await expect(lines.getByText(deselected.title)).toHaveCount(0);
     });
   });
 
