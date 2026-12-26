@@ -19,6 +19,49 @@ export interface VitalRowSpec {
 }
 
 const LOINC = "http://loinc.org";
+const UCUM = "http://unitsofmeasure.org";
+
+// Displays follow the units of public/config/plots.json, so a directly
+// entered reading reads the same as the charts.
+export const CELSIUS: Code = { system: UCUM, code: "Cel", display: "°C" };
+export const FAHRENHEIT: Code = { system: UCUM, code: "[degF]", display: "°F" };
+
+const MM_HG: Code = { system: UCUM, code: "mm[Hg]", display: "mmHg" };
+const BEATS_PER_MINUTE: Code = { system: UCUM, code: "/min", display: "bpm" };
+const BREATHS_PER_MINUTE: Code = {
+  system: UCUM,
+  code: "/min",
+  display: "breaths/min",
+};
+const PERCENT: Code = { system: UCUM, code: "%", display: "%" };
+
+/** The UCUM unit a directly entered standard vital is recorded in. */
+const STANDARD_VITAL_UNITS: Record<string, Code> = {
+  "8480-6": MM_HG,
+  "8462-4": MM_HG,
+  "8867-4": BEATS_PER_MINUTE,
+  "8310-5": CELSIUS,
+  "9279-1": BREATHS_PER_MINUTE,
+  "2708-6": PERCENT,
+  "59408-5": PERCENT,
+  "20564-1": PERCENT,
+};
+
+export function standardVitalUnit(code: Pick<Code, "system" | "code">) {
+  return code.system === LOINC ? STANDARD_VITAL_UNITS[code.code] : undefined;
+}
+
+export function isBodyTemperature(code: Pick<Code, "system" | "code">) {
+  return code.system === LOINC && code.code === "8310-5";
+}
+
+/** Which half of a blood pressure reading a code records, if any. */
+export function bloodPressurePart(code: Pick<Code, "system" | "code">) {
+  if (code.system !== LOINC) return undefined;
+  if (code.code === "8480-6") return "systolic";
+  if (code.code === "8462-4") return "diastolic";
+  return undefined;
+}
 
 /**
  * The standard vital signs, in display order. Primary parameters also chart

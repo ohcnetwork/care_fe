@@ -5,10 +5,23 @@ import {
   ObservationAnalyzeResponse,
   ObservationBatchUpsertRequest,
   ObservationBatchUpsertResponse,
+  ObservationDirectCreate,
   ObservationListRead,
 } from "./observation";
 
 export default {
+  create: {
+    path: "/api/v1/patient/{patientId}/observation/",
+    method: HttpMethod.POST,
+    TBody: Type<ObservationDirectCreate>(),
+    TRes: Type<ObservationListRead>(),
+  },
+  /** Marks an observation entered directly as entered in error. */
+  delete: {
+    path: "/api/v1/patient/{patientId}/observation/{id}/",
+    method: HttpMethod.DELETE,
+    TRes: Type<void>(),
+  },
   analyse: {
     path: "/api/v1/patient/{patientId}/observation/analyse/",
     method: HttpMethod.POST,
