@@ -50,13 +50,19 @@ import {
 } from "@/components/QuestionnaireV2/form/engine/store";
 
 import type { StructuredSlotState } from "@/components/QuestionnaireV2/structured/registry";
+import type { Code } from "@/types/base/code/code";
 import type {
   QuestionnaireResponse,
   ResponsePath,
   ResponsePathEntry,
   ResponseValue,
 } from "@/types/questionnaire/form";
-import type { EnableWhen, Question } from "@/types/questionnaire/question";
+import type {
+  AnswerOption,
+  EnableWhen,
+  Question,
+} from "@/types/questionnaire/question";
+import type { ValueSetConfig } from "@/types/valueSet/valueSet";
 
 import type { FormStore } from "./StoreRegistrar";
 import type { FillFormEntry } from "./formSession";
@@ -118,6 +124,70 @@ type ListFormsInput = z.infer<typeof listFormsSchema>;
 
 type CoercionResult =
   { ok: true; value: ResponseValue } | { ok: false; error: string };
+
+type RawValue = SetResponseInput["values"][number];
+
+/** A terminology code as `ValueSetSelect` hands it over: every part set. */
+const codeSchema = z.object({
+  code: z.string().trim().min(1),
+  system: z.string().trim().min(1),
+  display: z.string().trim().min(1),
+});
+
+const quantitySchema = z.object({
+  value: z.number(),
+  unit: codeSchema.optional(),
+  coding: codeSchema.optional(),
+});
+
+/** A value-set choice stores exactly what `ValueSetChoiceInput` writes on a
+ *  pick: the display as the value and the full code as `coding`, which is
+ *  what the field renders and what submit sends. */
+function coerceCodedChoice(question: Question, raw: RawValue): CoercionResult {
+  const parsed =
+    typeof raw === "object" ? codeSchema.safeParse(raw) : undefined;
+  if (!parsed?.success) {
+    return {
+      ok: false,
+      error: `Question "${question.link_id}" expects coded values as { code, system, display } objects, each a non-empty string`,
+    };
+  }
+  const coding = parsed.data;
+  return { ok: true, value: { type: "string", value: coding.display, coding } };
+}
+
+/** A quantity stores what `QuantityInput` writes: `unit` and `coding`
+ *  carry the same code, each defaulting to the other, then to the
+ *  question's default unit.
+ *  The backend checks `coding` against the unit value set, and the
+ *  serializer only sends the number when `unit` is set. */
+function coerceQuantity(question: Question, raw: RawValue): CoercionResult {
+  const parsed =
+    typeof raw === "object" ? quantitySchema.safeParse(raw) : undefined;
+  if (!parsed?.success) {
+    return {
+      ok: false,
+      error: `Question "${question.link_id}" expects quantity objects { value: number, unit?: { code, system, display }, coding?: { code, system, display } }; value must be a finite number and each code part a non-empty string`,
+    };
+  }
+  const { value, coding } = parsed.data;
+  if (
+    parsed.data.unit &&
+    coding &&
+    (parsed.data.unit.code !== coding.code ||
+      parsed.data.unit.system !== coding.system)
+  ) {
+    return {
+      ok: false,
+      error: `Question "${question.link_id}": unit and coding must be the same code; send one of them`,
+    };
+  }
+  const unit = parsed.data.unit ?? coding ?? question.unit;
+  return {
+    ok: true,
+    value: { type: "quantity", value, unit, coding: coding ?? unit },
+  };
+}
 
 /** 24-hour "HH:mm", optionally with seconds — what `<input type="time">`
  *  (and therefore `TimeInput`) round-trips. */
@@ -354,6 +424,8 @@ function resolveRows(
       };
     }
     if (rowIndex === rows.length) {
+      // Plain and plugin-registered groups both seed a new row this way
+      // (`RepeatingGroup`, `updateGroupRows`).
       const row = Object.values(initializeResponses(group.questions ?? []));
       responses = updateResponsesAtPath(responses, scope, {
         [group.id]: { sub_results: [...rows, row] },
@@ -369,7 +441,7 @@ function resolveRows(
  * validated the input's shape; these checks validate its meaning against the
  * live session.
  */
-async function applySetResponse(
+export async function applySetResponse(
   input: SetResponseInput,
   forms: FillFormEntry[],
   getStore: GetStore,
@@ -505,7 +577,21 @@ async function applySetResponse(
     if (!coerced.ok) return coerced;
     values.push(coerced.value);
   } else {
+    const coded =
+      question.type === "choice" &&
+      !question.answer_option?.length &&
+      !!question.answer_value_set;
     for (const raw of input.values) {
+      // Objects are the only answer shape for these two; a plain string
+      // still reaches `coerceChoice`'s value-set error below.
+      if (question.type === "quantity" || (coded && typeof raw === "object")) {
+        const coerced = coded
+          ? coerceCodedChoice(question, raw)
+          : coerceQuantity(question, raw);
+        if (!coerced.ok) return coerced;
+        values.push(coerced.value);
+        continue;
+      }
       if (typeof raw === "object") {
         return {
           ok: false,
@@ -547,6 +633,13 @@ interface FormQuestionSummary {
   values?: unknown[];
   required: boolean;
   options?: string[];
+  /** `options` with each option's display and code; answer with `value`. */
+  option_details?: Pick<AnswerOption, "value" | "display" | "code">[];
+  /** Set on a value-set choice (answer with codes from it) and on a
+   *  quantity, where it is the unit value set. */
+  answer_value_set?: ValueSetConfig;
+  /** A quantity's default unit, stored when a write omits one. */
+  unit?: Code;
   /** True for a choice question that accepts more than one selection
    *  (`Question.repeats`) — the answer is written as a `values` array in
    *  one `questionnaire.response.set` call, never one call per option. */
@@ -565,8 +658,17 @@ interface FormQuestionSummary {
   description?: string;
 }
 
+/** A group reuses the question summary: `structured_type` is a
+ *  plugin-registered group's type, and `answered` means something beneath it
+ *  is answered. */
+type FormGroupSummary = FormQuestionSummary & {
+  /** A repeating group's current rows; a child `row_path` index equal to
+   *  this starts a new row. */
+  row_count?: number;
+};
+
 /** Apply one `questionnaire.forms.list` call — the agent's map of the session. */
-function listFormsSummary(
+export function listFormsSummary(
   forms: FillFormEntry[],
   getStore: GetStore,
 ): ActionRunResult {
@@ -576,35 +678,54 @@ function listFormsSummary(
       const responses = getStore(form.key)?.get(responsesAtom) ?? {};
       const linkIndex = buildLinkIndex(form.questionnaire.questions);
       const questions: FormQuestionSummary[] = [];
+      // A separate list so `questions` keeps meaning "answerable entries".
+      const groups: FormGroupSummary[] = [];
       // `ancestorsEnabled` rides down the walk for the same reason
       // `composeBatch` stops descending: a hidden group hides its whole
       // subtree, whatever the children's own conditions say.
+      // Returns whether anything in `list` (or beneath it) is answered.
       const walk = (
         list: Question[],
         ancestorsEnabled: boolean,
         scope: Record<string, QuestionnaireResponse>,
         rowPath: number[],
-      ) => {
+      ): boolean => {
+        let anyAnswered = false;
         for (const question of list) {
           const enabled =
             ancestorsEnabled &&
             isQuestionEnabledInState(question, scope, linkIndex);
           const response = scope[question.id];
+          const entry: FormGroupSummary = {
+            link_id: question.link_id,
+            text: question.text,
+            type: question.type,
+            ...(rowPath.length ? { row_path: rowPath } : {}),
+            ...(question.description
+              ? { description: question.description }
+              : {}),
+            ...(question.structured_type
+              ? { structured_type: question.structured_type }
+              : {}),
+            required: !!question.required,
+            ...(question.repeats ? { repeats: true } : {}),
+            answered: false,
+            enabled,
+            ...(question.enable_when?.length
+              ? {
+                  enable_when: question.enable_when,
+                  enable_behavior: question.enable_behavior ?? "all",
+                }
+              : {}),
+            ancestors_enabled: ancestorsEnabled,
+          };
           if (question.type !== "group") {
             const options = question.answer_option?.map(
               (option) => option.value,
             );
+            entry.answered = !!response?.values?.some(entryIsAnswered);
             questions.push({
-              link_id: question.link_id,
-              text: question.text,
-              type: question.type,
-              ...(rowPath.length ? { row_path: rowPath } : {}),
-              ...(question.description
-                ? { description: question.description }
-                : {}),
-              ...(question.structured_type
-                ? { structured_type: question.structured_type }
-                : {}),
+              ...entry,
               ...(question.type === "structured"
                 ? question.structured_type !== "files"
                   ? {
@@ -616,44 +737,59 @@ function listFormsSummary(
                 : {
                     values: (response?.values ?? []).map((v) => v.value),
                   }),
-              required: !!question.required,
-              ...(options?.length ? { options } : {}),
-              ...(question.repeats ? { repeats: true } : {}),
-              answered: !!response?.values?.some(entryIsAnswered),
-              enabled,
-              ...(question.enable_when?.length
+              ...(options?.length
                 ? {
-                    enable_when: question.enable_when,
-                    enable_behavior: question.enable_behavior ?? "all",
+                    options,
+                    option_details: question.answer_option!.map(
+                      ({ value, display, code }) => ({
+                        value,
+                        ...(display ? { display } : {}),
+                        ...(code ? { code } : {}),
+                      }),
+                    ),
                   }
                 : {}),
-              ancestors_enabled: ancestorsEnabled,
+              ...(question.answer_value_set
+                ? { answer_value_set: question.answer_value_set }
+                : {}),
+              ...(question.unit ? { unit: question.unit } : {}),
             });
-          }
-          const children = question.questions ?? [];
-          if (!isRepeatingGroup(question)) {
-            walk(children, enabled, scope, rowPath);
+            anyAnswered ||= entry.answered;
             continue;
           }
-          // Each row is its own answer set; an empty group still lists its
-          // children once so the agent knows which row a first write opens.
-          const rows = response?.sub_results ?? [];
-          if (rows.length === 0) {
-            walk(children, enabled, scope, [...rowPath, 0]);
+          // Pushed before its children so the list reads top-down;
+          // `answered` is filled in once they are walked.
+          groups.push(entry);
+          const children = question.questions ?? [];
+          if (!isRepeatingGroup(question)) {
+            entry.answered = walk(children, enabled, scope, rowPath);
+          } else {
+            // Each row is its own answer set; an empty group still lists its
+            // children once so the agent knows which row a first write opens.
+            const rows = response?.sub_results ?? [];
+            entry.row_count = rows.length;
+            if (rows.length === 0) {
+              walk(children, enabled, scope, [...rowPath, 0]);
+            }
+            entry.answered = rows
+              .map((row, index) =>
+                walk(children, enabled, { ...scope, ...responseMap(row) }, [
+                  ...rowPath,
+                  index,
+                ]),
+              )
+              .some(Boolean);
           }
-          rows.forEach((row, index) =>
-            walk(children, enabled, { ...scope, ...responseMap(row) }, [
-              ...rowPath,
-              index,
-            ]),
-          );
+          anyAnswered ||= entry.answered;
         }
+        return anyAnswered;
       };
       walk(form.questionnaire.questions, true, responses, []);
       return {
         questionnaire_id: form.key,
         title: form.questionnaire.title,
         questions,
+        groups,
       };
     }),
   };
@@ -702,7 +838,7 @@ export function useFillActions({
       return {
         id: "questionnaire.response.set",
         description:
-          "Set a question's answers in the open questionnaire session, addressed by link_id. Diagnosis, symptom, and allergy_intolerance rows are added or updated by id (or code when no id is supplied), preserving omitted rows and saved ids. Send only complete new or changed rows; only those rows are validated. Other answers are replaced. File uploads are not supported.",
+          "Set a question's answers in the open questionnaire session, addressed by link_id. Diagnosis, symptom, and allergy_intolerance rows are added or updated by id (or code when no id is supplied), preserving omitted rows and saved ids. Send only complete new or changed rows; only those rows are validated. Other answers are replaced. A choice question with answer_value_set (and no options) takes coded objects; a quantity question takes quantity objects. A row_path index equal to a repeating group's row_count adds a row, for plugin-registered groups too. File uploads are not supported.",
         parameters: {
           questionnaire_id: {
             type: "string",
@@ -721,7 +857,7 @@ export function useFillActions({
           values: {
             type: "array of string|number|boolean|object",
             description:
-              "One scalar per repeat, or one request object per structured row (time_of_death uses ISO datetime strings). Date: YYYY-MM-DD; dateTime: YYYY-MM-DDTHH:mm[:ss] with optional timezone; time: HH:mm[:ss]. An empty array leaves diagnosis, symptom, and allergy_intolerance rows unchanged; it clears other answers.",
+              "One scalar per repeat, or one request object per structured row (time_of_death uses ISO datetime strings). Value-set choice: { code, system, display } per selection, each part non-empty. Quantity: { value: number, unit?: { code, system, display }, coding?: { code, system, display } } per entry; unit and coding must be the same code, each defaults to the other, then to the question's unit. Date: YYYY-MM-DD; dateTime: YYYY-MM-DDTHH:mm[:ss] with optional timezone; time: HH:mm[:ss]. An empty array leaves diagnosis, symptom, and allergy_intolerance rows unchanged; it clears other answers.",
             required: true,
           },
           note: {
@@ -750,7 +886,7 @@ export function useFillActions({
       return {
         id: "questionnaire.forms.list",
         description:
-          "List the questionnaires open in this fill session and their questions, with each question's link id, description, type, options, current values, whether it is already answered, and whether it is currently enabled. A question inside a repeating group is listed once per row with its row_path. Structured questions also include structured_type and existing rows, including record ids for updates. A question gated by enable_when also includes its own conditions, enable_behavior, and ancestors_enabled, so a dependent question can be answered in the same turn as its trigger.",
+          "List the questionnaires open in this fill session and their questions, with each question's link id, description, type, options, current values, whether it is already answered, and whether it is currently enabled. A question inside a repeating group is listed once per row with its row_path. Structured questions also include structured_type and existing rows, including record ids for updates. A question gated by enable_when also includes its own conditions, enable_behavior, and ancestors_enabled, so a dependent question can be answered in the same turn as its trigger. Choice options come with option_details (value, display, code); value-set choices and quantities include answer_value_set, and quantities their default unit. Each form also lists its groups (link_id, text, description, repeats, row_count for a repeating group, row_path when nested in one, structured_type for a plugin-registered group, and the same required, answered and enablement fields as a question).",
         parameters: {},
         schema: listFormsSchema,
         scope,
