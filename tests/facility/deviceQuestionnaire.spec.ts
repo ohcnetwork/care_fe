@@ -1,6 +1,4 @@
 import { faker } from "@faker-js/faker";
-import type { Page } from "@playwright/test";
-import { expect, test } from "@playwright/test";
 import {
   adminApiHeaders,
   apiBaseUrl,
@@ -9,6 +7,8 @@ import {
 } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import type { Page } from "tests/test";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

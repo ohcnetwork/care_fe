@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   categoryPath,
   createProductKnowledgeCategory,
@@ -10,6 +9,7 @@ import {
 } from "tests/helper/productKnowledge";
 import { waitForApiList } from "tests/helper/searchParams";
 import { expectToast } from "tests/helper/ui";
+import { expect, test } from "tests/test";
 
 /**
  * care-nurse holds Nurse in the facility's root department. Nurse can read

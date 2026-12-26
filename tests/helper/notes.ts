@@ -1,5 +1,5 @@
-import { Page, Request, expect } from "@playwright/test";
 import { apiRequest } from "tests/helper/roleUser";
+import { Page, Request, expect } from "tests/test";
 
 /** A discussion, as the thread API returns it. */
 export interface SeededThread {

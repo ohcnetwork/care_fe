@@ -1,4 +1,3 @@
-import { expect, type Locator, type Page } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import { userDisplayName } from "tests/helper/files";
 import type { Coding } from "tests/helper/medication";
@@ -7,6 +6,7 @@ import {
   setDose,
   setFrequency,
 } from "tests/helper/medicationRequest";
+import { expect, type Locator, type Page } from "tests/test";
 
 import { MEDICINES } from "./administrationHelpers";
 

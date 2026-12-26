@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Request } from "@playwright/test";
 import {
   departmentCards,
   selectDepartment,
@@ -24,6 +23,7 @@ import {
   workspaceDepartmentIds,
 } from "tests/helper/workspaces";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Request } from "tests/test";
 
 test.use({ viewport: { width: 1440, height: 1000 } });
 

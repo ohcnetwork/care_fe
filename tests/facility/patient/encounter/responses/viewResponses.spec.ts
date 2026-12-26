@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { applyCustomDateFilterRange } from "tests/helper/multiFilter";
 import { markResponseEnteredInError } from "tests/helper/observations";
@@ -19,6 +18,7 @@ import {
 import { questionBlock } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 /**
  * Viewing questionnaire responses
@@ -337,6 +337,81 @@ test.describe("View questionnaire responses", () => {
       expect(new URL(page.url()).searchParams.get("questionnaire")).toBeNull();
       await card.getByText(form.title, { exact: true }).click();
       await expect(answerRow(card, "Chief complaint")).toHaveCount(0);
+    });
+  });
+
+  test("the clinical history keeps an entered-in-error response faded and collapsed, with no print or other actions", async ({
+    page,
+  }) => {
+    const stamp = faker.string.alphanumeric(8);
+    const { patientId, encounterId } =
+      await createQuestionnaireEncounter(getFacilityId());
+    const form = await createResponseForm({ title: `History error ${stamp}` });
+    const wrong = await submitResponse(form, {
+      patientId,
+      encounterId,
+      answers: { complaint: `Wrong patient ${stamp}` },
+    });
+    const valid = await submitResponse(form, {
+      patientId,
+      encounterId,
+      answers: { complaint: `Right patient ${stamp}` },
+    });
+    await markResponseEnteredInError(patientId, wrong);
+
+    await test.step("Open the clinical history's Responses", async () => {
+      await page.goto(`${patientPath(patientId)}/history/responses`);
+      await expect(responseCards(page)).toHaveCount(2);
+    });
+
+    const card = responseCard(page, wrong);
+
+    await test.step("The entered-in-error response is listed faded and collapsed, with no actions", async () => {
+      await expect(
+        card.getByText("Entered in Error", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        card
+          .locator('[data-slot="card"]')
+          .filter({ hasText: "Entered in Error" })
+          .last(),
+      ).toHaveCSS("opacity", "0.7");
+      await expect(answerRow(card, "Chief complaint")).toHaveCount(0);
+      // No menu, so no Print this response, Print all or Mark as entered in error.
+      await expect(
+        card.getByRole("button", { name: "More Actions" }),
+      ).toHaveCount(0);
+    });
+
+    await test.step("The valid response stays open, and its menu offers only printing", async () => {
+      const validCard = responseCard(page, valid);
+      await expect(answerRow(validCard, "Chief complaint")).toContainText(
+        `Right patient ${stamp}`,
+      );
+      await expect(validCard.getByText("Entered in Error")).toHaveCount(0);
+      const menu = await openResponseActions(validCard);
+      await expect(
+        menu.getByRole("menuitem", { name: "Print this response" }),
+      ).toBeVisible();
+      await expect(
+        menu.getByRole("menuitem", {
+          name: `Print all ${form.title} responses`,
+        }),
+      ).toBeVisible();
+      await expect(
+        menu.getByRole("menuitem", { name: "Mark as entered in error" }),
+      ).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    });
+
+    await test.step("Its header still expands it to show the answer, still with no actions", async () => {
+      await card.getByText(form.title, { exact: true }).click();
+      await expect(answerRow(card, "Chief complaint")).toContainText(
+        `Wrong patient ${stamp}`,
+      );
+      await expect(
+        card.getByRole("button", { name: "More Actions" }),
+      ).toHaveCount(0);
     });
   });
 

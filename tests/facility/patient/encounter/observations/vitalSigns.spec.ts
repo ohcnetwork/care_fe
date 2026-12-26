@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import {
   format,
   isSameDay,
@@ -14,6 +13,7 @@ import {
   VITAL_CODES,
 } from "tests/helper/observations";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 import { createReportViaApi } from "../serviceRequests/diagnosticReport";
 import { LAB_TESTS, orderLabTest } from "../serviceRequests/specimen";

@@ -1,10 +1,10 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { createTagConfig } from "tests/helper/billing";
 import { setEncounterStatus } from "tests/helper/encounter";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { selectFromFilterSelect } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   LAB_SERVICE,

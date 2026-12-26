@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { createFacility } from "tests/helper/facilitySeed";
 import {
   createReportTemplate,
@@ -8,6 +7,7 @@ import {
   type SeededReportTemplate,
 } from "tests/helper/reportTemplates";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

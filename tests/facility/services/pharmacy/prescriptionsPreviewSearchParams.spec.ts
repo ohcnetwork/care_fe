@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import { openServiceLocation } from "tests/facility/services/helpers";
 import {
   addMedicationFromCatalog,
@@ -12,6 +11,7 @@ import {
 } from "tests/helper/questionnaire";
 import { filterSelectButton } from "tests/helper/searchParams";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

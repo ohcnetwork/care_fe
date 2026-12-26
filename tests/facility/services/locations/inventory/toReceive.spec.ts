@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import { openFacilityService } from "tests/facility/services/helpers";
 import {
   setRequestOrderStatus,
   waitForOrderUpdate,
 } from "tests/helper/inventory";
 import { chooseAutocompleteOption } from "tests/helper/supply";
+import { expect, Page, test } from "tests/test";
 
 import { getFacilityId } from "tests/support/facilityId";
 

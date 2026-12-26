@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import {
   addressInput,
   basicsSection,
@@ -28,6 +27,7 @@ import {
 } from "tests/helper/patientSeed";
 import { expectToast, selectComboboxOption } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });

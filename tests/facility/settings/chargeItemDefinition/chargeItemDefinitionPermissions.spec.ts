@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   createChargeItemCategory,
   definitionUrl,
@@ -10,6 +9,7 @@ import {
 } from "tests/facility/settings/chargeItemDefinition/chargeItemDefinition";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 /**
  * A nurse of the facility's root department can read charge item

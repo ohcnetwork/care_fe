@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page, type Request } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createSeededPatient } from "tests/helper/patientSeed";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
@@ -11,6 +10,7 @@ import {
   searchWorkspacePicker,
 } from "tests/helper/workspaces";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page, type Request } from "tests/test";
 
 // A facility admin manages facility workspaces from facility Settings. This
 // only views the encounter picker: choosing a workspace would change the

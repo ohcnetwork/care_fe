@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "tests/test";
 
 import type { TokenRead } from "@/types/tokens/token/token";
 import type { TokenCategoryRead } from "@/types/tokens/tokenCategory/tokenCategory";

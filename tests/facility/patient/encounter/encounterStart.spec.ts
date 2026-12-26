@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { addHours } from "date-fns";
 import { encounterStatusCombobox } from "tests/facility/patient/encounter/encounterFormHelpers";
 import {
@@ -16,6 +15,7 @@ import { createTestEncounter } from "tests/helper/encounter";
 import { submitAndExpectSuccess } from "tests/helper/questionnaire";
 import { createTestAppointment } from "tests/helper/scheduling";
 import { expectToast } from "tests/helper/ui";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
