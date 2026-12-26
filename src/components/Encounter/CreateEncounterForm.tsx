@@ -1,6 +1,7 @@
 import careConfig from "@careConfig";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { isBefore, startOfToday } from "date-fns";
 import { Stethoscope } from "lucide-react";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -17,6 +18,7 @@ import { FieldDescription, FieldLegend, FieldSet } from "@/components/ui/field";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -310,6 +312,7 @@ export default function CreateEncounterForm({
                     const date = field.value
                       ? new Date(field.value)
                       : new Date();
+                    const isPast = isBefore(date, startOfToday());
                     return (
                       <FormItem>
                         <FormLabel>{t("date_and_time")}</FormLabel>
@@ -350,6 +353,11 @@ export default function CreateEncounterForm({
                           />
                         </div>
                         <FormMessage />
+                        {isPast && (
+                          <FormDescription className="text-amber-700">
+                            {t("date_in_past")}
+                          </FormDescription>
+                        )}
                       </FormItem>
                     );
                   }}
