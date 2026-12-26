@@ -120,12 +120,13 @@ test.describe("Update or retire an observation definition", () => {
         "Interpretation #1 — Adult range",
         "Interpretation #2 — High range",
       ]);
-      // The form saves range bounds with two decimals.
       await expect(
-        page.getByText(/^Normal when value is between 1(\.00)? and 10(\.00)?$/),
+        page.getByText("Normal when value is between 1 and 10", {
+          exact: true,
+        }),
       ).toBeVisible();
       await expect(
-        page.getByText(/^High when value is between 10(\.00)? and 20(\.00)?$/),
+        page.getByText("High when value is between 10 and 20", { exact: true }),
       ).toBeVisible();
       const saved = await getObservationDefinition(facilityId, seeded.slug);
       expect(saved.slug_config.slug_value).toBe(seeded.slugValue);
@@ -140,6 +141,45 @@ test.describe("Update or retire an observation definition", () => {
       await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(
         newTitle,
       );
+    });
+  });
+
+  test("saving keeps range limits with more than two decimals", async ({
+    page,
+  }) => {
+    const seeded = await createObservationDefinition(facilityId, {
+      dataType: "decimal",
+      rules: [
+        {
+          title: "Troponin",
+          ranges: [
+            { display: "Normal", max: 0.014 },
+            { display: "High", min: 0.014 },
+          ],
+        },
+      ],
+    });
+
+    await test.step("Change only the title and save", async () => {
+      await page.goto(`${listPath(facilityId)}/${seeded.slug}/edit`);
+      await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(
+        seeded.title,
+      );
+      await page
+        .getByRole("textbox", { name: "Title" })
+        .fill(`${seeded.title} edited`);
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expectToast(page, "Observation definition updated successfully");
+    });
+
+    await test.step("The limits are unchanged", async () => {
+      const saved = await getObservationDefinition(facilityId, seeded.slug);
+      const [normal, high] = saved.qualified_ranges[0].ranges;
+      expect(Number(normal.max)).toBe(0.014);
+      expect(Number(high.min)).toBe(0.014);
+      await expect(page).toHaveURL(`${listPath(facilityId)}/${seeded.slug}`);
+      await expect(page.getByText(/^Normal when .*0\.014$/)).toBeVisible();
+      await expect(page.getByText(/^High when .*0\.014$/)).toBeVisible();
     });
   });
 
