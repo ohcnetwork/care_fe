@@ -5,6 +5,20 @@ import * as Notifications from "@/Utils/Notifications";
 import { HTTPError, StructuredError } from "@/Utils/request/types";
 import { navigate } from "@/lib/router/navigate";
 
+/**
+ * `toast.error` with an id from the text, so the same error from many failing
+ * queries shows one toast instead of a stack of copies.
+ */
+function toastError(
+  message: string,
+  options?: { description?: string; duration?: number },
+) {
+  toast.error(message, {
+    ...options,
+    id: `http-error:${message}:${options?.description ?? ""}`,
+  });
+}
+
 export function handleHttpError(error: Error) {
   // Skip handling silent errors and AbortError
   if (("silent" in error && error.silent) || error.name === "AbortError") {
@@ -12,19 +26,19 @@ export function handleHttpError(error: Error) {
   }
 
   if (!(error instanceof HTTPError)) {
-    toast.error(error.message || t("something_went_wrong"));
+    toastError(error.message || t("something_went_wrong"));
     return;
   }
 
   const cause = error.cause;
 
   if (isNotFound(error)) {
-    toast.error((cause?.detail as string) || t("not_found"));
+    toastError((cause?.detail as string) || t("not_found"));
     return;
   }
 
   if (contentTooLarge(error)) {
-    toast.error(t("file_too_large"));
+    toastError(t("file_too_large"));
     return;
   }
 
@@ -63,7 +77,7 @@ export function handleHttpError(error: Error) {
     return;
   }
 
-  toast.error((cause?.detail as string) || t("something_went_wrong"));
+  toastError((cause?.detail as string) || t("something_went_wrong"));
 }
 
 function isSessionExpired(error: HTTPError["cause"]) {
@@ -75,10 +89,24 @@ function isSessionExpired(error: HTTPError["cause"]) {
   );
 }
 
+// Every query that fails with an expired session lands here, often in the
+// same tick. Navigate once.
+let sessionExpiredRedirectPending = false;
+
 function handleSessionExpired() {
-  if (!location.pathname.startsWith("/session-expired")) {
-    navigate({ href: `/session-expired?redirect=${window.location.href}` });
+  if (
+    sessionExpiredRedirectPending ||
+    location.pathname.startsWith("/session-expired")
+  ) {
+    return;
   }
+  sessionExpiredRedirectPending = true;
+  // ponytail: time-based reset; the user can sign in again and expire later.
+  setTimeout(() => {
+    sessionExpiredRedirectPending = false;
+  }, 1000);
+  const search = new URLSearchParams({ redirect: window.location.href });
+  navigate({ href: `/session-expired?${search}` });
 }
 
 function isBadRequest(error: HTTPError) {
@@ -110,7 +138,7 @@ function handleStructuredErrors(cause: StructuredError) {
     if (Array.isArray(value)) {
       value.forEach((err: unknown) => {
         if (typeof err === "string") {
-          toast.error(err);
+          toastError(err);
         } else if (err && typeof err === "object") {
           // Handle object errors - extract meaningful error messages
           const errorObj = err as Record<string, unknown>;
@@ -122,13 +150,13 @@ function handleStructuredErrors(cause: StructuredError) {
                 typeof message === "string" && message.length > 0,
             );
 
-          toast.error(errorMessage || t("something_went_wrong"));
+          toastError(errorMessage || t("something_went_wrong"));
         }
       });
       return;
     }
     if (typeof value === "string") {
-      toast.error(value);
+      toastError(value);
       return;
     }
   }
@@ -147,13 +175,13 @@ function handlePydanticErrors(errors: PydanticError[]) {
   errors.map(({ type, loc, msg }) => {
     const message = typeof msg === "string" ? msg : Object.values(msg)[0];
     if (!loc?.length) {
-      toast.error(message);
+      toastError(message);
       return;
     }
     type = type
       .replace("_", " ")
       .replace(/\b\w/g, (char) => char.toUpperCase());
-    toast.error(message, {
+    toastError(message, {
       description: `${type}: '${loc.map((part) => (typeof part === "number" ? part + 1 : part)).join(".")}'`,
       duration: 8000,
     });

@@ -11,6 +11,12 @@ import "react-pdf/dist/Page/TextLayer.css";
 import "@/lib/pdfWorker";
 
 const MAX_PAGE_WIDTH = 900;
+/**
+ * Every width change re-rasterises all pages. Shrinks apply at once (so pages
+ * never overflow), small growths are ignored: this stops a scrollbar toggling
+ * from oscillating the width.
+ */
+const WIDTH_STEP = 16;
 
 export default function PdfPages({ url }: { url: string }) {
   const { t } = useTranslation();
@@ -21,9 +27,19 @@ export default function PdfPages({ url }: { url: string }) {
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setWidth(entry.contentRect.width),
-    );
+    const observer = new ResizeObserver(([entry]) => {
+      const next = Math.floor(
+        Math.min(entry.contentRect.width, MAX_PAGE_WIDTH),
+      );
+      setWidth((prev) =>
+        prev !== undefined &&
+        next >= prev &&
+        next - prev < WIDTH_STEP &&
+        next !== MAX_PAGE_WIDTH
+          ? prev
+          : next,
+      );
+    });
     observer.observe(container);
     return () => observer.disconnect();
   }, []);
@@ -46,7 +62,7 @@ export default function PdfPages({ url }: { url: string }) {
             <Page
               key={i}
               pageNumber={i + 1}
-              width={Math.min(width, MAX_PAGE_WIDTH)}
+              width={width}
               renderAnnotationLayer={false}
               loading={
                 <Skeleton className="mx-auto mb-6 aspect-210/297 w-full rounded-md" />

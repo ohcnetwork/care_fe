@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -79,7 +80,7 @@ const ResetPassword = (props: ResetPasswordProps) => {
     enabled: !!props.token,
   });
 
-  if (isError) navigate({ to: "/invalid-reset" });
+  if (isError) return <Navigate to="/invalid-reset" />;
 
   return (
     <AuthLayout>

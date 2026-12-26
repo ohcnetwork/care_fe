@@ -13,11 +13,16 @@ const getCameraDevices = async () => {
   return await navigator.mediaDevices.enumerateDevices();
 };
 
+const stopTracks = (stream: MediaStream | null) =>
+  stream?.getTracks().forEach((track) => track.stop());
+
 export const useMediaStream = ({
   constraints,
   onError,
 }: useMediaStreamProps) => {
   const streamRef = useRef<MediaStream | null>(null);
+  // Bumped by every start/stop so a getUserMedia that resolves late is dropped.
+  const generationRef = useRef(0);
   const { requestPermission } = useMediaDevicePermission();
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [cameraPermission, setcameraPermission] =
@@ -41,10 +46,17 @@ export const useMediaStream = ({
   }, [updateDevices]);
 
   const startStream = useCallback(async () => {
+    const generation = ++generationRef.current;
     try {
       setcameraPermission("loading");
       const { hasPermission, mediaStream } =
         await requestPermission(constraints);
+
+      if (generation !== generationRef.current) {
+        // stopStream/startStream/unmount ran while we were waiting.
+        stopTracks(mediaStream);
+        return;
+      }
 
       if (!hasPermission || !mediaStream) {
         setcameraPermission("denied");
@@ -52,9 +64,17 @@ export const useMediaStream = ({
         return;
       }
 
-      setDevices(await getCameraDevices());
-      setcameraPermission("accepted");
+      stopTracks(streamRef.current);
       streamRef.current = mediaStream;
+      const devices = await getCameraDevices();
+      // A newer start or stopStream ran while devices were listed.
+      if (generation !== generationRef.current) {
+        stopTracks(mediaStream);
+        if (streamRef.current === mediaStream) streamRef.current = null;
+        return;
+      }
+      setDevices(devices);
+      setcameraPermission("accepted");
 
       return mediaStream;
     } catch (err) {
@@ -63,15 +83,16 @@ export const useMediaStream = ({
   }, [constraints, onError]);
 
   const stopStream = useCallback(() => {
-    if (!streamRef.current) return;
-
+    generationRef.current++;
     try {
-      streamRef.current.getTracks().forEach((track) => track.stop());
+      stopTracks(streamRef.current);
       streamRef.current = null;
     } catch (err) {
       console.error("Error stopping stream:", err);
     }
   }, []);
+
+  useEffect(() => stopStream, [stopStream]);
 
   return {
     startStream,

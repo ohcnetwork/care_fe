@@ -486,7 +486,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         filename: "service-worker.ts",
         injectRegister: "script-defer",
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: "module",
         },
         injectManifest: {

@@ -14,7 +14,8 @@
  *      is mounted, so the hand-off never restarts the animation midway.
  *   4. App calls __removeLoadingScreen() after its first commit. The screen
  *      fades out as soon as no <Loading /> holds it, so it never covers a
- *      page that has already rendered.
+ *      page that has already rendered. Holds keep it up for at most
+ *      MAX_HOLD_MS after this call.
  *   5. If React hasn't committed after 20s, shows a Reset button that clears
  *      the service workers, caches and saved data before reloading, with any
  *      startup error.
@@ -28,6 +29,9 @@
   var HOLD_MS = 650;
   var CELL_ANIM_MS = 300;
   var SLOW_LOAD_MS = 20000;
+  // How long <Loading /> holds may keep the screen up after React commits. A
+  // page stuck on its loader (e.g. a failed query) must not stay covered.
+  var MAX_HOLD_MS = 10000;
   var HEART_FILL = "#f43f5e"; // rose-500
   var LOGO_LIGHT = "#059669"; // emerald-600
   var LOGO_DARK = "#047857"; // emerald-700
@@ -552,6 +556,9 @@
       return;
     }
     removeWhenFree();
+    setTimeout(function () {
+      if (mounted) doRemove();
+    }, MAX_HOLD_MS);
   };
 
   /** Called by src/index.tsx when runtime-env.js has invalid settings. */

@@ -36,10 +36,19 @@ export interface TypstPdfOptions<TContent> {
   files?: Record<string, Uint8Array>;
 }
 
+// The query key is built on every render and attachments can be MBs: hash
+// each buffer once. Keyed by identity, so callers must not mutate the bytes.
+const fingerprints = new WeakMap<Uint8Array, string>();
+
 function fingerprint(bytes: Uint8Array) {
-  let hash = 0x811c9dc5;
-  for (const byte of bytes) hash = Math.imul(hash ^ byte, 0x01000193);
-  return (hash >>> 0).toString(36);
+  let cached = fingerprints.get(bytes);
+  if (cached === undefined) {
+    let hash = 0x811c9dc5;
+    for (const byte of bytes) hash = Math.imul(hash ^ byte, 0x01000193);
+    cached = (hash >>> 0).toString(36);
+    fingerprints.set(bytes, cached);
+  }
+  return cached;
 }
 
 /** Failures are reported, not thrown. */

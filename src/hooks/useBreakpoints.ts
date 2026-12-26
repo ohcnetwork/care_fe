@@ -1,4 +1,4 @@
-import useWindowDimensions from "@/hooks/useWindowDimensions";
+import { useSyncExternalStore } from "react";
 
 type Breakpoints =
   "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl" | "4k";
@@ -16,6 +16,26 @@ const BREAKPOINT_WIDTH: Record<Breakpoints, number> = {
   "4k": 3840,
 };
 
+const BREAKPOINTS = Object.keys(BREAKPOINT_WIDTH) as Breakpoints[];
+
+function subscribe(onChange: () => void) {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+}
+
+/** The largest breakpoint the window reaches, as a primitive so that React
+ * re-renders consumers only when it changes, not on every resize. */
+function getBreakpointIndex() {
+  const width = window.innerWidth;
+  let index = -1;
+  while (
+    index + 1 < BREAKPOINTS.length &&
+    width >= BREAKPOINT_WIDTH[BREAKPOINTS[index + 1]]
+  )
+    index++;
+  return index;
+}
+
 /**
  * Returns the value mapped to the current breakpoint. Mobile-first.
  *
@@ -26,15 +46,10 @@ const BREAKPOINT_WIDTH: Record<Breakpoints, number> = {
 export default function useBreakpoints<T>(
   map: Partial<Record<Breakpoints, T>> & { default: T },
 ) {
-  const { width } = useWindowDimensions();
+  const index = useSyncExternalStore(subscribe, getBreakpointIndex);
 
-  const breakpoint = Object.entries(map).reduce((acc, [key]) => {
-    if (width >= BREAKPOINT_WIDTH[key as Breakpoints]) {
-      return key as Breakpoints;
-    }
-
-    return acc;
-  }, "default" as Breakpoints);
-
-  return map[breakpoint] ?? map.default;
+  for (let i = index; i >= 0; i--) {
+    if (BREAKPOINTS[i] in map) return map[BREAKPOINTS[i]] ?? map.default;
+  }
+  return map.default;
 }

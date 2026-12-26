@@ -37,7 +37,7 @@ export default function AudioPlayerDialog({
     }),
     enabled: !!file?.id,
   });
-  const { Player, stopPlayback } = AudioPlayer({
+  const { player, stopPlayback } = AudioPlayer({
     src: fileData?.read_signed_url || "",
   });
 
@@ -57,7 +57,7 @@ export default function AudioPlayerDialog({
         <DialogHeader>
           <DialogTitle>{t("play_audio")}</DialogTitle>
         </DialogHeader>
-        <Player />
+        {player}
       </DialogContent>
     </Dialog>
   );

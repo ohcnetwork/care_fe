@@ -41,7 +41,8 @@ const notifyError = (error: unknown) => {
       errorMsg += "\n";
     }
   }
-  toast.error(errorMsg);
+  // Same id → one toast when many requests fail with the same error.
+  toast.error(errorMsg, { id: `bad-request:${errorMsg}` });
 };
 
 /**
