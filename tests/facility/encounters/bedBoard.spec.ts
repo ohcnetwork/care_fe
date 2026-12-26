@@ -212,7 +212,8 @@ test.describe("Bed board", () => {
       localStorage.setItem("care_access_token", "bed-board-test");
       localStorage.setItem("i18nextLng", "en");
     });
-    await page.route("**/api/**", async (route) => {
+    // Care API only: "**/api/**" also caught Sentry's POSTs to sentry.io/api/.
+    await page.route("**/api/v1/**", async (route) => {
       const url = new URL(route.request().url());
       const path = url.pathname;
       const locationPath = `/api/v1/facility/${facilityId}/location/`;

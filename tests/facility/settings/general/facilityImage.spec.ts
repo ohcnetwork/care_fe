@@ -1,5 +1,5 @@
 import { createFacility } from "tests/helper/facilitySeed";
-import { expectToast } from "tests/helper/ui";
+import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -66,7 +66,9 @@ test.describe("Facility Image Settings", () => {
     await page.getByRole("button", { name: "Crop" }).click();
     await page.getByRole("button", { name: "Upload", exact: true }).click();
 
-    await expect(page.getByText("Cover image updated")).toBeVisible();
+    // Close the toast: the second upload shows the same text, and both
+    // toasts on screen at once break the strict locator below.
+    await expectAndDismissToast(page, "Cover image updated");
 
     // Replace with second image
     await page
