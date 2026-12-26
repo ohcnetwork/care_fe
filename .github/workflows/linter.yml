@@ -27,11 +27,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run type check
-        run: npm run typecheck
+      # One install, four cores. Keep the existing lint check and wait for
+      # every command so a failure in any of them fails the job.
+      - name: Run type check, lint and Knip in parallel
+        run: |
+          npm run typecheck &
+          types=$!
+          npm run lint -- --quiet --concurrency 2 &
+          lint=$!
+          npm run knip &
+          knip=$!
 
-      - name: Run lint
-        run: npm run lint -- --quiet
-
-      - name: Run knip
-        run: npm run knip
+          status=0
+          wait "$types" || status=1
+          wait "$lint" || status=1
+          wait "$knip" || status=1
+          exit "$status"
