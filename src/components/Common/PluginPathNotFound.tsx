@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 import { Spinner } from "@/components/ui/spinner";
 
 import ErrorPage from "@/components/ErrorPages/DefaultErrorPage";
@@ -10,11 +12,12 @@ import { useCareApps } from "@/hooks/useCareApps";
  * manifest is attached.
  */
 export function PluginPathNotFound() {
+  const { t } = useTranslation();
   const careApps = useCareApps();
   if (careApps.some((app) => app.isLoading)) {
     return (
       <div className="flex flex-1 items-center justify-center">
-        <Spinner role="status" aria-label="Loading" className="size-6" />
+        <Spinner role="status" aria-label={t("loading")} className="size-6" />
       </div>
     );
   }

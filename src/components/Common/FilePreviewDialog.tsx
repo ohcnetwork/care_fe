@@ -326,7 +326,7 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
                   variant="primary"
                   onClick={() => handleNext(index - 1)}
                   disabled={index <= 0}
-                  aria-label="Previous file"
+                  aria-label={t("previous_file")}
                 >
                   <CareIcon icon="l-arrow-left" className="size-4" />
                 </Button>
