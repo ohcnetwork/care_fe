@@ -31,7 +31,11 @@ import { ServiceRequestReadSpec } from "@/types/emr/serviceRequest/serviceReques
 import { MultiQRCodePrintSheet } from "./MultiQRCodePrintSheet";
 import { SpecimenCollectionGroup } from "./SpecimenCollectionGroup";
 import { SpecimenCollectionRow } from "./SpecimenCollectionRow";
-import { type PendingSpecimen, drawOrder } from "./specimenCollection";
+import {
+  type PendingSpecimen,
+  drawOrder,
+  getPatientLabelText,
+} from "./specimenCollection";
 import { useBatchSpecimenCollection } from "./useBatchSpecimenCollection";
 import { useSpecimenEntries } from "./useSpecimenEntries";
 
@@ -145,7 +149,7 @@ function BatchSpecimenCollectionForm({
   const labels = new Map(
     pending.map(({ draft, request }) => [
       draft?.id,
-      `${request.encounter.patient.name} · ${request.title}`,
+      getPatientLabelText(request),
     ]),
   );
 

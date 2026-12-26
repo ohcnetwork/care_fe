@@ -47,6 +47,7 @@ import { SpecimenHistorySheet } from "./SpecimenHistorySheet";
 import {
   type PendingSpecimen,
   drawOrder,
+  getPatientLabelText,
   matchRequirements,
 } from "./specimenCollection";
 import { useServiceRequestSpecimens } from "./useServiceRequestSpecimens";
@@ -193,6 +194,7 @@ export function ServiceRequestSpecimenWorkflow({
             open={isQRCodeSheetOpen}
             onOpenChange={setIsQRCodeSheetOpen}
             isLoading={isPrintingAllQRCodes}
+            getLabelText={() => getPatientLabelText(request)}
           >
             <Button
               variant="outline"
