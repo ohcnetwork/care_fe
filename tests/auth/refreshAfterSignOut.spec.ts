@@ -1,4 +1,4 @@
-import { type Page, type Route, expect, test } from "@playwright/test";
+import { type Page, type Route, expect, test } from "tests/test";
 
 /**
  * A token refresh that the backend accepted, but whose response arrives
