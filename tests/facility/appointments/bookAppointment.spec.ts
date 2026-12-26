@@ -25,7 +25,11 @@ import {
 import { createLocation } from "tests/helper/locations";
 import { createTestPatient } from "tests/helper/patient";
 import { openPatientHome } from "tests/helper/patientHome";
-import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
+import {
+  apiRequest,
+  createRoleUser,
+  newSignedInPage,
+} from "tests/helper/roleUser";
 import {
   bookAppointment,
   createAppointmentTagConfig,
@@ -34,6 +38,8 @@ import {
 } from "tests/helper/scheduling";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+
+import { UserQualificationDegree, UserRead } from "@/types/user/user";
 
 /**
  * Booking an appointment for a patient in the Book Appointment sheet.
@@ -67,6 +73,80 @@ async function openSheetForPractitioner(
   await choosePractitioner(page, sheet, practitioner);
   return sheet;
 }
+
+test("shows the practitioner's qualifications and languages while booking", async ({
+  page,
+  request,
+}) => {
+  const [degree] = await apiRequest<UserQualificationDegree[]>(
+    "/api/v1/users/degrees/",
+  );
+  test.skip(!degree, "This deployment has no qualification degrees configured");
+  const degreeName = degree.display || degree.code;
+  const practitioner = await createPractitioner();
+  const userPath = `/api/v1/users/${practitioner.username}/`;
+  const { first_name, last_name, phone_number, gender } =
+    await apiRequest<UserRead>(userPath);
+  const registrationNumber = `REG-${faker.string.alphanumeric(8)}`;
+  await apiRequest(userPath, {
+    method: "PUT",
+    body: {
+      first_name,
+      last_name,
+      phone_number,
+      gender,
+      qualification: [
+        {
+          degree: { code: degree.code, system: degree.system },
+          issuer: "Test Medical Council",
+          registration_number: registrationNumber,
+          meta: {},
+        },
+      ],
+      communication: [
+        {
+          language: { code: "eng", system: "urn:iso:std:iso:639:-3" },
+          preferred: true,
+        },
+      ],
+    },
+  });
+  // The picker lists only practitioners who have a schedule.
+  await createSchedule(request, {
+    resourceId: practitioner.id,
+    day: facilityDay(2),
+    start: "10:00",
+    end: "11:00",
+    slotMinutes: 15,
+    tokensPerSlot: 1,
+  });
+  const patientId = await createTestPatient("Practitioner Profile");
+
+  await openPatientHome(page, getFacilityId(), patientId);
+  await scheduleAppointment(page).click();
+  const sheet = bookingSheet(page);
+
+  await test.step("The picker shows the degree under the name", async () => {
+    await sheet
+      .getByRole("combobox", { name: "Select Practitioner", exact: true })
+      .click();
+    await page
+      .getByPlaceholder("Search departments and practitioners")
+      .fill(practitioner.name);
+    const option = page
+      .getByRole("option")
+      .filter({ hasText: practitioner.name });
+    await expect(option).toContainText(degreeName);
+    await option.click();
+  });
+
+  await test.step("The form shows the chosen practitioner's profile", async () => {
+    const profile = sheet.getByLabel("Practitioner profile", { exact: true });
+    await expect(profile).toContainText(`${degreeName}, Test Medical Council`);
+    await expect(profile).toContainText(registrationNumber);
+    await expect(profile).toContainText("English");
+  });
+});
 
 test("books a practitioner slot from Patient Home and opens the new appointment", async ({
   page,

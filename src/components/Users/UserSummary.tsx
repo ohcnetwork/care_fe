@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import {
   GraduationCap,
   Languages,
@@ -29,9 +28,8 @@ import {
   GeoOrgDetails,
 } from "@/components/Users/UserViewDetails";
 import useAuthUser from "@/hooks/useAuthUser";
+import { useUserDegrees } from "@/hooks/useUserDegrees";
 import { PLUGIN_Component } from "@/PluginEngine";
-import userApi from "@/types/user/userApi";
-import query from "@/Utils/request/query";
 
 interface UserSummaryProps extends userChildProps {
   onEdit?: (section?: UserProfileEditSection) => void;
@@ -41,10 +39,7 @@ export default function UserSummaryTab({ userData, onEdit }: UserSummaryProps) {
   const { t } = useTranslation();
   const authUser = useAuthUser();
   const { languageName } = useUserLanguages();
-  const { data: degrees } = useQuery({
-    queryKey: ["userDegrees"],
-    queryFn: query(userApi.degrees),
-    staleTime: 5 * 60 * 1000,
+  const { getDegreeName } = useUserDegrees({
     enabled: !userData.is_service_account && !!userData.qualification?.length,
   });
   const editAction = (label: string, section: UserProfileEditSection) =>
@@ -99,51 +94,44 @@ export default function UserSummaryTab({ userData, onEdit }: UserSummaryProps) {
             >
               {userData.qualification?.length ? (
                 <ul className="divide-y divide-border/70">
-                  {userData.qualification.map((qualification, index) => {
-                    const degree = degrees?.find(
-                      (degree) =>
-                        degree.code === qualification.degree.code &&
-                        degree.system === qualification.degree.system,
-                    );
-                    return (
-                      <li
-                        key={index}
-                        className="flex gap-4 py-5 first:pt-1 last:pb-0"
-                      >
-                        <div className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-primary/10 bg-primary/5 text-primary">
-                          <GraduationCap
-                            className="size-5"
-                            strokeWidth={1.5}
-                            aria-hidden="true"
-                          />
-                        </div>
-                        <div className="min-w-0 space-y-1.5 break-words">
-                          <p className="text-base font-semibold tracking-tight">
-                            {degree?.display || qualification.degree.code}
+                  {userData.qualification.map((qualification, index) => (
+                    <li
+                      key={index}
+                      className="flex gap-4 py-5 first:pt-1 last:pb-0"
+                    >
+                      <div className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-primary/10 bg-primary/5 text-primary">
+                        <GraduationCap
+                          className="size-5"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <div className="min-w-0 space-y-1.5 break-words">
+                        <p className="text-base font-semibold tracking-tight">
+                          {getDegreeName(qualification.degree)}
+                        </p>
+                        {qualification.issuer && (
+                          <p className="text-sm text-soft-foreground">
+                            {qualification.issuer}
                           </p>
-                          {qualification.issuer && (
-                            <p className="text-sm text-soft-foreground">
-                              {qualification.issuer}
-                            </p>
-                          )}
-                          {qualification.registration_number && (
-                            <p className="pt-1 text-xs text-soft-foreground">
-                              {t("registration_number")}
-                              <span
-                                className="mx-2 text-border"
-                                aria-hidden="true"
-                              >
-                                /
-                              </span>
-                              <span className="font-mono text-foreground">
-                                {qualification.registration_number}
-                              </span>
-                            </p>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
+                        )}
+                        {qualification.registration_number && (
+                          <p className="pt-1 text-xs text-soft-foreground">
+                            {t("registration_number")}
+                            <span
+                              className="mx-2 text-border"
+                              aria-hidden="true"
+                            >
+                              /
+                            </span>
+                            <span className="font-mono text-foreground">
+                              {qualification.registration_number}
+                            </span>
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  ))}
                 </ul>
               ) : (
                 <UserProfileEmptyState

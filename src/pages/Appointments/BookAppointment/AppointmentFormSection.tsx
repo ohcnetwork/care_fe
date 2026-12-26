@@ -9,6 +9,7 @@ import {
   ScheduleResourceSelector,
 } from "@/components/Schedule/ResourceSelector";
 import RadioInput from "@/components/ui/RadioInput";
+import { PractitionerProfile } from "@/pages/Appointments/components/PractitionerProfile";
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import { SchedulableResourceType } from "@/types/scheduling/schedule";
 
@@ -67,6 +68,11 @@ export const AppointmentFormSection = ({
           setSelectedResource={setSelectedResource}
           selectedResource={selectedResource}
         />
+        {selectedResource.resource_type ===
+          SchedulableResourceType.Practitioner &&
+          selectedResource.resource && (
+            <PractitionerProfile user={selectedResource.resource} />
+          )}
       </div>
 
       <div className="max-w-md">
