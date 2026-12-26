@@ -67,6 +67,10 @@ services:
       - --workers=4
       - --threads=4
       - --timeout=120
+      # Node's fetch (undici) keeps idle sockets for 4 s, but gunicorn closes
+      # them after 2 s by default. A request sent on a socket gunicorn just
+      # closed fails with "fetch failed: other side closed".
+      - --keep-alive=10
     ports:
       - "9000:9000"
     healthcheck:
