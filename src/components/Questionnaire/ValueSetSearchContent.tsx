@@ -619,75 +619,77 @@ export default function ValueSetSearchContent({
   );
 
   return (
-    <Command
-      // Names the search field; its placeholder alone would not.
-      label={placeholder}
-      filter={() => 1}
-      onKeyDown={handleStarShortcut}
-      // Split, the Command only holds the input in the page: no surface.
-      className={cn("min-h-0", split && "overflow-visible bg-transparent")}
-    >
-      {split ? (
-        <>
-          {split.renderInput(
-            <CommandPrimitive.Input
-              ref={inputRef}
-              placeholder={placeholder}
-              value={search}
-              onValueChange={onSearchChange}
-              aria-keyshortcuts={canStar ? STAR_SHORTCUT_ARIA : undefined}
-              {...split.inputProps}
-              className={cn(
-                // Bare: the field around it draws the border and focus ring.
-                // text-sm overrides the forms plugin's 1rem on text inputs.
-                // Touch screens keep 16px: iOS Safari zooms into a smaller
-                // field on focus (an iPhone in landscape is past md).
-                "h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm pointer-coarse:text-base shadow-none ring-0 outline-none placeholder:text-placeholder-foreground focus:border-0 focus:shadow-none focus:ring-0 disabled:cursor-not-allowed",
-                split.inputProps?.className,
-              )}
-            />,
-          )}
-          {split.renderBody(body)}
-        </>
-      ) : (
-        <>
-          {(title || onClose) && (
-            <div
-              className={cn(
-                "flex border-b border-border md:hidden",
-                drawerListHeader,
-              )}
-            >
-              <h3 className="min-w-0 flex-1 text-base font-semibold">
-                {title}
-              </h3>
-              {onClose && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("close")}
-                  onClick={onClose}
-                >
-                  <XIcon aria-hidden="true" />
-                </Button>
-              )}
+    <>
+      <Command
+        // Names the search field; its placeholder alone would not.
+        label={placeholder}
+        filter={() => 1}
+        onKeyDown={handleStarShortcut}
+        // Split, the Command only holds the input in the page: no surface.
+        className={cn("min-h-0", split && "overflow-visible bg-transparent")}
+      >
+        {split ? (
+          <>
+            {split.renderInput(
+              <CommandPrimitive.Input
+                ref={inputRef}
+                placeholder={placeholder}
+                value={search}
+                onValueChange={onSearchChange}
+                aria-keyshortcuts={canStar ? STAR_SHORTCUT_ARIA : undefined}
+                {...split.inputProps}
+                className={cn(
+                  // Bare: the field around it draws the border and focus ring.
+                  // text-sm overrides the forms plugin's 1rem on text inputs.
+                  // Touch screens keep 16px: iOS Safari zooms into a smaller
+                  // field on focus (an iPhone in landscape is past md).
+                  "h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm pointer-coarse:text-base shadow-none ring-0 outline-none placeholder:text-placeholder-foreground focus:border-0 focus:shadow-none focus:ring-0 disabled:cursor-not-allowed",
+                  split.inputProps?.className,
+                )}
+              />,
+            )}
+            {split.renderBody(body)}
+          </>
+        ) : (
+          <>
+            {(title || onClose) && (
+              <div
+                className={cn(
+                  "flex border-b border-border md:hidden",
+                  drawerListHeader,
+                )}
+              >
+                <h3 className="min-w-0 flex-1 text-base font-semibold">
+                  {title}
+                </h3>
+                {onClose && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("close")}
+                    onClick={onClose}
+                  >
+                    <XIcon aria-hidden="true" />
+                  </Button>
+                )}
+              </div>
+            )}
+            <div className={popoverListHeader}>
+              <CommandInput
+                wrapperClassName="p-0 md:p-0"
+                ref={inputRef}
+                placeholder={placeholder}
+                onValueChange={onSearchChange}
+                value={search}
+                autoFocus={!isMobile}
+                aria-keyshortcuts={canStar ? STAR_SHORTCUT_ARIA : undefined}
+              />
             </div>
-          )}
-          <div className={popoverListHeader}>
-            <CommandInput
-              wrapperClassName="p-0 md:p-0"
-              ref={inputRef}
-              placeholder={placeholder}
-              onValueChange={onSearchChange}
-              value={search}
-              autoFocus={!isMobile}
-              aria-keyshortcuts={canStar ? STAR_SHORTCUT_ARIA : undefined}
-            />
-          </div>
-          {body}
-        </>
-      )}
+            {body}
+          </>
+        )}
+      </Command>
 
       {/* Individual Item Removal Confirmation */}
       <ConfirmActionDialog
@@ -711,6 +713,6 @@ export default function ValueSetSearchContent({
           }
         }}
       />
-    </Command>
+    </>
   );
 }
