@@ -14,7 +14,7 @@ import {
   type StudioQuestion,
   trackQuestionnaireUpdates,
 } from "tests/helper/questionnaireStudio";
-import { expectToast } from "tests/helper/ui";
+import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -442,7 +442,8 @@ test.describe("Questionnaire v2 studio action conditions (admin)", () => {
       await moveTemperature("Vitals", "Readings");
       await expect(fixButton).toBeVisible();
       await page.getByRole("button", { name: /^Save Changes/ }).click();
-      await expectToast(
+      // Closed once seen: it covers the "to fix" button.
+      await expectAndDismissToast(
         page,
         "Actions can't reference a repeating group's child as a single answer",
       );

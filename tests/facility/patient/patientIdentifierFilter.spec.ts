@@ -230,6 +230,20 @@ test("Search Patients keeps registration secondary when lookup fails and lets st
     route.fulfill({ status: 400, json: { detail: "Search unavailable" } }),
   );
   await page.goto(`${facilityPath}/patients`);
+  // A phone is looked up as it's typed only once the facility's identifier
+  // configs are in the filter (typed before, it waits to be picked from the
+  // menu). They are listed as fields in the field selector.
+  const field = page.getByRole("combobox", {
+    name: "Search field",
+    exact: true,
+  });
+  await field.click();
+  await expect(
+    page.getByRole("option", { name: phoneConfig.config.display, exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(field).toHaveText("Auto");
   await patientSearchBox(page).fill(fullPatient.phone_number);
   const results = page.locator("#patient-search-results");
   const retry = results.getByRole("button", { name: "Retry" });

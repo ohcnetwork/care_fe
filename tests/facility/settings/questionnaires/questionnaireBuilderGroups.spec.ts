@@ -62,6 +62,11 @@ test.describe("Questionnaire v2 builder groups", () => {
     await page.getByRole("button", { name: /^Save Changes/ }).click();
     await expectToast(page, "Questionnaire updated successfully");
     await page.getByRole("button", { name: "Preview", exact: true }).click();
+    // The toasts cover the top of the form, and one stays while the pointer
+    // is over it (as when a click aims beneath it). Move the pointer away
+    // and let them close.
+    await page.mouse.move(0, (page.viewportSize()?.height ?? 720) - 1);
+    await expect(page.locator("li[data-sonner-toast]")).toHaveCount(0);
     const canvas = page.getByRole("region", { name: "Form canvas" });
     await canvas
       .getByRole("button", { name: "Add Another", exact: true })

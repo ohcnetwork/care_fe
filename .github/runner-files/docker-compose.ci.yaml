@@ -67,6 +67,10 @@ services:
       - --workers=4
       - --threads=4
       - --timeout=120
+      # Longer than the clients keep an idle connection (Node's fetch: 4s).
+      # With gunicorn's 2s default, a test could reuse a connection just as
+      # gunicorn closed it ("other side closed", ECONNRESET).
+      - --keep-alive=75
     ports:
       - "9000:9000"
     healthcheck:

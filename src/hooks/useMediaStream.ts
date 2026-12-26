@@ -18,6 +18,9 @@ export const useMediaStream = ({
   onError,
 }: useMediaStreamProps) => {
   const streamRef = useRef<MediaStream | null>(null);
+  // Counts starts and stops, so a start that resolves after a stop (or a
+  // newer start) knows it is stale.
+  const startIdRef = useRef(0);
   const { requestPermission } = useMediaDevicePermission();
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [cameraPermission, setcameraPermission] =
@@ -41,10 +44,16 @@ export const useMediaStream = ({
   }, [updateDevices]);
 
   const startStream = useCallback(async () => {
+    const startId = ++startIdRef.current;
     try {
       setcameraPermission("loading");
       const { hasPermission, mediaStream } =
         await requestPermission(constraints);
+
+      if (startId !== startIdRef.current) {
+        mediaStream?.getTracks().forEach((track) => track.stop());
+        return;
+      }
 
       if (!hasPermission || !mediaStream) {
         setcameraPermission("denied");
@@ -52,9 +61,17 @@ export const useMediaStream = ({
         return;
       }
 
-      setDevices(await getCameraDevices());
-      setcameraPermission("accepted");
+      // Store the stream before waiting again, so a stop meanwhile ends it.
       streamRef.current = mediaStream;
+      // The device list only feeds the camera picker; the camera works
+      // without it.
+      const devices = await getCameraDevices().catch((err) => {
+        console.error("Error listing devices:", err);
+        return null;
+      });
+      if (startId !== startIdRef.current) return;
+      if (devices) setDevices(devices);
+      setcameraPermission("accepted");
 
       return mediaStream;
     } catch (err) {
@@ -63,6 +80,7 @@ export const useMediaStream = ({
   }, [constraints, onError]);
 
   const stopStream = useCallback(() => {
+    startIdRef.current += 1;
     if (!streamRef.current) return;
 
     try {

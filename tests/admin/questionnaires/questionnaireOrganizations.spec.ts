@@ -47,7 +47,17 @@ test.describe("Questionnaire v2 organizations field", () => {
 
     await test.step("Add the Health Department role organization", async () => {
       await page.getByRole("button", { name: "Search Organizations" }).click();
-      await page.getByRole("option", { name: "Health Department" }).click();
+      // Other specs add role organizations, which come first in the list.
+      await page
+        .getByPlaceholder("Search Organizations")
+        .fill("Health Department");
+      // By its name alone: an option's name also has the description.
+      await page
+        .getByRole("option")
+        .filter({
+          has: page.getByText("Health Department", { exact: true }),
+        })
+        .click();
       await expect(chip).toBeVisible();
       expect(writes).toHaveLength(0);
       await page.keyboard.press("Escape");

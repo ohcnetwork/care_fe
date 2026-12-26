@@ -6,6 +6,7 @@ import {
   InputHTMLAttributes,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -89,7 +90,15 @@ export default function useFileUpload(
   const [uploadFileNames, setUploadFileNames] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<null | number>(null);
-  const [cameraModalOpen, setCameraModalOpen] = useState(false);
+  const [cameraModalOpen, setCameraModalOpenState] = useState(false);
+  // Read when a photo arrives: clearFiles closes the camera at once, before
+  // it re-renders closed, so a photo that finishes saving in between is
+  // still turned away.
+  const cameraOpenRef = useRef(false);
+  const setCameraModalOpen = useCallback((open: boolean) => {
+    cameraOpenRef.current = open;
+    setCameraModalOpenState(open);
+  }, []);
   const [audioModalOpen, setAudioModalOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -329,17 +338,20 @@ export default function useFileUpload(
     } else {
       // Clear files on successful upload
       clearFiles();
-      setCameraModalOpen(false);
     }
   };
 
   // Stable identity so consumers can safely list it in effect dependency
   // arrays without triggering re-runs on every render.
+  // Clearing ends this upload, so a camera still open for it closes too: a
+  // photo it is still saving must not arrive in the next one (e.g. the next
+  // consent draft, after this one saved).
   const clearFiles = useCallback(() => {
     setFiles([]);
     setError(null);
     setUploadFileNames([]);
-  }, []);
+    setCameraModalOpen(false);
+  }, [setCameraModalOpen]);
 
   const Dialogues = (
     <>
@@ -347,9 +359,9 @@ export default function useFileUpload(
         open={cameraModalOpen}
         onOpenChange={(open) => setCameraModalOpen(open)}
         onCapture={(file) => {
+          if (!cameraOpenRef.current) return;
           setFiles((prev) => [...prev, file]);
         }}
-        onResetCapture={clearFiles}
         setPreview={setPreviewing}
       />
       {audioModalOpen && (
