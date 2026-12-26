@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon, SearchIcon } from "lucide-react";
-import React, { useEffect } from "react";
+import React from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+import { useChargeItemSelection } from "@/components/Billing/useChargeItemSelection";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 
 import useFilters from "@/hooks/useFilters";
@@ -60,9 +61,6 @@ export default function AddChargeItemSheet({
   trigger,
 }: AddChargeItemSheetProps) {
   const { t } = useTranslation();
-  const [selectedItems, setSelectedItems] = React.useState<Set<string>>(
-    new Set(),
-  );
   const [isAddChargeItemsOpen, setIsAddChargeItemsOpen] = React.useState(false);
   const queryClient = useQueryClient();
   const { qParams, updateQuery, Pagination, resultsPerPage } = useFilters({
@@ -82,7 +80,7 @@ export default function AddChargeItemSheet({
 
   const handleChargeItemsAdded = () => {
     queryClient.invalidateQueries({
-      queryKey: ["chargeItems", qParams],
+      queryKey: ["chargeItems", accountId],
     });
   };
 
@@ -92,8 +90,12 @@ export default function AddChargeItemSheet({
     );
   };
 
-  const { data: response, isLoading } = useQuery({
-    queryKey: ["chargeItems", qParams],
+  const {
+    data: response,
+    isLoading,
+    isFetching,
+  } = useQuery({
+    queryKey: ["chargeItems", accountId, qParams],
     queryFn: query.debounced(chargeItemApi.listChargeItem, {
       pathParams: { facilityId },
       queryParams: {
@@ -110,15 +112,14 @@ export default function AddChargeItemSheet({
   const { mutate: attachItems, isPending } = useMutation({
     mutationFn: mutate(chargeItemApi.addChargeItemsToInvoice, {
       pathParams: { facilityId, invoiceId },
-      body: {
-        charge_items: Array.from(selectedItems),
-      },
     }),
     onSuccess: () => {
       setOpen(false);
-      setSelectedItems(new Set());
       queryClient.invalidateQueries({
         queryKey: ["invoice", invoiceId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["chargeItems", accountId],
       });
     },
   });
@@ -128,30 +129,7 @@ export default function AddChargeItemSheet({
     [response?.results],
   );
 
-  // select all by default
-  useEffect(() => {
-    if (items.length > 0) {
-      setSelectedItems(new Set(items.map((item) => item.id)));
-    }
-  }, [items]);
-
-  const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      setSelectedItems(new Set(items.map((item) => item.id)));
-    } else {
-      setSelectedItems(new Set());
-    }
-  };
-
-  const handleSelectItem = (id: string, checked: boolean) => {
-    const newSelected = new Set(selectedItems);
-    if (checked) {
-      newSelected.add(id);
-    } else {
-      newSelected.delete(id);
-    }
-    setSelectedItems(newSelected);
-  };
+  const selection = useChargeItemSelection(items);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -192,11 +170,8 @@ export default function AddChargeItemSheet({
                   <TableRow className="bg-gray-100">
                     <TableHead className="w-12">
                       <Checkbox
-                        checked={
-                          items.length > 0 &&
-                          items.every((item) => selectedItems.has(item.id))
-                        }
-                        onCheckedChange={handleSelectAll}
+                        checked={selection.allSelected}
+                        onCheckedChange={selection.toggleAll}
                         className="align-middle"
                       />
                     </TableHead>
@@ -219,10 +194,8 @@ export default function AddChargeItemSheet({
                       <TableRow key={item.id}>
                         <TableCell>
                           <Checkbox
-                            checked={selectedItems.has(item.id)}
-                            onCheckedChange={(checked: boolean) =>
-                              handleSelectItem(item.id, checked)
-                            }
+                            checked={selection.isSelected(item.id)}
+                            onCheckedChange={() => selection.toggle(item.id)}
                             className="align-middle"
                           />
                         </TableCell>
@@ -260,10 +233,15 @@ export default function AddChargeItemSheet({
           </Button>
           <Button
             onClick={() =>
-              attachItems({ charge_items: Array.from(selectedItems) })
+              attachItems({
+                charge_items: selection.selectedItems.map((item) => item.id),
+              })
             }
             disabled={
-              selectedItems.size === 0 || isPending || isAddChargeItemsOpen
+              selection.selectedItems.length === 0 ||
+              isFetching ||
+              isPending ||
+              isAddChargeItemsOpen
             }
           >
             <span>{t("add_selected_items")}</span>
