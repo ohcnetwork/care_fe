@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import {
   createAccount,
   createChargeItem,
@@ -15,6 +14,7 @@ import { gotoAccountTab } from "tests/helper/chargeItems";
 import { invoiceListRow, openInvoice } from "tests/helper/invoices";
 import { createTestPatient } from "tests/helper/patient";
 import { expectToast } from "tests/helper/ui";
+import { expect, test, type Page } from "tests/test";
 
 /**
  * The facility's invoice number expression, which numbers new invoices. Each

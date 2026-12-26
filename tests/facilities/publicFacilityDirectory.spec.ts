@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "tests/test";
 
 test.describe("Public facility directory when signed in", () => {
   test.use({ storageState: "tests/.auth/user.json" });

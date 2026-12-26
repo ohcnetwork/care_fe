@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import {
   expectEscapeRestoresFocus,
   openOverlayFromMenu,
@@ -7,6 +6,7 @@ import {
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, Page, test } from "tests/test";
 
 import { reportTypeCombobox } from "./serviceRequest";
 

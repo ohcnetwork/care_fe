@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import { createResourceCategory } from "tests/helper/billing";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page } from "tests/test";
 
 /**
  * Helpers for the Product Knowledge settings specs: fresh categories, product

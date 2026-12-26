@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import { FACILITY_TIME_ZONE } from "tests/helper/appointments";
 import {
@@ -15,6 +14,7 @@ import {
 } from "tests/helper/supply";
 import { expectToast, getCardByTitle } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 const facilityId = getFacilityId();
 

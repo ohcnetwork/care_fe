@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   archiveFileViaApi,
   FILE_FIXTURES,
@@ -12,6 +11,7 @@ import {
 } from "tests/helper/files";
 import { createTestPatient } from "tests/helper/patient";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

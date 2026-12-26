@@ -1,11 +1,4 @@
 import {
-  expect,
-  test,
-  type Browser,
-  type Locator,
-  type Page,
-} from "@playwright/test";
-import {
   enableTotpViaApi,
   homeGreeting,
   submitSignIn,
@@ -20,6 +13,13 @@ import {
 } from "tests/helper/roleUser";
 import { freshTotp } from "tests/helper/totp";
 import { expectToast } from "tests/helper/ui";
+import {
+  expect,
+  test,
+  type Browser,
+  type Locator,
+  type Page,
+} from "tests/test";
 
 // Every test turns 2FA on for its own disposable Staff user only.
 
@@ -134,6 +134,10 @@ async function readBackupCodes(dialog: Locator): Promise<string[]> {
 }
 
 test.describe("Two-factor authentication", () => {
+  // Each test signs in several times in fresh browsers and can wait for the
+  // next TOTP window, so it takes 40-60s on a busy runner.
+  test.slow();
+
   test("turns on 2FA, then signs in with an app code and a single-use backup code", async ({
     browser,
   }) => {

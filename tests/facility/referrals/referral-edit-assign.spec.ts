@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { createDepartment } from "tests/helper/facilitySeed";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import {
@@ -14,6 +13,7 @@ import {
 } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   addCareTeamMember,
@@ -77,30 +77,33 @@ test.describe("Start, assign and edit a referral", () => {
         name: "Save Changes",
         exact: true,
       });
-      // The member directory starts on the user's first facility.
-      const { facilities } = await apiRequest<CurrentUser>(
-        "/api/v1/users/getcurrentuser/",
-      );
-      await expect(
-        dialog.getByRole("combobox", {
-          name: "Find team members in",
-          exact: true,
-        }),
-      ).toHaveText(facilities[0].name);
+      const directory = dialog.getByRole("combobox", {
+        name: "Find team members in",
+        exact: true,
+      });
       await expect(save).toBeDisabled();
       await expect(
         dialog.getByRole("button", { name: "Add", exact: true }),
       ).toBeDisabled();
+      // The member directory starts on the first of the user's facilities,
+      // in the order the page loaded them. The backend does not sort that
+      // list, so a second getcurrentuser call can return another order.
+      await directory.click();
+      const firstFacility = page.getByRole("option").first();
+      await expect(firstFacility).toBeVisible();
+      await expect(directory).toHaveText(
+        (await firstFacility.textContent()) ?? "",
+      );
       // Look in the referral's facility, where the colleague is: facilities
       // other tests create for the admin can come first.
+      const { facilities } = await apiRequest<CurrentUser>(
+        "/api/v1/users/getcurrentuser/",
+      );
       const home = facilities.find(({ id }) => id === facilityId);
       expect(
         home,
         "The admin is a member of the fixture facility",
       ).toBeTruthy();
-      await dialog
-        .getByRole("combobox", { name: "Find team members in", exact: true })
-        .click();
       await page.getByRole("option", { name: home!.name, exact: true }).click();
       await addCareTeamMember(page, dialog, {
         username: colleague.username,

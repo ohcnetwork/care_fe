@@ -1,4 +1,4 @@
-import { expect, test as setup } from "@playwright/test";
+import { expect, test as setup } from "tests/test";
 
 const authFile = "tests/.auth/nurse.json";
 

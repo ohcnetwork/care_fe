@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import {
   pastProcedures,
   procedureRow,
@@ -8,6 +7,7 @@ import { visibleText } from "tests/helper/clinicalRecordsUi";
 import { listProcedures, seedProcedures } from "tests/helper/procedure";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

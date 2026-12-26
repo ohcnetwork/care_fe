@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import { type OrganizationRead } from "tests/helper/governanceApi";
 import {
   createArea,
@@ -15,6 +14,7 @@ import {
   newServiceAccountDetails,
 } from "tests/helper/serviceAccounts";
 import { expectToast } from "tests/helper/ui";
+import { expect, test, type Page } from "tests/test";
 
 // Flow: "Create a service account", from the Service accounts tab of a
 // government organization. The admin is the creator. Each test uses its own

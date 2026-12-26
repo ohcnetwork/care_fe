@@ -1,4 +1,3 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   expectSignInRefused,
   expectSignInSucceeds,
@@ -11,6 +10,7 @@ import {
   newSignedInPage,
 } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 // Each test changes the password of its own disposable Staff user only.
 

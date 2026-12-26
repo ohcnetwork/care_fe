@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { type Locator, type Page, expect, test } from "@playwright/test";
 import {
   createUserViaApi,
   linkUserToOrganization,
@@ -15,6 +14,7 @@ import {
 } from "tests/helper/responsibility";
 import { apiLogin, newSignedInPage } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
+import { type Locator, type Page, expect, test } from "tests/test";
 
 // Flow: "Add or manage users in a responsibility". The tests act in the
 // fixture "Health Department" as its Admin and Manager, on disposable users

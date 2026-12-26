@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import {
   createLifecycleEncounter,
   editEncounterLink,
@@ -21,6 +20,7 @@ import {
 import { apiRequest } from "tests/helper/roleUser";
 import { createTestAppointment } from "tests/helper/scheduling";
 import { expectToast } from "tests/helper/ui";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

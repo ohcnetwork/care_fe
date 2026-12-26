@@ -1,8 +1,8 @@
-import { type APIRequestContext, expect } from "@playwright/test";
 import { execSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { type APIRequestContext, expect } from "tests/test";
 
 const META_PATH = path.resolve("tests/.auth/facilityMeta.json");
 let cachedId: string | null = null;
