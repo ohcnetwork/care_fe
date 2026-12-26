@@ -1,10 +1,10 @@
 import { faker } from "@faker-js/faker";
-import { type Page } from "@playwright/test";
 import {
   type ConditionKind,
   openAddSearch,
 } from "tests/helper/conditionQuestion";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { type Page } from "tests/test";
 
 /** The code a term typed in by the clinician is saved under. */
 export const OTHER_CODE = {

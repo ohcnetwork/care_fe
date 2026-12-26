@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
+import { expect, test } from "tests/test";
 
 // A disposable Staff user, so the setting never reaches a shared account.
 test.describe("Save terms not in the list", () => {
