@@ -490,7 +490,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
           type: "module",
         },
         injectManifest: {
-          // Instrumented for coverage, the main chunk is about 18 MB.
+          // Istanbul counters can push the main chunk past the production cap.
           maximumFileSizeToCacheInBytes: coverage ? 100_000_000 : 8000000,
           // Replaced per deployment, so it must always come from the network.
           globIgnores: ["**/node_modules/**/*", "runtime-env.js"],
