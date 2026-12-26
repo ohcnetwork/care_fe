@@ -4,7 +4,7 @@ name: Playwright Tests
 # - Triggers on push to main branches and PRs
 # - Uses path filtering to skip unnecessary runs
 # - Runs tests in parallel using shards
-# - Runs the published care backend image on a cached, migrated DB snapshot
+# - Restores a daily fixture DB or loads fixtures on the migrated snapshot
 # - Caches Playwright browsers
 # - Provides detailed test reports as artifacts
 
@@ -225,7 +225,24 @@ jobs:
           path: care
           ref: ${{ needs.backend.outputs.revision }}
 
+      # CARE's default cohort uses the clinic day in Asia/Kolkata. Compute
+      # it per shard so a rerun tomorrow won't pick up today's fixtures.
+      - name: Resolve fixture day
+        id: clinic
+        run: echo "day=$(TZ=Asia/Kolkata date +%F)" >> "$GITHUB_OUTPUT"
+
+      # The published image is pinned by digest. Locally built overrides
+      # need the image artifact and always take the original setup path.
+      - name: Restore daily fixture snapshot
+        id: fixtures
+        if: needs.backend.outputs.image != 'care-ci:local'
+        uses: actions/cache/restore@v6
+        with:
+          path: care-backend/care-db.dump
+          key: care-fixtures-v1-${{ needs.backend.outputs.image }}-${{ hashFiles('.github/runner-files/**') }}-${{ steps.clinic.outputs.day }}
+
       - name: Download backend snapshot
+        if: steps.fixtures.outputs.cache-hit != 'true'
         uses: actions/download-artifact@v4
         with:
           name: care-backend
@@ -235,6 +252,7 @@ jobs:
       - name: Start backend
         env:
           CARE_IMAGE: ${{ needs.backend.outputs.image }}
+          SEEDED: ${{ steps.fixtures.outputs.cache-hit }}
         run: |
           JWKS_BASE64=$(cat .github/runner-files/jwks.b64.txt)
           export JWKS_BASE64
@@ -251,9 +269,8 @@ jobs:
           docker compose up -d --wait db
           docker compose exec -T db pg_restore -U postgres -d care --no-owner --exit-on-error < care-backend/care-db.dump
           docker compose up -d backend celery
-          # Fixtures are relative to today (schedules, tomorrow's token queue),
-          # so they load on every run instead of living in the snapshot. The
-          # published image has no dev packages, so install Faker for them.
+          if [ "$SEEDED" = true ]; then exit 0; fi
+          # The published image has no dev packages, so install Faker here.
           faker=$(jq -r .develop.faker.version care/Pipfile.lock)
           docker compose run -d --name care-fixtures --no-deps backend \
             sh -c "pip install --quiet 'faker$faker' && python manage.py load_fixtures"
@@ -317,7 +334,8 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps --only-shell chromium
 
-      - name: Wait for backend
+      - name: Wait for fixtures
+        if: steps.fixtures.outputs.cache-hit != 'true'
         run: |
           status=$(timeout "$BACKEND_STARTUP_TIMEOUT" docker wait care-fixtures) || status=timeout
           if [ "$status" != 0 ]; then
@@ -325,6 +343,29 @@ jobs:
             echo "::error::Installing Faker or loading fixtures failed (exit status: $status)"
             exit 1
           fi
+
+      # Seed the cache before any test setup writes. Use shard 2 because
+      # shard 1 also runs the Vite specs. Other shards never wait for this.
+      - name: Dump daily fixtures
+        id: dump
+        if: matrix.shard == 2 && steps.fixtures.outputs.cache-primary-key != '' && steps.fixtures.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          CARE_IMAGE: ${{ needs.backend.outputs.image }}
+        run: |
+          JWKS_BASE64=$(cat .github/runner-files/jwks.b64.txt)
+          export JWKS_BASE64
+          docker compose exec -T db pg_dump -U postgres -Fc care > care-backend/care-db.dump
+
+      - name: Save daily fixture snapshot
+        if: steps.dump.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: care-backend/care-db.dump
+          key: ${{ steps.fixtures.outputs.cache-primary-key }}
+
+      - name: Wait for backend
+        run: |
           if ! timeout "$BACKEND_STARTUP_TIMEOUT" bash -c 'until curl -fsS http://localhost:9000/ping/ > /dev/null; do sleep 1; done'; then
             docker logs care-backend-1
             echo "::error::Backend did not respond within ${BACKEND_STARTUP_TIMEOUT}s"
