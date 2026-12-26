@@ -212,7 +212,10 @@ test.describe("Bed board", () => {
       localStorage.setItem("care_access_token", "bed-board-test");
       localStorage.setItem("i18nextLng", "en");
     });
-    await page.route("**/api/**", async (route) => {
+    // Only the Care API (/api/v1/). The production build also posts Sentry
+    // sessions to sentry.io/api/<project>/envelope/, which "**/api/**" would
+    // catch and reject as an unexpected mutation.
+    await page.route("**/api/v1/**", async (route) => {
       const url = new URL(route.request().url());
       const path = url.pathname;
       const locationPath = `/api/v1/facility/${facilityId}/location/`;
