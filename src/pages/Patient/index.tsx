@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import dayjs from "dayjs";
 import {
   CalendarCheck,
   CalendarPlus,
@@ -11,6 +10,8 @@ import {
 } from "lucide-react";
 import { ReactNode, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+
+import { formatDateTime } from "@/Utils/utils";
 
 import { cn } from "@/lib/utils";
 
@@ -43,7 +44,7 @@ const RECENT_LIMIT = 3;
 const LATEST_MEDICINES_LIMIT = 3;
 
 function greetingKey() {
-  const hour = dayjs().hour();
+  const hour = new Date().getHours();
   if (hour < 12) return "good_morning";
   if (hour < 17) return "good_afternoon";
   return "good_evening";
@@ -117,7 +118,7 @@ function LatestPrescriptionPanel() {
   return (
     <ListPanel
       title={t("patient_home_latest_prescription", {
-        date: dayjs(prescription.created_date).format("DD MMM YYYY"),
+        date: formatDateTime(prescription.created_date, "dd MMM yyyy"),
       })}
       action={
         <Link
@@ -238,7 +239,7 @@ export default function PatientPortalIndex() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
           <p className="text-sm font-medium text-muted-foreground">
-            {dayjs().format("dddd, D MMMM")}
+            {formatDateTime(new Date(), "EEEE, d MMMM")}
           </p>
           {isLoadingPatients ? (
             <Skeleton className="h-9 w-64 bg-gray-200" />

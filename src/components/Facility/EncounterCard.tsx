@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 
 import { getPermissions } from "@/common/Permissions";
-import { formatDateTime } from "@/common/utils";
 import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { usePermissions } from "@/context/PermissionContext";
 import { cn } from "@/lib/utils";
@@ -18,6 +17,7 @@ import {
   ENCOUNTER_STATUS_ICONS,
   EncounterListRead,
 } from "@/types/emr/encounter/encounter";
+import { formatDateTime } from "@/Utils/utils";
 
 interface TimelineEncounterCardProps {
   encounter: EncounterListRead;
@@ -103,7 +103,10 @@ export function TimelineEncounterCard({
                 <div className="text-gray-600">{t("start_date")}</div>
                 <div className="font-semibold text-gray-900">
                   {encounter.period.start
-                    ? formatDateTime(encounter.period.start)
+                    ? formatDateTime(
+                        encounter.period.start,
+                        "MMM dd, yyyy, hh:mm a",
+                      )
                     : t("not_started")}
                 </div>
               </div>
@@ -112,7 +115,10 @@ export function TimelineEncounterCard({
                 <div className="text-gray-600">{t("end_date")}</div>
                 <div className="font-semibold text-gray-900">
                   {encounter.period.end
-                    ? formatDateTime(encounter.period.end)
+                    ? formatDateTime(
+                        encounter.period.end,
+                        "MMM dd, yyyy, hh:mm a",
+                      )
                     : t("ongoing") + "..."}
                 </div>
               </div>

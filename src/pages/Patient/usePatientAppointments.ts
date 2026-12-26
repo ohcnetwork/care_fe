@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import dayjs from "dayjs";
+import { endOfDay, format, isBefore, isFuture } from "date-fns";
 
 import { usePatientContext } from "@/hooks/usePatientUser";
 
@@ -15,9 +15,7 @@ import {
 /** Upcoming until the end of its day: clinics run late. */
 function isScheduled(appointment: PublicAppointment) {
   if (AppointmentFinalStatuses.includes(appointment.status)) return false;
-  return dayjs().isBefore(
-    dayjs(appointment.token_slot.start_datetime).endOf("day"),
-  );
+  return isBefore(new Date(), endOfDay(appointment.token_slot.start_datetime));
 }
 
 const CALLED_OFF_STATUSES: AppointmentStatus[] = [
@@ -30,7 +28,7 @@ const CALLED_OFF_STATUSES: AppointmentStatus[] = [
 function isCancelledAhead(appointment: PublicAppointment) {
   return (
     CALLED_OFF_STATUSES.includes(appointment.status) &&
-    dayjs().isBefore(appointment.token_slot.start_datetime)
+    isFuture(appointment.token_slot.start_datetime)
   );
 }
 
@@ -90,9 +88,7 @@ export function usePatientAppointments() {
 export function groupAppointmentsByMonth(appointments: PublicAppointment[]) {
   const groups: { label: string; items: PublicAppointment[] }[] = [];
   for (const appointment of appointments) {
-    const label = dayjs(appointment.token_slot.start_datetime).format(
-      "MMMM YYYY",
-    );
+    const label = format(appointment.token_slot.start_datetime, "MMMM yyyy");
     const group = groups.at(-1);
     if (group?.label === label) {
       group.items.push(appointment);
