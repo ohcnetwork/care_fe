@@ -123,9 +123,7 @@ test.describe("Print templates (isolated API)", () => {
       localStorage.setItem("care_access_token", "print-templates-test");
       localStorage.setItem("i18nextLng", "en");
     });
-    // Only the Care API (/api/v1/). The production build also posts Sentry
-    // sessions to sentry.io/api/<project>/envelope/, which "**/api/**" would
-    // catch and reject as an unexpected mutation.
+    // Care API only: "**/api/**" also caught Sentry's POSTs to sentry.io/api/.
     await page.route("**/api/v1/**", async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
