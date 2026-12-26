@@ -3,6 +3,7 @@ import {
   apiBaseUrl,
   questionBlock,
 } from "tests/helper/questionnaireV2";
+import { guardRoute } from "tests/helper/route";
 import {
   mockRegisteredGroupPlugin,
   slotChartQuestion,
@@ -214,11 +215,11 @@ async function serveQuestions(
 ) {
   await page.route(
     `**/api/v1/questionnaire/${questionnaireId}/`,
-    async (route) => {
+    guardRoute(async (route) => {
       const response = await route.fetch();
       const definition = await response.json();
       await route.fulfill({ response, json: { ...definition, questions } });
-    },
+    }),
   );
 }
 
@@ -253,6 +254,12 @@ async function expectChecked(
     }),
   ).toHaveAttribute("aria-checked", String(checked));
 }
+
+// Stop route handlers before the page closes. "wait" would hang on a route a
+// handler leaves unanswered on purpose, so errors after the test are ignored.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
 
 test.describe("Fill page Copy last", () => {
   test("says so when the questionnaire has no earlier response", async ({
@@ -473,7 +480,7 @@ test.describe("Fill page Copy last", () => {
     );
     await page.route(
       (url) => isLookup(url, form.id),
-      async (route) => {
+      guardRoute(async (route) => {
         const response = await route.fetch();
         const body = await response.json();
         for (const result of body.results[0].responses as StoredResult[]) {
@@ -482,7 +489,7 @@ test.describe("Fill page Copy last", () => {
           }
         }
         await route.fulfill({ response, json: body });
-      },
+      }),
     );
     let submitted: StoredResult[] = [];
     await page.route("**/api/v1/batch_requests/", async (route) => {
@@ -513,12 +520,12 @@ test.describe("Fill page Copy last", () => {
     await submitResponse(form.id, answers);
     await page.route(
       (url) => isLookup(url, form.id),
-      async (route) => {
+      guardRoute(async (route) => {
         const response = await route.fetch();
         const body = await response.json();
         body.results[0].encounter = crypto.randomUUID();
         await route.fulfill({ response, json: body });
-      },
+      }),
     );
 
     await page.goto(fillUrl(form.id));

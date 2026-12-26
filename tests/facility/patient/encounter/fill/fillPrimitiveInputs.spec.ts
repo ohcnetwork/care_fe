@@ -3,6 +3,7 @@ import {
   apiBaseUrl,
   questionBlock,
 } from "tests/helper/questionnaireV2";
+import { guardRoute } from "tests/helper/route";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
@@ -65,6 +66,12 @@ async function draftValues(page: Page, questionnaireId: string) {
   }, questionnaireId);
 }
 
+// Stop route handlers before the page closes. "wait" would hang on a route a
+// handler leaves unanswered on purpose, so errors after the test are ignored.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test("fixed choice chips and dropdowns retain the selected option coding", async ({
   page,
 }) => {
@@ -101,7 +108,7 @@ test("fixed choice chips and dropdowns retain the selected option coding", async
   // this regression exercises retention by all four controls and drafts.
   await page.route(
     `**/api/v1/questionnaire/${questionnaireId}/`,
-    async (route) => {
+    guardRoute(async (route) => {
       const response = await route.fetch();
       const definition = await response.json();
       const currentQuestions = questions.map((question) =>
@@ -119,7 +126,7 @@ test("fixed choice chips and dropdowns retain the selected option coding", async
         response,
         json: { ...definition, questions: currentQuestions },
       });
-    },
+    }),
   );
   await page.goto(fillUrl(questionnaireId));
   await questionBlock(page, "single_chips")

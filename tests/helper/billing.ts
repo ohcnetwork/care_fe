@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { apiList, apiRequest } from "tests/helper/api";
+import { guardRoute } from "tests/helper/route";
 import { expect, type Page } from "tests/test";
 
 /**
@@ -493,14 +494,17 @@ export async function withoutFacilityPermissions(
   facilityId: string,
   permissions: string[],
 ) {
-  await page.route(`**/api/v1/facility/${facilityId}/`, async (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    const response = await route.fetch();
-    const facility = await response.json();
-    expect(Array.isArray(facility.permissions)).toBe(true);
-    facility.permissions = facility.permissions.filter(
-      (permission: string) => !permissions.includes(permission),
-    );
-    await route.fulfill({ response, json: facility });
-  });
+  await page.route(
+    `**/api/v1/facility/${facilityId}/`,
+    guardRoute(async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      const facility = await response.json();
+      expect(Array.isArray(facility.permissions)).toBe(true);
+      facility.permissions = facility.permissions.filter(
+        (permission: string) => !permissions.includes(permission),
+      );
+      await route.fulfill({ response, json: facility });
+    }),
+  );
 }

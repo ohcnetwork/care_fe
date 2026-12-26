@@ -2,6 +2,7 @@ import { faker } from "@faker-js/faker";
 import { expect, test, type APIRequestContext } from "tests/test";
 
 import { createPractitioner } from "tests/helper/appointments";
+import { guardRoute } from "tests/helper/route";
 import {
   createTestAppointment,
   ensureTokenCategory,
@@ -43,6 +44,12 @@ async function createAppointmentWithToken(request: APIRequestContext) {
     path,
   };
 }
+
+// Stop route handlers before the page closes. "wait" would hang on a route a
+// handler leaves unanswered on purpose, so errors after the test are ignored.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
 
 test("cancel an appointment token from its menu and refresh its status without cancelling the appointment", async ({
   page,
@@ -117,14 +124,17 @@ test("read-only users have no cancel action and terminal token states remain vis
   request,
 }) => {
   const fixture = await createAppointmentWithToken(request);
-  await page.route("**/api/v1/users/getcurrentuser/", async (route) => {
-    const response = await route.fetch();
-    const user = await response.json();
-    await route.fulfill({ json: { ...user, is_superuser: false } });
-  });
+  await page.route(
+    "**/api/v1/users/getcurrentuser/",
+    guardRoute(async (route) => {
+      const response = await route.fetch();
+      const user = await response.json();
+      await route.fulfill({ json: { ...user, is_superuser: false } });
+    }),
+  );
   await page.route(
     `**/api/v1/facility/${fixture.facilityId}/`,
-    async (route) => {
+    guardRoute(async (route) => {
       const response = await route.fetch();
       const facility = (await response.json()) as { permissions: string[] };
       await route.fulfill({
@@ -135,7 +145,7 @@ test("read-only users have no cancel action and terminal token states remain vis
           ),
         },
       });
-    },
+    }),
   );
   await page.goto(fixture.path);
   await expect(

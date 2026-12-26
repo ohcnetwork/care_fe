@@ -21,11 +21,18 @@ import {
   type SeededPatient,
   setIdentifierConfigStatus,
 } from "tests/helper/patientSeed";
+import { guardRoute } from "tests/helper/route";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 import { expect, type Locator, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
+
+// Stop route handlers before the page closes. "wait" would hang on a route a
+// handler leaves unanswered on purpose, so errors after the test are ignored.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
 
 /**
  * Deployment-wide identifiers show on every registration form, in every
@@ -79,16 +86,19 @@ test.describe("Manage a patient's identifiers", () => {
 
   /** Makes the draft required config a required identifier on this page. */
   async function offerRequiredIdentifier(page: Page) {
-    await page.route(`**/api/v1/facility/${facilityId}/`, async (route) => {
-      if (route.request().method() !== "GET") return route.fallback();
-      const response = await route.fetch();
-      const facility = await response.json();
-      facility.patient_instance_identifier_configs = [
-        ...facility.patient_instance_identifier_configs,
-        { ...requiredConfig, status: "active" },
-      ];
-      await route.fulfill({ response, json: facility });
-    });
+    await page.route(
+      `**/api/v1/facility/${facilityId}/`,
+      guardRoute(async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const response = await route.fetch();
+        const facility = await response.json();
+        facility.patient_instance_identifier_configs = [
+          ...facility.patient_instance_identifier_configs,
+          { ...requiredConfig, status: "active" },
+        ];
+        await route.fulfill({ response, json: facility });
+      }),
+    );
   }
 
   async function openRegistration(page: Page) {

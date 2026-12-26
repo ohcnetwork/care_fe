@@ -5,6 +5,7 @@ import {
   selectDepartment,
 } from "tests/helper/departmentSelect";
 import { serveExampleObservationCharts } from "tests/helper/observationCharts";
+import { guardRoute } from "tests/helper/route";
 import { expect, test, type Locator, type Page } from "tests/test";
 
 import type { UserReadMinimal } from "../../../src/types/user/user";
@@ -529,6 +530,12 @@ async function mockWorkspaceApi(
   };
 }
 
+// Stop route handlers before the page closes. "wait" would hang on a route a
+// handler leaves unanswered on purpose, so errors after the test are ignored.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test("instance admins can validate, create, reopen, update, and delete a workspace", async ({
   page,
 }, testInfo) => {
@@ -710,20 +717,23 @@ test("visual editing builds, orders, and reloads an encounter workspace", async 
   const api = await mockWorkspaceApi(page);
   const requestStatusLabel = "État des demandes";
   const activeStatusLabel = "Actif traduit";
-  await page.route("**/locale/en.json", async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({
-      response,
-      json: {
-        ...(await response.json()),
-        workspace_widget_request_status: requestStatusLabel,
-        active: activeStatusLabel,
-        schema_select_placeholder: "Choisir {{label}}",
-        workspace_config_integer_error: "Saisissez un nombre entier.",
-        workspace_config_number_maximum: "Le maximum est de {{maximum}}.",
-      },
-    });
-  });
+  await page.route(
+    "**/locale/en.json",
+    guardRoute(async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        json: {
+          ...(await response.json()),
+          workspace_widget_request_status: requestStatusLabel,
+          active: activeStatusLabel,
+          schema_select_placeholder: "Choisir {{label}}",
+          workspace_config_integer_error: "Saisissez un nombre entier.",
+          workspace_config_number_maximum: "Le maximum est de {{maximum}}.",
+        },
+      });
+    }),
+  );
   const name = `Clinical workspace ${faker.string.alphanumeric(8)}`;
   const tabTitle = `Ward rounds ${faker.string.alphanumeric(6)}`;
   const description = faker.lorem.sentence();
