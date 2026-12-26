@@ -30,6 +30,7 @@ import medicationAdministrationApi from "@/types/emr/medicationAdministration/me
 import {
   ACTIVE_MEDICATION_STATUSES,
   INACTIVE_MEDICATION_STATUSES,
+  MEDICATION_HISTORY_STATUSES,
   MedicationRequestRead,
 } from "@/types/emr/medicationRequest/medicationRequest";
 import medicationRequestApi from "@/types/emr/medicationRequest/medicationRequestApi";
@@ -60,6 +61,8 @@ interface AdministrationTabProps {
   canAccess: boolean;
   canWrite: boolean;
   showTimeLine?: boolean;
+  // Patient-level clinical data access, needed to list prescriptions of other encounters
+  canReadPatientHistory?: boolean;
   /** The kind of product to administer. Medications, unless set. */
   productType?: AdministrableProductType;
 }
@@ -126,6 +129,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   canAccess,
   canWrite,
   showTimeLine = false,
+  canReadPatientHistory = false,
   productType: selectedProductType = ProductKnowledgeType.medication,
 }) => {
   const { t } = useTranslation();
@@ -137,6 +141,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   const currentDate = new Date();
   const [endSlotDate, setEndSlotDate] = useState(currentDate);
   const [showStopped, setShowStopped] = useState(false);
+  const [includePreviousPrescriptions, setIncludePreviousPrescriptions] =
+    useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [endSlotIndex, setEndSlotIndex] = useState(
     Math.floor(currentDate.getHours() / 6),
@@ -220,6 +226,43 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     staleTime: 10 * 1000,
   });
 
+  const canListPreviousMedications =
+    !!patientId && !!encounterId && canAccess && canReadPatientHistory;
+  const {
+    data: patientMedications,
+    isLoadingError: patientMedicationsFailed,
+    refetch: refetchPatientMedications,
+  } = useQuery({
+    queryKey: [
+      "medication_requests",
+      patientId,
+      "previous_encounters",
+      selectedProductType,
+      facilityId,
+    ],
+    queryFn: query.paginated(medicationRequestApi.list, {
+      pathParams: { patientId },
+      queryParams: {
+        status: MEDICATION_HISTORY_STATUSES.join(","),
+        facility: facilityId,
+        ...(selectedProductType === ProductKnowledgeType.medication
+          ? { medications_only: true }
+          : { product_type: selectedProductType }),
+      },
+    }),
+    enabled: canListPreviousMedications,
+    staleTime: 10 * 1000,
+  });
+  const previousMedications = useMemo(
+    () =>
+      canListPreviousMedications
+        ? (patientMedications?.results?.filter(
+            (med) => med.encounter !== encounterId,
+          ) ?? [])
+        : [],
+    [canListPreviousMedications, patientMedications?.results, encounterId],
+  );
+
   const {
     data: administrations,
     isLoadingError: administrationsFailed,
@@ -232,6 +275,16 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     }),
     enabled: !!patientId && canAccess,
   });
+
+  // Previous encounter prescriptions that were administered in this encounter
+  const administeredPreviousMedications = useMemo(() => {
+    const administeredRequestIds = new Set(
+      administrations?.results?.map((admin) => admin.request),
+    );
+    return previousMedications.filter((med) =>
+      administeredRequestIds.has(med.id),
+    );
+  }, [previousMedications, administrations?.results]);
 
   // Get last administered date and last administered by for each medication
   const lastAdministeredDetails = useMemo(() => {
@@ -270,12 +323,11 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
 
   // Calculate if we can go back further based on the earliest slot and authored date
   const canGoBack = useMemo(() => {
-    const medications = showStopped
-      ? [
-          ...(activeMedications?.results || []),
-          ...(stoppedMedications?.results || []),
-        ]
-      : activeMedications?.results || [];
+    const medications = [
+      ...(activeMedications?.results || []),
+      ...(showStopped ? stoppedMedications?.results || [] : []),
+      ...administeredPreviousMedications,
+    ];
 
     const earliestAuthoredDate = getEarliestAuthoredDate(medications);
     if (!earliestAuthoredDate || !visibleSlots.length) return true;
@@ -285,7 +337,13 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     firstSlotDate.setHours(startHour, 0, 0, 0);
 
     return firstSlotDate > earliestAuthoredDate;
-  }, [activeMedications, stoppedMedications, showStopped, visibleSlots]);
+  }, [
+    activeMedications,
+    stoppedMedications,
+    showStopped,
+    administeredPreviousMedications,
+    visibleSlots,
+  ]);
 
   // State for administration
   const [selectedMedication, setSelectedMedication] =
@@ -326,12 +384,21 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   // The dialog holds the order as it was when it opened. A new dose is blocked
   // when the order has since been put on hold or stopped. A recorded dose can
   // still be edited.
+  // Active prescriptions of other encounters can be given here too.
   const dialogOrderIneligible =
     !!selectedMedication &&
     !administrationRequest?.id &&
     !!activeMedications &&
     !administrableMedications.some(
       (medication) => medication.id === selectedMedication.id,
+    ) &&
+    !previousMedications.some(
+      (medication) =>
+        medication.id === selectedMedication.id &&
+        medication.status !== "on_hold" &&
+        ACTIVE_MEDICATION_STATUSES.includes(
+          medication.status as (typeof ACTIVE_MEDICATION_STATUSES)[number],
+        ),
     );
 
   // Handlers
@@ -419,6 +486,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     const allMedications = [
       ...(activeMedications?.results || []),
       ...(stoppedMedications?.results || []),
+      ...administeredPreviousMedications,
     ];
 
     // Apply search filter if present
@@ -435,6 +503,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   }, [
     activeMedications?.results,
     stoppedMedications?.results,
+    administeredPreviousMedications,
     searchQuery,
     administrations?.results,
   ]);
@@ -468,7 +537,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   if (
     activeMedicationsFailed ||
     stoppedMedicationsFailed ||
-    administrationsFailed
+    administrationsFailed ||
+    patientMedicationsFailed
   ) {
     content = (
       <div
@@ -484,6 +554,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
             if (activeMedicationsFailed) void refetchActiveMedications();
             if (stoppedMedicationsFailed) void refetchStoppedMedications();
             if (administrationsFailed) void refetchAdministrations();
+            if (patientMedicationsFailed) void refetchPatientMedications();
           }}
         >
           {t("retry")}
@@ -498,7 +569,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     );
   } else if (
     !activeMedications?.results?.length &&
-    !stoppedMedications?.results?.length
+    !stoppedMedications?.results?.length &&
+    !administeredPreviousMedications.length
   ) {
     content = (
       <EmptyState
@@ -633,6 +705,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                       patientId={patientId}
                       canWrite={canWrite}
                       productType={selectedProductType}
+                      encounterId={encounterId}
                     />
                   ))}
               </div>
@@ -706,7 +779,12 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                 <Button
                   onClick={() => setIsSheetOpen(true)}
                   disabled={
-                    !administrableMedications.length || !administrations
+                    (!administrableMedications.length &&
+                      !(
+                        includePreviousPrescriptions &&
+                        previousMedications.length
+                      )) ||
+                    !administrations
                   }
                 >
                   {isMedication ? (
@@ -738,6 +816,28 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                   : ""}
               </Label>
             </div>
+            {/* Without prescriptions in this encounter, administering from
+                previous prescriptions has to be allowed explicitly */}
+            {canWrite &&
+              activeMedications &&
+              !administrableMedications.length &&
+              previousMedications.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="include-previous-prescriptions"
+                    checked={includePreviousPrescriptions}
+                    onCheckedChange={(checked) =>
+                      setIncludePreviousPrescriptions(checked === true)
+                    }
+                  />
+                  <Label
+                    htmlFor="include-previous-prescriptions"
+                    className="text-sm cursor-pointer text-gray-600"
+                  >
+                    {t("allow_administering_previous_prescriptions")}
+                  </Label>
+                </div>
+              )}
           </div>
         </div>
       )}
@@ -798,6 +898,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
             }
           }}
           medications={administrableMedications}
+          previousMedications={previousMedications}
           lastAdministeredDates={lastAdministeredDetails?.dates}
           patientId={patientId}
           encounterId={encounterId}
