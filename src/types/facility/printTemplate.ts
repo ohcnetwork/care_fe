@@ -64,5 +64,4 @@ export enum PrintTemplateType {
   medication_administration = "medication_administration",
   diagnostic_report = "diagnostic_report",
   questionnaire_response_logs = "questionnaire_response_logs",
-  resource_letter = "resource_letter",
 }

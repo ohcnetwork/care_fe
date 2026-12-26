@@ -116,7 +116,6 @@ test.describe("Facility settings navigation", () => {
         "/queues",
         "/patients",
         "/services",
-        "/resource",
         "/users",
         "/billing/invoices",
       ]) {

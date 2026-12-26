@@ -101,7 +101,6 @@ test.describe("Shared workspace navigation", () => {
         ["Search patients", "/patients"],
         ["Search by Location", "/encounters/locations"],
         ["Services", "/services"],
-        ["Resource", "/resource"],
         ["Users", "/users"],
         ["Settings", "/settings/general"],
       ]) {
