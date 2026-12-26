@@ -1376,7 +1376,7 @@ export function PatientIdentifierFilter({
                       // w-0: its default width mustn't count toward the
                       // chip's room; it still fills what is left.
                       locked &&
-                        "w-0 caret-transparent placeholder:text-transparent focus:placeholder:text-muted-foreground",
+                        "w-0 caret-transparent placeholder:text-transparent focus:placeholder:text-placeholder-foreground",
                     )}
                   />
                 }

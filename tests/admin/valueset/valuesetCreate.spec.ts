@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { getFieldErrorMessage } from "tests/helper/error";
 import { expectToast } from "tests/helper/ui";
 import { expectedSlug } from "tests/helper/utils";
+import { expect, test } from "tests/test";
 import {
   LOINC_CODE_NAME,
   MAX_SLUG_LENGTH,

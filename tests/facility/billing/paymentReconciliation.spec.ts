@@ -1,116 +1,128 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
+import { getAccount, type SeededAccount } from "tests/helper/billing";
+import { inr, seedPatientAccount } from "tests/helper/chargeItems";
 import { createLocationHierarchy } from "tests/helper/locations";
-import { getAccountId } from "tests/support/accountId";
+import {
+  expectPaymentRowCells,
+  gotoPaymentPage,
+  PAYMENT_LOCATION,
+  paymentRadio,
+  selectPaymentLocation,
+} from "tests/helper/payments";
+import { locationTrigger } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
-const paymentMethods = [
-  "Cash",
-  "Credit Card",
-  "Debit Card",
-  "Check",
-  "Direct Deposit",
-];
+
+const facilityId = getFacilityId();
+
+function collectPaymentSheet(page: Page) {
+  return page.getByRole("dialog", { name: "Collect Payment" });
+}
+
+async function openAdvanceSheet(page: Page) {
+  await page.getByRole("button", { name: /Advance\/Receipt/ }).click();
+  const sheet = collectPaymentSheet(page);
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Closes the success view with the footer's Close button. */
+async function closeSuccessView(page: Page) {
+  const sheet = collectPaymentSheet(page);
+  // The sheet's header X is also named "Close"; the footer button comes last.
+  await sheet
+    .getByRole("button", { name: "Close", exact: true })
+    .last()
+    .click();
+  await expect(sheet).toBeHidden();
+}
 
 test.describe("Payment Reconciliation", () => {
+  let account: SeededAccount;
+
   test.beforeEach(async ({ page }) => {
-    const facilityId = getFacilityId();
-    const accountId = getAccountId();
-    const targetUrl = `/facility/${facilityId}/billing/account/${accountId}`;
-    await page.goto(targetUrl);
+    ({ account } = await seedPatientAccount(facilityId, "Advance Payment"));
+    await gotoPaymentPage(
+      page,
+      `/facility/${facilityId}/billing/account/${account.id}`,
+      () =>
+        expect(
+          page.getByRole("button", { name: /Advance\/Receipt/ }),
+        ).toBeVisible(),
+    );
   });
 
-  test("should record payment with all fields filled", async ({ page }) => {
-    // Open Record Payment
-    await page.getByRole("button", { name: /advance/i }).click();
+  test("an advance payment shows on the Payments tab and raises Total Paid", async ({
+    page,
+  }) => {
+    const reference = faker.string.alphanumeric(10).toUpperCase();
+    const note = faker.lorem.sentence();
+    const sheet = await openAdvanceSheet(page);
 
-    // Select payment method randomly
-    const selectedMethod = faker.helpers.arrayElement(paymentMethods);
-
-    await page
-      .locator("label")
-      .filter({ hasText: `${selectedMethod}` })
-      .click();
-
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: "Select Location" })
-      .click();
-
-    await page
-      .locator('[data-slot="command-item"]')
-      .filter({ hasText: "Bio-Chemistry Lab" })
-      .click();
-
-    const paymentTypes = [/^Payment$/, /^Advance$/];
-    const selectedType = faker.helpers.arrayElement(paymentTypes);
-
-    await page.locator("label").filter({ hasText: selectedType }).click();
-
-    // Enter Amount Paid
-    const paymentAmount = faker.number.int({ min: 100, max: 5000 }).toString();
-    await page
-      .getByRole("textbox", { name: "Amount Paid" })
-      .fill(paymentAmount);
-
-    // If payment method is Cash, enter Amount Received
-    if (selectedMethod === "Cash") {
-      const tenderAmount = faker.number
-        .int({ min: parseInt(paymentAmount), max: 10000 })
-        .toString();
-      await page
-        .getByRole("textbox", { name: "Amount Received" })
-        .fill(tenderAmount);
-    } else {
-      // For non-cash payments, Amount Received field should not be visible
+    await test.step("Fill the advance payment", async () => {
+      await expect(sheet.getByText("Recording a payment")).toBeVisible();
       await expect(
-        page.getByRole("textbox", { name: "Amount Received" }),
-      ).toBeHidden();
-    }
+        paymentRadio(sheet, "payment-type", "advance"),
+      ).toBeChecked();
+      await paymentRadio(sheet, "payment-method", "ccca").click();
+      await expect(sheet.getByLabel("Amount Received")).toHaveCount(0);
+      await selectPaymentLocation(page, sheet);
+      await sheet.getByLabel("Amount Paid").fill("1234");
+      await sheet.getByLabel(/^Reference Number/).fill(reference);
+      await sheet.getByLabel(/^Notes/).fill(note);
+      await sheet.getByRole("button", { name: "Record Payment" }).click();
+    });
 
-    // Fill Payment Date
-    const paymentDate = faker.date
-      .between({
-        from: new Date(2025, 0, 1),
-        to: new Date(),
-      })
-      .toISOString()
-      .slice(0, 16);
+    await test.step("The success view confirms the account payment", async () => {
+      await expect(
+        sheet.getByText("Payment Recorded Successfully!"),
+      ).toBeVisible();
+      await expect(
+        sheet.getByText("The payment has been recorded to the account."),
+      ).toBeVisible();
+      await expect(
+        sheet.getByText("Payment Method: Credit Card"),
+      ).toBeVisible();
+      await expect(
+        sheet.getByText(`Reference Number #${reference}`),
+      ).toBeVisible();
+      await closeSuccessView(page);
+    });
 
-    await page.getByRole("textbox", { name: "Payment Date" }).fill(paymentDate);
+    await test.step("Total Paid and the Payments tab show the payment", async () => {
+      await expect(
+        page.getByText("Total Paid", { exact: true }).locator(".."),
+      ).toContainText(inr(1234));
+      await page.getByRole("tab", { name: "Payments" }).click();
+      const panel = page.getByRole("tabpanel", { name: "Payments" });
+      await expectPaymentRowCells(
+        panel.getByRole("table"),
+        panel.getByRole("row").filter({ hasText: inr(1234) }),
+        {
+          Type: "Advance",
+          "Issuer Type": "Patient",
+          Method: "Credit Card",
+          Amount: inr(1234),
+          Status: "Active",
+        },
+      );
+    });
 
-    // Fill Reference Number (not available for Cash)
-    const refField = page.getByRole("textbox", { name: "Reference Number" });
-    if (selectedMethod !== "Cash") {
-      const referenceNumber = faker.string.alphanumeric(10).toUpperCase();
-      await refField.fill(referenceNumber);
-    }
-
-    // Fill Notes
-    const notes = faker.lorem.sentence();
-    await page.getByRole("textbox", { name: "Notes" }).fill(notes);
-
-    // Save payment
-    await page.getByRole("button", { name: /record payment/i }).click();
-
-    // Wait for success message to appear in the sheet
-    const successMessage = page.getByText(/payment.*recorded.*successfully/i);
-    await expect(successMessage).toBeVisible();
+    await test.step("The account's Total Paid is saved", async () => {
+      expect(
+        Number((await getAccount(facilityId, account.id)).total_paid),
+      ).toBe(1234);
+    });
   });
 
   test("should open record payment dialog using keyboard shortcut C", async ({
     page,
   }) => {
     // "R" is bound only to the lg:hidden mobile button; desktop uses "C"
-    await expect(page.getByRole("button", { name: /advance/i })).toBeVisible();
     await page.keyboard.press("c");
-
-    // Verify Record Payment sheet is open by checking for the sheet heading
-    const sheet = page.locator("[role='dialog']").filter({
-      has: page.getByRole("heading", { name: /collect payment/i }),
-    });
-    await expect(sheet).toBeVisible();
+    await expect(collectPaymentSheet(page)).toBeVisible();
   });
 
   test("selects a ward with beds without opening an empty sub-location list", async ({
@@ -119,37 +131,34 @@ test.describe("Payment Reconciliation", () => {
   }) => {
     const { root, ward, rootBed } = await createLocationHierarchy(
       request,
-      getFacilityId(),
+      facilityId,
     );
-    await page.getByRole("button", { name: /advance/i }).click();
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: "Select Location" })
-      .click();
-    await page.getByPlaceholder("Search locations...").fill(root.name);
-    await page.getByRole("option", { name: root.name, exact: true }).click();
+    await openAdvanceSheet(page);
+    const trigger = locationTrigger(page);
+    await trigger.click();
+    const search = page.getByRole("combobox", { name: /search locations/i });
+    await search.fill(root.name);
 
+    // The ward shows under its parent; beds are not offered as locations.
     await expect(
-      page.getByRole("option", { name: ward.name, exact: true }),
+      page.getByRole("radio", { name: ward.name, exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("option", { name: rootBed.name, exact: true }),
+      page.getByRole("radio", { name: rootBed.name, exact: true }),
     ).toHaveCount(0);
-    await page.getByRole("option", { name: ward.name, exact: true }).click();
+    await page.getByRole("radio", { name: ward.name, exact: true }).click();
 
-    await expect(
-      page.getByRole("combobox").filter({ hasText: ward.name }),
-    ).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByPlaceholder("Search locations...")).toBeHidden();
+    await expect(search).toBeHidden();
+    await expect(trigger).toContainText(ward.name);
   });
 
   test("only enables recording a payment for a positive amount", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: /advance/i }).click();
-    const amount = page.getByRole("textbox", { name: "Amount Paid" });
-    const recordPayment = page.getByRole("button", {
-      name: /record payment/i,
+    const sheet = await openAdvanceSheet(page);
+    const amount = sheet.getByLabel("Amount Paid");
+    const recordPayment = sheet.getByRole("button", {
+      name: "Record Payment",
     });
 
     await expect(recordPayment).toBeDisabled();
@@ -164,26 +173,41 @@ test.describe("Payment Reconciliation", () => {
     await expect(recordPayment).toBeDisabled();
   });
 
+  test("rejects cash received below the amount paid", async ({ page }) => {
+    const sheet = await openAdvanceSheet(page);
+
+    await test.step("Record 100 in cash with 50 received", async () => {
+      await paymentRadio(sheet, "payment-method", "cash").click();
+      await selectPaymentLocation(page, sheet);
+      await sheet.getByLabel("Amount Paid").fill("100");
+      await sheet.getByLabel("Amount Received").fill("50");
+      await sheet.getByRole("button", { name: "Record Payment" }).click();
+    });
+
+    await test.step("The form refuses it and nothing is paid", async () => {
+      await expect(
+        sheet.getByText("Tender amount cannot be less than payment amount"),
+      ).toBeVisible();
+      await expect(
+        sheet.getByText("Payment Recorded Successfully!"),
+      ).toHaveCount(0);
+      expect(
+        Number((await getAccount(facilityId, account.id)).total_paid),
+      ).toBe(0);
+    });
+  });
+
   test("keeps the cash payment sheet usable while an amount is partial input", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: /advance/i }).click();
-    await page.locator("label").filter({ hasText: "Cash" }).click();
+    const sheet = await openAdvanceSheet(page);
+    await paymentRadio(sheet, "payment-method", "cash").click();
     // Without a location, Zod skips the object-level tender check on submit.
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: "Select Location" })
-      .click();
-    await page
-      .locator('[data-slot="command-item"]')
-      .filter({ hasText: "Bio-Chemistry Lab" })
-      .click();
-    const amountPaid = page.getByRole("textbox", { name: "Amount Paid" });
-    const amountReceived = page.getByRole("textbox", {
-      name: "Amount Received",
-    });
-    const recordPayment = page.getByRole("button", {
-      name: /record payment/i,
+    await selectPaymentLocation(page, sheet);
+    const amountPaid = sheet.getByLabel("Amount Paid");
+    const amountReceived = sheet.getByLabel("Amount Received");
+    const recordPayment = sheet.getByRole("button", {
+      name: "Record Payment",
     });
 
     // A lone "." is not a number yet. The change calculation must not crash.
@@ -201,100 +225,109 @@ test.describe("Payment Reconciliation", () => {
 
     // Submit with a partial amount received: show the error, do not crash.
     await recordPayment.click();
-    await expect(page.getByText("Must be a valid number")).toBeVisible();
-    await expect(
-      page.getByText(/payment.*recorded.*successfully/i),
-    ).toHaveCount(0);
+    await expect(sheet.getByText("Must be a valid number")).toBeVisible();
+    await expect(sheet.getByText("Payment Recorded Successfully!")).toHaveCount(
+      0,
+    );
 
-    const changeToReturn = page.getByText(/change to return/i);
-    const formatCurrency = (value: number) =>
-      new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: "INR",
-      }).format(value);
-
+    const changeToReturn = sheet.getByText(/change to return/i);
     await amountReceived.fill("150");
-    await expect(changeToReturn).toContainText(formatCurrency(50));
+    await expect(changeToReturn).toContainText(inr(50));
 
     // After a submit, the form validates on each change. A partial amount paid
     // must show its error, and the change counts it as 0.
     await amountPaid.fill(".");
-    await expect(page.getByText("Must be a valid number")).toBeVisible();
-    await expect(changeToReturn).toContainText(formatCurrency(150));
+    await expect(sheet.getByText("Must be a valid number")).toBeVisible();
+    await expect(changeToReturn).toContainText(inr(150));
   });
 
-  test("should record payment twice without refreshing page with location cache", async ({
+  test("records a second payment with the cached location without a reload", async ({
     page,
   }) => {
-    // Open Record Payment
-    await page.getByRole("button", { name: /advance/i }).click();
+    const pay = async (amount: string, received: string) => {
+      const sheet = collectPaymentSheet(page);
+      await paymentRadio(sheet, "payment-method", "cash").click();
+      await sheet.getByLabel("Amount Paid").fill(amount);
+      await sheet.getByLabel("Amount Received").fill(received);
+      await sheet.getByRole("button", { name: "Record Payment" }).click();
+      await expect(
+        sheet.getByText("Payment Recorded Successfully!"),
+      ).toBeVisible();
+      await closeSuccessView(page);
+    };
 
-    await page.locator("label").filter({ hasText: "Cash" }).click();
+    await test.step("Record a first payment at the location", async () => {
+      const first = await openAdvanceSheet(page);
+      await selectPaymentLocation(page, first);
+      await pay("300", "500");
+    });
 
-    // Select the location
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: "Select Location" })
-      .click();
+    await test.step("The second payment reuses the location", async () => {
+      const second = await openAdvanceSheet(page);
+      await expect(locationTrigger(second)).toContainText(PAYMENT_LOCATION);
+      await pay("45", "45");
+    });
 
-    await page
-      .locator('[data-slot="command-item"]')
-      .filter({ hasText: "Bio-Chemistry Lab" })
-      .click();
-    // Enter Amount Paid
-    const paymentAmount = faker.number.int({ min: 100, max: 5000 }).toString();
-    await page
-      .getByRole("textbox", { name: "Amount Paid" })
-      .fill(paymentAmount);
-
-    // Enter Amount Received
-    const tenderAmount = faker.number
-      .int({ min: parseInt(paymentAmount), max: 10000 })
-      .toString();
-    await page
-      .getByRole("textbox", { name: "Amount Received" })
-      .fill(tenderAmount);
-
-    // Save payment
-    await page.getByRole("button", { name: /record payment/i }).click();
-
-    // Verify success
-    await expect(
-      page.getByText(/payment.*recorded.*successfully/i),
-    ).toBeVisible();
-
-    // Close the success view by clicking the close button in the sheet
-    const sheet = page.locator("[role='dialog']");
-    await sheet.getByRole("button", { name: /close/i }).first().click();
-
-    // Wait for sheet to close and button to be visible again
-    await expect(page.getByRole("button", { name: /advance/i })).toBeVisible();
-
-    // Record Payment again without refreshing the page
-    await page.getByRole("button", { name: /advance/i }).click();
-
-    await page.locator("label").filter({ hasText: "Cash" }).click();
-
-    // Enter Amount Paid
-    const newPaymentAmount = faker.number.int({ min: 1, max: 100 }).toString();
-    await page
-      .getByRole("textbox", { name: "Amount Paid" })
-      .fill(newPaymentAmount);
-
-    // Enter Amount Received
-    const newTenderAmount = faker.number
-      .int({ min: parseInt(newPaymentAmount), max: 10000 })
-      .toString();
-    await page
-      .getByRole("textbox", { name: "Amount Received" })
-      .fill(newTenderAmount);
-
-    // Save payment
-    await page.getByRole("button", { name: /record payment/i }).click();
-
-    // Verify success
-    await expect(
-      page.getByText(/payment.*recorded.*successfully/i),
-    ).toBeVisible();
+    await test.step("Total Paid counts both payments", async () => {
+      await expect(
+        page.getByText("Total Paid", { exact: true }).locator(".."),
+      ).toContainText(inr(345));
+      expect(
+        Number((await getAccount(facilityId, account.id)).total_paid),
+      ).toBe(345);
+    });
   });
+});
+
+test.describe("Advance payments on closed accounts", () => {
+  for (const closed of [
+    { label: "inactive", status: "inactive", billing_status: "open" },
+    {
+      label: "billing-closed",
+      status: "active",
+      billing_status: "closed_completed",
+    },
+  ]) {
+    test(`an ${closed.label} account offers no Advance/Receipt or credit note`, async ({
+      page,
+    }) => {
+      const { account } = await seedPatientAccount(
+        facilityId,
+        "Closed Payment",
+        {
+          status: closed.status,
+          billing_status: closed.billing_status,
+        },
+      );
+      await page.goto(`/facility/${facilityId}/billing/account/${account.id}`);
+      await expect(page.getByText(account.name, { exact: true })).toBeVisible();
+
+      await test.step("Neither the button nor C opens the payment sheet", async () => {
+        await expect(
+          page.getByRole("button", { name: /Advance\/Receipt/ }),
+        ).toHaveCount(0);
+        await page.keyboard.press("c");
+        await expect(collectPaymentSheet(page)).toHaveCount(0);
+      });
+
+      await test.step("The more-options menu offers no credit note", async () => {
+        // The more-options (⋮) menu has no accessible name; inactive accounts
+        // don't show it at all.
+        const more = page.locator(
+          "[data-slot='dropdown-menu-trigger']:has(svg.lucide-ellipsis-vertical)",
+        );
+        if (closed.status === "inactive") {
+          await expect(more).toHaveCount(0);
+        } else {
+          await more.click();
+          await expect(
+            page.getByRole("menuitem", { name: /Transfer Payment/ }),
+          ).toBeVisible();
+          await expect(
+            page.getByRole("menuitem", { name: "Record Credit Note" }),
+          ).toHaveCount(0);
+        }
+      });
+    });
+  }
 });

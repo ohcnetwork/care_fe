@@ -18,6 +18,8 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 
+import { NamespacedExtensionData } from "@/hooks/useExtensions";
+
 import { CareTeamResponse } from "@/types/careTeam/careTeam";
 import {
   ENCOUNTER_CLASS,
@@ -230,6 +232,7 @@ export interface EncounterCreate extends Omit<
   external_identifier?: string;
   discharge_summary_advice?: string;
   encounter_class: EncounterClass;
+  extensions?: NamespacedExtensionData;
 }
 
 export type EncounterEdit = EncounterBase;

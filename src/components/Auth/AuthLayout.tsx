@@ -74,11 +74,11 @@ function LanguageSelect() {
   return (
     <section
       aria-labelledby={labelId}
-      className="relative z-10 flex w-full flex-wrap items-center justify-center gap-3 rounded-xl p-2"
+      className="relative z-10 flex w-full max-w-sm items-center justify-center gap-3 rounded-xl p-2 md:max-w-none"
     >
       <h2
         id={labelId}
-        className="flex items-center gap-1.5 text-sm font-normal text-muted-foreground"
+        className="flex shrink-0 items-center gap-1.5 text-sm font-normal text-muted-foreground"
       >
         <Globe aria-hidden="true" className="size-4" strokeWidth={1.5} />
         {t("language")}
@@ -88,7 +88,7 @@ function LanguageSelect() {
         aria-hidden="true"
         className="h-8 shrink-0 data-vertical:self-center"
       />
-      <div className="w-full md:w-48">
+      <div className="min-w-0 flex-1 md:w-48 md:flex-none">
         <Select value={current} onValueChange={changeLanguage}>
           <SelectTrigger aria-labelledby={labelId} className="w-full">
             <SelectValue />

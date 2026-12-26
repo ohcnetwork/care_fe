@@ -32,7 +32,7 @@ import Page from "@/components/Common/Page";
 import RequirementsSelector from "@/components/Common/RequirementsSelector";
 import { ResourceCategoryPicker } from "@/components/Common/ResourceCategoryPicker";
 import { ResourceDefinitionCategoryPicker } from "@/components/Common/ResourceDefinitionCategoryPicker";
-import LocationMultiSelect from "@/components/Location/LocationMultiSelect";
+import LocationTreeSelect from "@/components/Location/LocationTreeSelect";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 import { HealthcareServiceSelector } from "@/pages/Facility/services/HealthcareServiceSelector";
 
@@ -953,39 +953,17 @@ function ActivityDefinitionFormContent({
                   <div className="rounded-lg border border-gray-200 shadow-sm p-4">
                     <FormLabel>{t("locations")}</FormLabel>
                     <div className="mt-2">
-                      <RequirementsSelector
-                        title={t("location_requirements")}
-                        description={t("location_requirements_description")}
-                        value={(form.watch("locations") || []).map((loc) => ({
-                          value: loc.id,
-                          label: loc.name,
-                          details: [],
-                        }))}
-                        onChange={(values) =>
-                          form.setValue(
-                            "locations",
-                            values.map((v) => ({
-                              id: v.value,
-                              name: v.label,
-                            })),
-                          )
-                        }
-                        options={[]}
-                        isLoading={false}
-                        placeholder={t("select_locations")}
-                        customSelector={
-                          <FormField
-                            control={form.control}
-                            name="locations"
-                            render={({ field }) => (
-                              <LocationMultiSelect
-                                facilityId={facilityId}
-                                value={field.value || []}
-                                onChange={field.onChange}
-                              />
-                            )}
+                      <FormField
+                        control={form.control}
+                        name="locations"
+                        render={({ field }) => (
+                          <LocationTreeSelect
+                            mode="multi"
+                            facilityId={facilityId}
+                            value={field.value || []}
+                            onChange={field.onChange}
                           />
-                        }
+                        )}
                       />
                     </div>
                   </div>

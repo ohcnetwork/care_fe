@@ -4,11 +4,15 @@ import { Badge } from "@/components/ui/badge";
 
 import { cn } from "@/lib/utils";
 
-import { sanitizeStylingClasses } from "@/components/QuestionnaireV2/form/engine/sanitizeStylingClasses";
+import {
+  sanitizeStylingClasses,
+  stackColumnsOnMobile,
+} from "@/components/QuestionnaireV2/form/engine/sanitizeStylingClasses";
 import { countLeafQuestions } from "@/components/QuestionnaireV2/shared/questionTree";
 
 import type { Question } from "@/types/questionnaire/question";
 
+import { CardHandle } from "./CardHandle";
 import { useFormChrome } from "./chrome";
 import { useFormRenderer } from "./FormContext";
 import { QuestionBlock } from "./QuestionBlock";
@@ -40,8 +44,8 @@ export function SectionCard({
   const decorationClasses = sanitizeStylingClasses(
     question.styling_metadata?.classes,
   );
-  const containerClasses = sanitizeStylingClasses(
-    question.styling_metadata?.containerClasses,
+  const containerClasses = stackColumnsOnMobile(
+    sanitizeStylingClasses(question.styling_metadata?.containerClasses),
   );
 
   const renderChildren = () =>
@@ -61,16 +65,13 @@ export function SectionCard({
       <section
         data-question-id={question.id}
         className={cn(
-          "rounded-xl border border-border bg-background p-3.5",
+          "relative rounded-xl border border-border bg-background p-3.5",
           decorationClasses,
         )}
       >
+        <CardHandle />
         <div className="mb-3 flex items-center gap-2">
-          <span
-            aria-hidden
-            className="h-4 w-1 shrink-0 rounded-full bg-primary-600"
-          />
-          <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
+          <h3 className="text-base font-semibold text-gray-900">{title}</h3>
           <Badge variant="outline">{t("group")}</Badge>
           <span className="ml-auto text-xs text-gray-400">
             {t("n_questions", { count: sectionQuestionCount })}
@@ -104,7 +105,9 @@ export function SectionCard({
     <div
       data-question-id={question.id}
       className={cn(
-        "overflow-hidden rounded-md border border-border bg-background",
+        // clip, not hidden: hidden makes a scroll container, which would hold
+        // a sticky add bar (StickyAddBar) inside this card.
+        "overflow-clip rounded-md border border-border bg-background",
         decorationClasses,
       )}
     >

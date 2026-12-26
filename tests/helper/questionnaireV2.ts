@@ -1,12 +1,7 @@
 import { faker } from "@faker-js/faker";
-import {
-  expect,
-  type Locator,
-  type Page,
-  type Request,
-} from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
+import { expect, type Locator, type Page, type Request } from "tests/test";
 
 import { filterSelectButton, waitForApiList, withSearch } from "./searchParams";
 import { expectAndDismissToast, expectToast } from "./ui";
@@ -197,6 +192,53 @@ export async function createQuestionnaireViaApi({
   return (await response.json()) as QuestionnaireRecord;
 }
 
+/**
+ * Creates a questionnaire of the facility (`auth_context: facility`) through
+ * the API, as the admin. The backend shares a new facility questionnaire
+ * with the facility's root organization only (no department). Pass a unique
+ * title and slug: response templates find their questionnaire by slug alone,
+ * so a slug used twice anywhere breaks them.
+ */
+export async function createFacilityQuestionnaireViaApi({
+  facilityId,
+  title,
+  slug,
+  status = "active",
+  subjectType = "encounter",
+  questions = [],
+}: {
+  facilityId: string;
+  title: string;
+  slug: string;
+  status?: "active" | "draft" | "retired";
+  subjectType?: "encounter" | "location" | "device" | "facility";
+  questions?: (QuestionDefinition | Record<string, unknown>)[];
+}): Promise<QuestionnaireRecord> {
+  const response = await fetch(`${apiBaseUrl()}/api/v1/questionnaire/`, {
+    method: "POST",
+    headers: adminApiHeaders(),
+    body: JSON.stringify({
+      title,
+      slug,
+      description: "",
+      version: "1.0",
+      status,
+      subject_type: subjectType,
+      auth_context: "facility",
+      facility: facilityId,
+      organizations: [],
+      actions: [],
+      questions,
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(
+      `Failed to create facility questionnaire: ${response.status} — ${await response.text()}`,
+    );
+  }
+  return (await response.json()) as QuestionnaireRecord;
+}
+
 /** Reads a questionnaire through the API. */
 export async function fetchQuestionnaireViaApi(
   id: string,
@@ -210,6 +252,25 @@ export async function fetchQuestionnaireViaApi(
     );
   }
   return (await response.json()) as QuestionnaireRecord;
+}
+
+/**
+ * How many questionnaires the list returns for `filters`, e.g. `{ title }`
+ * (contains, without case) or `{ slug }` (equals, without case).
+ */
+export async function countQuestionnairesViaApi(
+  filters: Record<string, string>,
+): Promise<number> {
+  const response = await fetch(
+    `${apiBaseUrl()}/api/v1/questionnaire/?${new URLSearchParams(filters)}`,
+    { headers: adminApiHeaders() },
+  );
+  if (!response.ok) {
+    throw new Error(
+      `Failed to list questionnaires: ${response.status} — ${await response.text()}`,
+    );
+  }
+  return ((await response.json()) as { count: number }).count;
 }
 
 /**

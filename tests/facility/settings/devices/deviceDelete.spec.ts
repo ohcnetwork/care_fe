@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -10,7 +10,7 @@ test.describe("Facility Device Delete", () => {
 
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
-    deviceName = faker.commerce.productName();
+    deviceName = `${faker.commerce.productName()} ${faker.string.alphanumeric(6)}`;
 
     await page.goto(`/facility/${facilityId}/settings/devices`);
   });

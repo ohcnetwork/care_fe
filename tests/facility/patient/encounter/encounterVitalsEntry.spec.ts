@@ -1,8 +1,8 @@
-import { expect, Page, test } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, Page, test } from "tests/test";
 
 import { BatchRequestBody } from "../../../../src/types/base/batch/batch";
 import { ObservationDirectCreate } from "../../../../src/types/emr/observation/observation";

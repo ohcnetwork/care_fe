@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "tests/test";
 
 import { selectedMultiFilterBar } from "tests/helper/multiFilter";
 import { getFacilityId } from "tests/support/facilityId";

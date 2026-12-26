@@ -126,7 +126,7 @@ export default function DispenseOrderCompleted({
               <ButtonLink
                 variant="link"
                 size="lg"
-                className="w-full underline"
+                className="w-full"
                 to="/facility/$facilityId/locations/$locationId/medication_return"
                 params={{ facilityId, locationId }}
               >

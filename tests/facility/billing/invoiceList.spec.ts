@@ -1,4 +1,3 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   endOfDay,
   format,
@@ -7,16 +6,22 @@ import {
   startOfDay,
   subDays,
 } from "date-fns";
-
+import {
+  addDefinitionChargeItems,
+  chargeItemTitle,
+  createBillingPatient,
+  createDraftInvoice,
+} from "tests/helper/invoices";
 import {
   applyCustomDateFilterRange,
   applyDateFilterPreset,
-  applyFacilityUserMineFilter,
+  applyFacilityUserFilter,
   clearAllMultiFilters,
   clearSelectedMultiFilter,
   selectedMultiFilterBar,
 } from "tests/helper/multiFilter";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -37,6 +42,23 @@ const invoiceRows = (page: Page) =>
 
 const invoiceDateCell = (row: Locator) =>
   row.locator('[data-slot="table-cell"]').nth(1);
+
+/**
+ * Sets Created by to the signed-in admin ("Admin User"), found by search:
+ * once other specs have added more than 20 users to the facility, "Mine" may
+ * be missing (see the fixme test below).
+ */
+async function applyAdminCreatedByFilter(page: Page) {
+  await applyFacilityUserFilter(
+    page,
+    /created by/i,
+    "Admin User",
+    /Admin User\s*\(Me\)/,
+  );
+  await expect(selectedMultiFilterBar(page, /created by/i)).toContainText(
+    "Admin User",
+  );
+}
 
 async function waitForInvoiceRows(page: Page) {
   await page.locator('[data-slot="table-body"]').waitFor({ state: "visible" });
@@ -70,8 +92,15 @@ async function expectInvoiceDatesWithinRange(
 test.describe("Invoice List", () => {
   let facilityId: string;
 
-  test.beforeAll(() => {
+  test.beforeAll(async () => {
     facilityId = getFacilityId();
+    // An invoice created today (by admin), so the list and the date filters
+    // up to today have a row without relying on other specs' data.
+    const patient = await createBillingPatient(facilityId, "Invoice List");
+    const [item] = await addDefinitionChargeItems(facilityId, patient, [
+      { title: chargeItemTitle("Invoice list"), amount: "100" },
+    ]);
+    await createDraftInvoice(facilityId, patient.account.id, [item.id]);
   });
 
   const listUrl = (params: Record<string, string> = {}) => {
@@ -170,7 +199,7 @@ test.describe("Invoice List", () => {
 
       await page.goto(listUrl());
       await waitForInvoiceRows(page);
-      await applyFacilityUserMineFilter(page, /created by/i);
+      await applyAdminCreatedByFilter(page);
       await applyCustomDateFilterRange(page, /invoice date/i, after, before);
 
       await expect(selectedMultiFilterBar(page, /created by/i)).toBeVisible();
@@ -211,10 +240,12 @@ test.describe("Invoice List", () => {
     test("should show an empty state when no invoice falls in the selected range", async ({
       page,
     }) => {
+      // Invoices are never dated after today, so this range is empty whatever
+      // history the fixtures seed.
       await page.goto(
         listUrl({
-          created_date_after: getDateQueryParam(41),
-          created_date_before: getDateQueryParam(40),
+          created_date_after: getDateQueryParam(-40),
+          created_date_before: getDateQueryParam(-41),
         }),
       );
 
@@ -230,7 +261,7 @@ test.describe("Invoice List", () => {
 
       await page.goto(listUrl());
       await waitForInvoiceRows(page);
-      await applyFacilityUserMineFilter(page, /created by/i);
+      await applyAdminCreatedByFilter(page);
 
       await applyCustomDateFilterRange(page, /invoice date/i, after, before);
 

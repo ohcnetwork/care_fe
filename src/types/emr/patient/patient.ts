@@ -145,6 +145,21 @@ export function getPatientIdentifiers(
   );
 }
 
+export function getPatientTags(
+  patient:
+    | Partial<Pick<PatientRead, "instance_tags" | "facility_tags">>
+    | PatientListRead
+    | PublicPatientRead
+    | null
+    | undefined,
+): TagConfig[] {
+  if (!patient) return [];
+  return [
+    ...("instance_tags" in patient ? (patient.instance_tags ?? []) : []),
+    ...("facility_tags" in patient ? (patient.facility_tags ?? []) : []),
+  ];
+}
+
 export interface PublicPatientRead {
   id: string;
   name: string;
