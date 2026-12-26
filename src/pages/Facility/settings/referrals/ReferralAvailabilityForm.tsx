@@ -1,18 +1,28 @@
 import { Spinner } from "@/components/ui/spinner";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
+import { Building2, Network, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
-import { FieldError, FieldGroup, FieldSet } from "@/components/ui/field";
+import {
+  Field,
+  FieldContent,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+} from "@/components/ui/field";
 import { Form, FormField, FormItem } from "@/components/ui/form";
 import { Frame, FramePanel } from "@/components/ui/frame";
 import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -32,6 +42,9 @@ import {
   ReferralAvailabilityUpdate,
 } from "@/types/emr/referral/referral";
 import { referralAvailabilityApi } from "@/types/emr/referral/referralApi";
+import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
+
+import FacilityOrganizationTreeSelect from "@/pages/Facility/settings/organizations/components/FacilityOrganizationTreeSelect";
 
 import { ReferralAvailabilityField } from "./ReferralAvailabilityField";
 import { ReferralDefaultCareTeam } from "./ReferralDefaultCareTeam";
@@ -46,8 +59,16 @@ export interface ReferralAvailabilityScope {
   entityId: string;
 }
 
+type DestinationLevel = "facility" | "department";
+
+const DESTINATION_LEVELS = [
+  { value: "facility", label: "facility", icon: Building2 },
+  { value: "department", label: "department", icon: Network },
+] as const;
+
 interface Props {
   scope: ReferralAvailabilityScope;
+  department?: FacilityOrganizationRead;
   availability?: ReferralAvailabilityRetrieve;
   onSaved: () => void;
   onCancel: () => void;
@@ -56,6 +77,7 @@ interface Props {
 
 export function ReferralAvailabilityForm({
   scope,
+  department,
   availability,
   onSaved,
   onCancel,
@@ -83,13 +105,33 @@ export function ReferralAvailabilityForm({
   const questionnairesChanged =
     JSON.stringify(serializeQuestionnaires(questionnaires)) !==
     JSON.stringify(serializeQuestionnaires(availability?.questionnaires ?? []));
-  const schema = z.object({
-    name: z.string().trim().min(1, t("field_required")).max(255),
-    description: z.string(),
-    status: z.enum(["draft", "active", "inactive"]),
-    referral_type: z.enum(["consultation", "lab"]),
-    is_public: z.boolean(),
-  });
+  const facilityId = scope.facilityId;
+  const canChooseLevel =
+    !!facilityId && scope.entityType !== "external_organization";
+  const initialEntityType = availability?.entity_type ?? scope.entityType;
+  const schema = z
+    .object({
+      name: z.string().trim().min(1, t("field_required")).max(255),
+      description: z.string(),
+      status: z.enum(["draft", "active", "inactive"]),
+      referral_type: z.enum(["consultation", "lab"]),
+      is_public: z.boolean(),
+      destination_level: z.enum(["facility", "department"]),
+      department: z.string(),
+    })
+    .superRefine((data, ctx) => {
+      if (
+        canChooseLevel &&
+        data.destination_level === "department" &&
+        !data.department
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["department"],
+          message: t("referral_department_required"),
+        });
+      }
+    });
   const form = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -98,8 +140,20 @@ export function ReferralAvailabilityForm({
       status: availability?.status ?? "draft",
       referral_type: availability?.referral_type ?? "consultation",
       is_public: availability?.is_public ?? false,
+      destination_level: (initialEntityType === "internal_organization"
+        ? "department"
+        : "facility") as DestinationLevel,
+      department:
+        availability?.internal_organization ??
+        (scope.entityType === "internal_organization" ? scope.entityId : ""),
     },
   });
+  const destinationLevel = useWatch({
+    control: form.control,
+    name: "destination_level",
+  });
+  const departmentId = useWatch({ control: form.control, name: "department" });
+  const isDepartment = canChooseLevel && destinationLevel === "department";
 
   const { mutate: save, isPending } = useMutation({
     mutationFn: async (data: z.infer<typeof schema>) => {
@@ -122,16 +176,25 @@ export function ReferralAvailabilityForm({
           pathParams: { availabilityId: availability.id },
         })(payload);
       }
+      const entityType = !canChooseLevel
+        ? scope.entityType
+        : data.destination_level === "department"
+          ? "internal_organization"
+          : "facility";
       const createPayload: ReferralAvailabilityCreate = {
-        ...data,
+        name: data.name,
+        description: data.description,
+        status: data.status,
+        referral_type: data.referral_type,
+        is_public: data.is_public,
         care_team: payload.care_team ?? [],
         questionnaires: payload.questionnaires ?? [],
-        entity_type: scope.entityType,
+        entity_type: entityType,
         facility: scope.facilityId,
-        ...(scope.entityType === "internal_organization"
-          ? { internal_organization: scope.entityId }
+        ...(entityType === "internal_organization"
+          ? { internal_organization: data.department }
           : {}),
-        ...(scope.entityType === "external_organization"
+        ...(entityType === "external_organization"
           ? { external_organization: scope.entityId }
           : {}),
       };
@@ -215,6 +278,95 @@ export function ReferralAvailabilityForm({
                       </FormItem>
                     )}
                   />
+                  {canChooseLevel && (
+                    <FormField
+                      control={form.control}
+                      name="destination_level"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FieldSet>
+                            <FieldLegend variant="label">
+                              {t("referral_destination_level")}
+                            </FieldLegend>
+                            <RadioGroup
+                              value={field.value}
+                              onValueChange={(value: DestinationLevel) => {
+                                field.onChange(value);
+                                form.clearErrors("department");
+                                setCareTeam([]);
+                              }}
+                              disabled={!!availability || isPending}
+                              className="sm:grid-cols-2"
+                            >
+                              {DESTINATION_LEVELS.map(
+                                ({ value, label, icon: Icon }) => (
+                                  <FieldLabel
+                                    key={value}
+                                    htmlFor={`referral-destination-${value}`}
+                                  >
+                                    <Field
+                                      orientation="horizontal"
+                                      data-disabled={!!availability}
+                                    >
+                                      <Icon
+                                        className="size-4 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                      />
+                                      <FieldContent>
+                                        <FieldTitle>{t(label)}</FieldTitle>
+                                      </FieldContent>
+                                      <RadioGroupItem
+                                        value={value}
+                                        id={`referral-destination-${value}`}
+                                      />
+                                    </Field>
+                                  </FieldLabel>
+                                ),
+                              )}
+                            </RadioGroup>
+                          </FieldSet>
+                        </FormItem>
+                      )}
+                    />
+                  )}
+                  {isDepartment && facilityId && (
+                    <FormField
+                      control={form.control}
+                      name="department"
+                      render={({ field, fieldState }) => (
+                        <FormItem>
+                          <FieldSet
+                            className="gap-0"
+                            disabled={!!availability || isPending}
+                            data-invalid={!!fieldState.error}
+                          >
+                            <FieldLegend variant="label">
+                              {t("department")}
+                            </FieldLegend>
+                            <FacilityOrganizationTreeSelect
+                              facilityId={facilityId}
+                              singleSelection
+                              optional
+                              value={field.value ? [field.value] : []}
+                              knownOrganizations={
+                                department ? [department] : undefined
+                              }
+                              onChange={(ids) => {
+                                const next = ids?.[0] ?? "";
+                                if (next !== field.value) setCareTeam([]);
+                                field.onChange(next);
+                                form.clearErrors("department");
+                              }}
+                            />
+                            <FieldError
+                              className="mt-2"
+                              errors={[fieldState.error]}
+                            />
+                          </FieldSet>
+                        </FormItem>
+                      )}
+                    />
+                  )}
                   <div className="grid gap-4 sm:grid-cols-2">
                     <FormField
                       control={form.control}
@@ -305,15 +457,20 @@ export function ReferralAvailabilityForm({
               </FramePanel>
               <FramePanel>
                 <ReferralDefaultCareTeam
+                  // Starts afresh per department, dropping a half-picked member.
+                  key={isDepartment ? departmentId : "facility"}
                   facilityId={scope.facilityId}
                   organizationId={
-                    scope.entityType === "internal_organization"
-                      ? scope.entityId
-                      : undefined
+                    isDepartment ? departmentId || undefined : undefined
                   }
                   value={careTeam}
                   onChange={setCareTeam}
-                  disabled={isPending}
+                  disabled={isPending || (isDepartment && !departmentId)}
+                  description={
+                    isDepartment && !departmentId
+                      ? t("referral_care_team_select_department")
+                      : undefined
+                  }
                 />
               </FramePanel>
               {formError && (
