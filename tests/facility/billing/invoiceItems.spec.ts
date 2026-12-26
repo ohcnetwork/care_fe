@@ -254,6 +254,18 @@ test.describe("Change the items of a draft invoice", () => {
       await expect(checkbox(deselected.title)).not.toBeChecked();
       await expect(checkbox(selected.title)).toBeChecked();
     });
+
+    await test.step("Adding an item found leaves out the hidden one", async () => {
+      await search.fill(deselected.title);
+      await expect(checkbox(selected.title)).toBeHidden();
+      await checkbox(deselected.title).click();
+      await expect(checkbox(deselected.title)).toBeChecked();
+      await addSelected.click();
+      await expect(sheet).toBeHidden();
+      const lines = invoiceLines(page);
+      await expect(lines.getByText(deselected.title)).toBeVisible();
+      await expect(lines.getByText(selected.title)).toHaveCount(0);
+    });
   });
 
   test("Other Charge Items selects the new item and keeps the others as they were", async ({
