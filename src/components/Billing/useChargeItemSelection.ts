@@ -35,10 +35,17 @@ export function useChargeItemSelection(chargeItems: ChargeItemRead[]) {
       return next;
     });
 
+  // Only the items in the list change: a search can hide others, and those
+  // keep their state.
   const toggleAll = () =>
-    setExcludedIds(
-      allSelected ? new Set(chargeItems.map((item) => item.id)) : new Set(),
-    );
+    setExcludedIds((prev) => {
+      const next = new Set(prev);
+      for (const { id } of chargeItems) {
+        if (allSelected) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
 
   return { selectedItems, allSelected, isSelected, toggle, toggleAll };
 }

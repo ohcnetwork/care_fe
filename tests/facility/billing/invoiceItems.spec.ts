@@ -241,6 +241,19 @@ test.describe("Change the items of a draft invoice", () => {
       await expect(checkbox(deselected.title)).not.toBeChecked();
       await expect(addSelected).toBeEnabled();
     });
+
+    await test.step("The header checkbox changes only the items found", async () => {
+      const all = sheet.getByRole("columnheader").getByRole("checkbox");
+      await search.fill(selected.title);
+      await expect(checkbox(deselected.title)).toBeHidden();
+      await all.click();
+      await expect(checkbox(selected.title)).not.toBeChecked();
+      await all.click();
+      await expect(checkbox(selected.title)).toBeChecked();
+      await search.clear();
+      await expect(checkbox(deselected.title)).not.toBeChecked();
+      await expect(checkbox(selected.title)).toBeChecked();
+    });
   });
 
   test("Other Charge Items selects the new item and keeps the others as they were", async ({
