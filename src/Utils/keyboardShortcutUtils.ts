@@ -102,17 +102,18 @@ function resolveInteractiveHosts(shortcutId: string): HTMLElement[] {
   return [...hosts];
 }
 
-// Only the topmost (last-rendered) open overlay can receive a shortcut. Actions
-// chosen from the command dialog skip it and run against what's underneath.
+// Actions chosen from the command dialog skip it and run against what's
+// underneath.
+const isActiveOverlay = (overlay: Element, skipCommandDialog: boolean) =>
+  !skipCommandDialog || !overlay.querySelector(COMMAND_DIALOG_SELECTOR);
+
+// Only the topmost (last-rendered) open overlay can receive a shortcut.
 function resolveBestHost(
   hosts: HTMLElement[],
   skipCommandDialog = false,
 ): HTMLElement | undefined {
-  const isActiveOverlay = (overlay: Element) =>
-    !skipCommandDialog || !overlay.querySelector(COMMAND_DIALOG_SELECTOR);
-
   const topOverlay = [...document.querySelectorAll(OPEN_OVERLAY_SELECTOR)]
-    .filter(isActiveOverlay)
+    .filter((overlay) => isActiveOverlay(overlay, skipCommandDialog))
     .at(-1);
 
   if (topOverlay) {
@@ -121,14 +122,57 @@ function resolveBestHost(
 
   const hasBlockingOverlay = [
     ...document.querySelectorAll(MOUNTED_OVERLAY_SELECTOR),
-  ].some(isActiveOverlay);
+  ].some((overlay) => isActiveOverlay(overlay, skipCommandDialog));
 
   return hasBlockingOverlay ? undefined : hosts[0];
 }
 
+// Handlers for actions whose control isn't on screen, such as an item in a
+// closed menu: with no badge to click, the page runs the action itself.
+const fallbackHandlers = new Map<string, (() => void)[]>();
+
+/**
+ * Runs `handler` for `shortcutId` when the page shows no control for it and
+ * no dialog or menu is open. A control on screen always wins. Returns the
+ * function that removes the handler.
+ */
+export function registerShortcutFallback(
+  shortcutId: string,
+  handler: () => void,
+) {
+  fallbackHandlers.set(shortcutId, [
+    ...(fallbackHandlers.get(shortcutId) ?? []),
+    handler,
+  ]);
+  return () => {
+    const rest = (fallbackHandlers.get(shortcutId) ?? []).filter(
+      (registered) => registered !== handler,
+    );
+    if (rest.length) fallbackHandlers.set(shortcutId, rest);
+    else fallbackHandlers.delete(shortcutId);
+  };
+}
+
+function resolveFallback(
+  shortcutId: string,
+  hosts: HTMLElement[],
+  skipCommandDialog: boolean,
+) {
+  // A control exists, even if an overlay blocks it: the overlay decides.
+  if (hosts.length > 0) return undefined;
+  const overlayOpen = [
+    ...document.querySelectorAll(
+      `${OPEN_OVERLAY_SELECTOR}, ${MOUNTED_OVERLAY_SELECTOR}`,
+    ),
+  ].some((overlay) => isActiveOverlay(overlay, skipCommandDialog));
+  return overlayOpen ? undefined : fallbackHandlers.get(shortcutId)?.at(-1);
+}
+
 export function canRunFromCommandDialog(shortcutId: string) {
+  const hosts = resolveInteractiveHosts(shortcutId);
   return (
-    resolveBestHost(resolveInteractiveHosts(shortcutId), true) !== undefined
+    resolveBestHost(hosts, true) !== undefined ||
+    resolveFallback(shortcutId, hosts, true) !== undefined
   );
 }
 
@@ -147,13 +191,13 @@ export function shortcutActionHandler(
 
     clickDebounceMap.set(shortcutId, now);
 
-    const host = resolveBestHost(
-      resolveInteractiveHosts(shortcutId),
-      fromCommandDialog,
-    );
+    const hosts = resolveInteractiveHosts(shortcutId);
+    const host = resolveBestHost(hosts, fromCommandDialog);
 
     if (host) {
       host.click();
+      return;
     }
+    resolveFallback(shortcutId, hosts, fromCommandDialog)?.();
   };
 }
