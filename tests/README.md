@@ -73,7 +73,7 @@ tests/
 ### Basic Test
 
 ```typescript
-import { test, expect } from "@playwright/test";
+import { test, expect } from "tests/test";
 
 test("should display page title", async ({ page }) => {
   await page.goto("/");
@@ -103,7 +103,7 @@ await page.locator(".submit-button").click();
 Tests in `authenticated.spec.ts` use a stored authentication state:
 
 ```typescript
-import { test, expect } from "@playwright/test";
+import { test, expect } from "tests/test";
 
 // Use stored auth state
 test.use({ storageState: "tests/.auth/user.json" });
@@ -155,7 +155,7 @@ npx playwright show-trace trace.zip
 
 See `playwright.config.ts` for configuration options:
 
-- **baseURL**: http://localhost:4000
+- **baseURL**: http://localhost:4000. Set `PLAYWRIGHT_PORT` to serve the preview build on another port, for example to run two checkouts at once with `--project=chromium`. The `vite-modules` dev server always uses port 4100, so do not run that project in two checkouts at once.
 - **Browsers**: Runs tests on Chromium by default (as configured in `playwright.config.ts`)
 - **Retries**: 2 on CI, 0 locally
 - **Trace**: Captured on first retry

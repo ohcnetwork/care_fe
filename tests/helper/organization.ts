@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page } from "tests/test";
 
 /**
  * Opens the fixture state from the home page's Governance tab. Its card is

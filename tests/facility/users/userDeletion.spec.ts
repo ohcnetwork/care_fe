@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.describe("User Deletion Access Control", () => {
   test.describe("Admin User Access", () => {

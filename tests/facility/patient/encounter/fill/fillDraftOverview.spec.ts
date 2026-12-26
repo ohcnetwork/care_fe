@@ -1,4 +1,3 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { draftFormNoteText } from "tests/helper/fillDrafts";
 import {
   adminApiHeaders,
@@ -9,6 +8,7 @@ import {
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, type Locator, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -430,8 +430,12 @@ test("discard confirms and removes only the selected local or server draft", asy
   const fixture = await openMixedOverview(page);
   const localRow = draftRow(page, "local", fixture.contextual.key);
   await localRow.getByRole("button", { name: /^Discard / }).click();
-  await page
-    .getByRole("alertdialog")
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation).toHaveAccessibleName(/^discard draft form$/i);
+  await expect(confirmation).toHaveAccessibleDescription(
+    "Are you sure you want to discard this draft form? This action cannot be undone.",
+  );
+  await confirmation
     .getByRole("button", { name: "Cancel", exact: true })
     .click();
   await expect(localRow).toBeVisible();

@@ -1,5 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
-import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { issueInvoice } from "tests/helper/billing";
+import {
+  addDefinitionChargeItems,
+  chargeItemTitle,
+  createBillingPatient,
+  createDraftInvoice,
+  openInvoice,
+} from "tests/helper/invoices";
+import { expect, test, type Page } from "tests/test";
 
 import { getFacilityId } from "tests/support/facilityId";
 
@@ -9,25 +16,18 @@ test.use({ storageState: "tests/.auth/user.json" });
 // search schema (`invoiceShowSearch` in `src/lib/router/search/billing.ts`),
 // and keeps its query string when the payment sheet opens and closes.
 
-/**
- * Opens an issued invoice of the facility that takes payments; returns its
- * path. Issued refunds take a credit note instead, and fixtures can list one
- * first.
- */
+/** Seeds a new issued invoice and opens it; returns its path. */
 async function openIssuedInvoice(page: Page, facilityId: string) {
-  const response = await page.request.get(
-    `${getApiUrl()}/api/v1/facility/${facilityId}/invoice/`,
-    { headers: getApiHeaders(), params: { status: "issued", limit: 100 } },
-  );
-  expect(response.ok(), await response.text()).toBe(true);
-  const { results } = (await response.json()) as {
-    results: { id: string; is_refund: boolean }[];
-  };
-  const invoice = results.find(({ is_refund }) => !is_refund);
-  expect(invoice, "The facility must have an issued invoice").toBeDefined();
-  const invoicePath = `/facility/${facilityId}/billing/invoices/${invoice!.id}`;
-  await page.goto(invoicePath);
-  return invoicePath;
+  const patient = await createBillingPatient(facilityId, "Invoice Params");
+  const [item] = await addDefinitionChargeItems(facilityId, patient, [
+    { title: chargeItemTitle("Search params"), amount: "100" },
+  ]);
+  const invoice = await createDraftInvoice(facilityId, patient.account.id, [
+    item.id,
+  ]);
+  await issueInvoice(facilityId, invoice.id);
+  await openInvoice(page, facilityId, invoice.id, invoice.number);
+  return new URL(page.url()).pathname;
 }
 
 test.describe("Invoice page search params", () => {

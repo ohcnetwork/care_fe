@@ -1,9 +1,10 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
-import { format, subDays } from "date-fns";
+import { createTestEncounter } from "tests/helper/encounter";
+import { createTestPatient } from "tests/helper/patient";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -85,8 +86,6 @@ test.describe("Encounter Notes - Thread Messaging (Multi-user & Single-user)", (
 
   test.beforeEach(async ({ page }) => {
     const facilityId = getFacilityId();
-    const createdDateAfter = format(subDays(new Date(), 90), "yyyy-MM-dd");
-    const createdDateBefore = format(new Date(), "yyyy-MM-dd");
 
     // Generate unique data for this test run
     threadTitle = `Thread ${faker.string.alphanumeric(8)}`;
@@ -95,15 +94,13 @@ test.describe("Encounter Notes - Thread Messaging (Multi-user & Single-user)", (
     userAMessage3 = `User A message 3: ${faker.lorem.sentence()}`;
     userBMessage = `User B message: ${faker.lorem.sentence()}`;
 
-    // Navigate to encounters and open first encounter
-    await page.goto(
-      `/facility/${facilityId}/encounters/patients/all?created_date_after=${createdDateAfter}&created_date_before=${createdDateBefore}&status=in_progress`,
-    );
-    await page.getByRole("link", { name: "View Encounter" }).first().click();
-    await page.waitForURL(/\/encounter\//);
-    // Capture the encounter URL before switching tabs
-    encounterUrl = page.url();
-    await page.getByRole("tab", { name: "Notes" }).click();
+    // An encounter of its own: the newest rows of a shared encounter list
+    // belong to specs running in parallel. Its Notes page is opened by URL:
+    // switching tabs is covered by the encounter navigation specs.
+    const patientId = await createTestPatient("Encounter Notes");
+    const encounterId = await createTestEncounter(facilityId, patientId);
+    encounterUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/notes`;
+    await page.goto(encounterUrl);
     // Wait for notes to load by checking for the "New" button
     await expect(
       page.getByRole("button", { name: "New", exact: true }),
@@ -185,7 +182,6 @@ test.describe("Encounter Notes - Thread Messaging (Multi-user & Single-user)", (
     );
 
     await userBPage.goto(encounterUrl);
-    await userBPage.getByRole("tab", { name: "Notes" }).click();
     await threadsListPromise;
     await expect(threadButton).toBeVisible();
 
@@ -204,7 +200,6 @@ test.describe("Encounter Notes - Thread Messaging (Multi-user & Single-user)", (
 
     // Refresh User A's view and verify both messages appear
     await page.goto(encounterUrl);
-    await page.getByRole("tab", { name: "Notes" }).click();
     await page.getByRole("button").filter({ hasText: threadTitle }).click();
 
     await expect(page.getByText(userAMessage1)).toBeVisible();
@@ -233,15 +228,21 @@ test.describe("Encounter Notes - Thread Messaging (Multi-user & Single-user)", (
       await expect(page.getByPlaceholder("Type your message...")).toBeEmpty();
     }
 
-    // Verify all messages appear
-    await expect(page.getByText(userAMessage1)).toBeVisible();
-    await expect(page.getByText(userAMessage2)).toBeVisible();
-    await expect(page.getByText(userAMessage3)).toBeVisible();
+    // The thread lists each message once, oldest first, newest last.
+    const listed = page
+      .getByRole("list", { name: "Discussion messages", exact: true })
+      .getByRole("listitem");
+    await expect(listed).toHaveCount(3);
+    await expect(listed).toContainText(messages);
 
-    // Verify exactly 3 messages are present by counting occurrences
-    await expect(page.getByText(userAMessage1)).toHaveCount(1);
-    await expect(page.getByText(userAMessage2)).toHaveCount(1);
-    await expect(page.getByText(userAMessage3)).toHaveCount(1);
+    // The order is the stored one, not only the order they were sent in.
+    await page.reload();
+    await page.getByRole("button").filter({ hasText: threadTitle }).click();
+    await expect(
+      page.getByRole("heading", { level: 2, name: threadTitle, exact: true }),
+    ).toBeVisible();
+    await expect(listed).toHaveCount(3);
+    await expect(listed).toContainText(messages);
   });
 });
 
@@ -252,21 +253,19 @@ test.describe("Encounter Notes - Thread Creation", () => {
 
   test.beforeEach(async ({ page }) => {
     const facilityId = getFacilityId();
-    const createdDateAfter = format(subDays(new Date(), 90), "yyyy-MM-dd");
-    const createdDateBefore = format(new Date(), "yyyy-MM-dd");
 
     // Generate unique thread titles
     thread1Title = `Thread 1 ${faker.string.alphanumeric(8)}`;
     thread2Title = `Thread 2 ${faker.string.alphanumeric(8)}`;
     thread3Title = `Thread 3 ${faker.string.alphanumeric(8)}`;
 
-    // Navigate to encounter notes
+    // An encounter of its own: the newest rows of a shared encounter list
+    // belong to specs running in parallel.
+    const patientId = await createTestPatient("Encounter Notes");
+    const encounterId = await createTestEncounter(facilityId, patientId);
     await page.goto(
-      `/facility/${facilityId}/encounters/patients/all?created_date_after=${createdDateAfter}&created_date_before=${createdDateBefore}&status=in_progress`,
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/notes`,
     );
-    await page.getByRole("link", { name: "View Encounter" }).first().click();
-
-    await page.getByRole("tab", { name: "Notes" }).click();
   });
 
   test("should create multiple threads and verify all appear without duplication", async ({
@@ -314,8 +313,6 @@ test.describe("Encounter Notes - Thread Visibility & Switching", () => {
 
   test.beforeEach(async ({ page }) => {
     const facilityId = getFacilityId();
-    const createdDateAfter = format(subDays(new Date(), 90), "yyyy-MM-dd");
-    const createdDateBefore = format(new Date(), "yyyy-MM-dd");
     const threadTitleInput = page.getByPlaceholder("Enter discussion title...");
     const messageInput = page.getByPlaceholder("Type your message...");
 
@@ -327,12 +324,13 @@ test.describe("Encounter Notes - Thread Visibility & Switching", () => {
     thread2Message = `Thread 2 message: ${faker.lorem.sentence()}`;
     thread3Message = `Thread 3 message: ${faker.lorem.sentence()}`;
 
-    // Navigate to encounter notes
+    // An encounter of its own: the newest rows of a shared encounter list
+    // belong to specs running in parallel.
+    const patientId = await createTestPatient("Encounter Notes");
+    const encounterId = await createTestEncounter(facilityId, patientId);
     await page.goto(
-      `/facility/${facilityId}/encounters/patients/all?created_date_after=${createdDateAfter}&created_date_before=${createdDateBefore}&status=in_progress`,
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/notes`,
     );
-    await page.getByRole("link", { name: "View Encounter" }).first().click();
-    await page.getByRole("tab", { name: "Notes" }).click();
 
     // Create three threads with messages by iterating through data array
     const threadsData = [
