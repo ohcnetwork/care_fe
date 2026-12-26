@@ -125,7 +125,7 @@ export const PrintChargeItems = (props: {
         pathParams: { facilityId },
         queryParams: {
           account: accountId,
-          ordering: "-payment_datetime",
+          ordering: "-payment_datetime,created_date",
         },
       },
     ),
