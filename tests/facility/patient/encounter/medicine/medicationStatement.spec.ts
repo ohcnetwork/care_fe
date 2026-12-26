@@ -1,11 +1,4 @@
 import { faker } from "@faker-js/faker";
-import {
-  type Browser,
-  expect,
-  type Locator,
-  type Page,
-  test,
-} from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import {
   createTestEncounter,
@@ -18,6 +11,13 @@ import {
   submitAndExpectSuccess,
 } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import {
+  type Browser,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "tests/test";
 
 import { MEDICINES } from "./administrationHelpers";
 

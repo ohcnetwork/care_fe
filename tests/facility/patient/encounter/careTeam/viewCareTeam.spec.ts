@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import {
   careTeamCard,
   careTeamMembers,
@@ -10,6 +9,7 @@ import {
   getEncounter,
   openEncounter,
 } from "tests/facility/patient/encounter/encounterLifecycle";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

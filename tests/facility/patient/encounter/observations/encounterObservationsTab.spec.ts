@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import { subDays } from "date-fns";
 import {
   listObservations,
@@ -6,6 +5,7 @@ import {
   VITAL_CODES,
 } from "tests/helper/observations";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 import {
   createReportViaApi,

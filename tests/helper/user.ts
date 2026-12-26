@@ -1,12 +1,12 @@
 import { faker } from "@faker-js/faker";
+import { openFixtureGovernmentOrganization } from "tests/helper/organization";
+import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import {
   type Browser,
   type BrowserContext,
   expect,
   type Page,
-} from "@playwright/test";
-import { openFixtureGovernmentOrganization } from "tests/helper/organization";
-import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
+} from "tests/test";
 
 export const DEFAULT_DISPOSABLE_USER_PASSWORD = "Ohcn@123";
 

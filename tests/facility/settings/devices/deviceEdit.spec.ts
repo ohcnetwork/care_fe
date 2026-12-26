@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import { deviceInfoRow, deviceUrl } from "tests/helper/devices";
 import {
   createDepartment,
@@ -7,6 +6,7 @@ import {
   createLocation,
 } from "tests/helper/facilitySeed";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

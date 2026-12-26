@@ -1,10 +1,10 @@
-import { expect, type Locator, type Page } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import type {
   Coding,
   MedicationAdministrationStatus,
   MedicationRequestStatus,
 } from "tests/helper/medication";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Shared steps for the administration chart specs (administer, edit, stop,

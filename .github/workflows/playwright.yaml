@@ -30,7 +30,9 @@ env:
   REACT_ENABLE_QUESTIONNAIRE_DRAFT: "true"
   BACKEND_STARTUP_TIMEOUT: 120
   TEST_SHARDS: 16
-  TEST_WORKERS: 6
+  # The instrumented build (see the build step) runs slower. With 6 workers
+  # on a 4-vCPU runner, the encounter shards timed out.
+  TEST_WORKERS: 4
   # care backend ref to test against. `develop` uses the published
   # ghcr.io/ohcnetwork/care:latest image; any other branch, tag or commit is
   # built from source. Override per run with the `backend_ref` input.
@@ -90,10 +92,12 @@ jobs:
         if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline --no-audit --no-fund
 
+      # Instrumented with Istanbul so the tests can report code coverage.
       - name: Build application
         run: npm run build
         env:
           NODE_ENV: production
+          COVERAGE: "true"
 
       - name: Save build and node_modules to cache
         uses: actions/cache/save@v6
@@ -364,6 +368,16 @@ jobs:
           PLAYWRIGHT_BLOB_OUTPUT_NAME: report-vite-modules.zip
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results-vite.json
 
+      # Each worker saved the coverage of its pages in .nyc_output/.
+      - name: Generate coverage report
+        if: ${{ !cancelled() }}
+        run: |
+          if ls .nyc_output/*.json > /dev/null 2>&1; then
+            npx nyc report --reporter=lcovonly --report-dir=coverage
+          else
+            echo "::warning::No coverage was collected in shard ${{ matrix.shard }}"
+          fi
+
       - name: Annotate test failure
         if: failure() && (steps.test.conclusion == 'failure' || steps.vite-modules.conclusion == 'failure')
         run: |
@@ -382,6 +396,7 @@ jobs:
             test-results-vite/
             test-results.json
             test-results-vite.json
+            coverage/lcov.info
           retention-days: 7
 
   # Aggregate results and create final report
@@ -456,6 +471,28 @@ jobs:
             echo "::warning::No Playwright blob reports were uploaded"
           fi
 
+      # One upload with the reports of all shards, so that Codecov comments
+      # on the PR once, with the coverage of the whole run.
+      - name: Find coverage reports
+        if: steps.skipped.outputs.skipped == 'false'
+        id: coverage
+        run: |
+          files=$(find all-results -type f -name lcov.info | sort | paste -sd, -)
+          if [ -z "$files" ]; then
+            echo "::warning::No coverage reports were uploaded"
+          fi
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+
+      - name: Upload coverage to Codecov
+        if: steps.coverage.outputs.files != ''
+        uses: codecov/codecov-action@v6
+        with:
+          files: ${{ steps.coverage.outputs.files }}
+          disable_search: true
+          flags: e2e
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
       - name: Merge test results
         if: steps.skipped.outputs.skipped == 'false'
         id: merge
@@ -464,6 +501,7 @@ jobs:
           PASSED_TESTS=0
           FAILED_TESTS=0
           SKIPPED_TESTS=0
+          : > flaky-tests.txt
 
           # Parse test results from each shard
           for file in all-results/playwright-results-shard-*/test-results*.json; do
@@ -483,12 +521,33 @@ jobs:
                 FAILED_TESTS=$((FAILED_TESTS + SHARD_FAILED))
                 SKIPPED_TESTS=$((SKIPPED_TESTS + SHARD_SKIPPED))
 
+                # Tests that failed and then passed on a retry. Playwright marks
+                # them "flaky"; they also count as passed above.
+                jq -r '
+                  .. | objects | select(has("specs")) | .specs[] | . as $spec
+                  | .tests[] | select(.status == "flaky")
+                  | "- `\($spec.file):\($spec.line)` › \($spec.title) (\(.projectName), passed on retry #\((.results | length) - 1))"
+                ' "$file" >> flaky-tests.txt
+
                 echo "  Shard stats: Total=$SHARD_TOTAL, Passed=$SHARD_PASSED, Failed=$SHARD_FAILED, Skipped=$SHARD_SKIPPED"
               fi
             fi
           done
 
+          FLAKY_TESTS=$(grep -c . flaky-tests.txt || true)
+
+          {
+            if [ "$FLAKY_TESTS" -gt 0 ]; then
+              echo "### 🔁 Flaky tests (failed, then passed on retry)"
+              echo
+              sort flaky-tests.txt
+            else
+              echo "No tests needed a retry to pass."
+            fi
+          } > flaky-tests.md
+
           echo "total=$TOTAL_TESTS" >> "$GITHUB_OUTPUT"
+          echo "flaky=$FLAKY_TESTS" >> "$GITHUB_OUTPUT"
           echo "passed=$PASSED_TESTS" >> "$GITHUB_OUTPUT"
           echo "failed=$FAILED_TESTS" >> "$GITHUB_OUTPUT"
           echo "skipped=$SKIPPED_TESTS" >> "$GITHUB_OUTPUT"
@@ -525,11 +584,17 @@ jobs:
           | ✅ Passed | ${{ steps.merge.outputs.passed }} |
           | ❌ Failed | ${{ steps.merge.outputs.failed }} |
           | ⏭️ Skipped | ${{ steps.merge.outputs.skipped }} |
+          | 🔁 Flaky (passed on retry) | ${{ steps.merge.outputs.flaky }} |
+
+          FLAKY_SECTION
 
           📊 Detailed results are available in the [playwright-final-report](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}) artifact.
 
           <sub>Run: [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})</sub>
           EOF
+          # Put the flaky test list in place of its marker line.
+          sed -i -e '/^FLAKY_SECTION$/{r flaky-tests.md' -e 'd}' pr-comment.md
+          cat pr-comment.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload PR comment
         if: always()

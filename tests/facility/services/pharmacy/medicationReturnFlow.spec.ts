@@ -1,8 +1,8 @@
-import { expect, type Page, test } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import { getInvoice } from "tests/helper/billing";
 import { completeOrder } from "tests/helper/pharmacy";
 import { expectToast } from "tests/helper/ui";
+import { expect, type Page, test } from "tests/test";
 
 import {
   billPrescribedMedicine,

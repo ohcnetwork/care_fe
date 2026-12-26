@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { apiList } from "tests/helper/api";
 import {
   type ChargeItemRead,
@@ -8,6 +7,7 @@ import {
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import {
   getServiceRequest,

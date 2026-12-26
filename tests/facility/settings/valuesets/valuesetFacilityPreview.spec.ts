@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 import { addRule, searchValueSets, valuesetsPath } from "./valuesetFacilityUi";
 

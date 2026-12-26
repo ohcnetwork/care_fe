@@ -1,9 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
 import { addDays } from "date-fns";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 import type { EncounterRead } from "@/types/emr/encounter/encounter";
 

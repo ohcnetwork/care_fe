@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
-import { type Locator, type Page } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { VITAL_CODES } from "tests/helper/observations";
 import { createTestPatient } from "tests/helper/patient";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
+import { type Locator, type Page } from "tests/test";
 
 /**
  * Data and page helpers for the encounter observation specs (Vitals panel,

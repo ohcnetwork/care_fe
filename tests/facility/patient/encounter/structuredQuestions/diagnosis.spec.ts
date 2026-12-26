@@ -1,4 +1,3 @@
-import { type Page, expect, test } from "@playwright/test";
 import { startOfDay, subDays } from "date-fns";
 import {
   CLINICAL_VALUE_SETS,
@@ -32,6 +31,7 @@ import {
 } from "tests/helper/questionnaire";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { type Page, expect, test } from "tests/test";
 
 import { conditionQuestionSuite } from "./conditionQuestionSuite";
 

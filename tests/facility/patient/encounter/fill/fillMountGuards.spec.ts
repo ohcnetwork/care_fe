@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { type Page, expect, test } from "@playwright/test";
 import { retryOnCreateLock } from "tests/helper/createLock";
 import { createTestEncounter } from "tests/helper/encounter";
 import {
@@ -11,6 +10,7 @@ import { apiRequest } from "tests/helper/roleUser";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { type Page, expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
