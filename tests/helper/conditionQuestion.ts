@@ -178,20 +178,26 @@ export function optionByLabel(page: Page, label: string) {
     .filter({ has: page.getByText(label, { exact: true }) });
 }
 
-/** Types `name` into the add field and returns its option in the results. */
-export async function searchCondition(
-  page: Page,
-  kind: ConditionKind,
-  name: string,
-) {
+/** The add field's search, opened: on mobile a button opens the picker's
+ *  drawer, whose search takes focus. */
+export async function openAddSearch(page: Page, kind: ConditionKind) {
   const search = addField(page, kind);
-  // On mobile a button opens the picker's drawer, whose search takes focus.
   if (!(await search.isVisible())) {
     await page
       .getByRole("combobox")
       .filter({ hasText: CONDITION_QUESTION[kind].addPlaceholder })
       .click();
   }
+  return search;
+}
+
+/** Types `name` into the add field and returns its option in the results. */
+export async function searchCondition(
+  page: Page,
+  kind: ConditionKind,
+  name: string,
+) {
+  const search = await openAddSearch(page, kind);
   await search.fill(name);
   const option = valueSetColumn(page.locator("body"), "search").getByRole(
     "option",

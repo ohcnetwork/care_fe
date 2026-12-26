@@ -6,6 +6,14 @@ import {
   setBodySite,
 } from "tests/helper/conditionBodySite";
 import {
+  OTHER_CODE,
+  addTypedCondition,
+  savedConditionCode,
+  setUncodedEntries,
+  typedOption,
+  uncodedTerm,
+} from "tests/helper/conditionOtherCode";
+import {
   CLINICAL_STATUSES,
   CONDITION_QUESTION,
   type ConditionKind,
@@ -59,6 +67,9 @@ export function conditionQuestionSuite(kind: ConditionKind) {
         .getByRole("region", { name: "Notifications alt+T" })
         .getByRole("listitem")
         .filter({ hasText: text });
+
+    // Saving terms as typed is off until the user turns it on.
+    test.beforeAll(() => setUncodedEntries(true));
 
     test.beforeEach(async () => {
       const facilityId = getFacilityId();
@@ -230,6 +241,120 @@ export function conditionQuestionSuite(kind: ConditionKind) {
         // The reload cleared the first warning, so this one is new.
         await expect(toast(page, copy.duplicateToast)).toBeVisible();
         await expect(conditionRow(page, first)).toHaveCount(1);
+      });
+    });
+
+    test("saves a term that is not in the value set as typed", async ({
+      page,
+    }) => {
+      const typed = uncodedTerm();
+      const saved = (display: string) =>
+        savedConditionCode(kind, ids.patientId, ids.encounterId, display);
+
+      await test.step("A listed name is not offered as typed", async () => {
+        await openForm(page);
+        await searchCondition(page, kind, first);
+        await expect(typedOption(page, first)).toHaveCount(0);
+        await page.keyboard.press("Escape");
+      });
+
+      await test.step("Pick the typed term and save it", async () => {
+        await addTypedCondition(page, kind, typed);
+        await expect(conditionRow(page, typed)).toContainText("Assign code");
+        await submitAndExpectSuccess(page);
+        await expect
+          .poll(() => saved(typed))
+          .toEqual({ ...OTHER_CODE, display: typed });
+      });
+
+      await test.step("Flag the same typed term again, allow a different one", async () => {
+        await openForm(page);
+        await expect(conditionRow(page, typed)).toBeVisible();
+
+        await addTypedCondition(page, kind, typed.toUpperCase());
+        await expect(toast(page, copy.duplicateToast)).toBeVisible();
+        await expect(conditionRow(page, typed)).toHaveCount(1);
+        await expect(conditionRow(page, typed.toUpperCase())).toHaveCount(0);
+
+        const anotherTyped = uncodedTerm();
+        await addTypedCondition(page, kind, anotherTyped);
+        await expect(conditionRow(page, anotherTyped)).toBeVisible();
+      });
+    });
+
+    test("assigns a code to an unsaved typed term", async ({ page }) => {
+      const typed = uncodedTerm();
+
+      await test.step("The row stays active, marked Assigned, with focus in it", async () => {
+        await openForm(page);
+        await addTypedCondition(page, kind, typed);
+        await conditionRow(page, typed)
+          .getByRole("button", { name: "Assign code" })
+          .click();
+        await page.getByPlaceholder("Search", { exact: true }).fill(first);
+        await valueSetColumn(page.locator("body"), "search")
+          .getByRole("option", { name: first, exact: true })
+          // While results load, it can also be listed under Recently Used.
+          .first()
+          .click();
+        const row = conditionRow(page, first);
+        await expect(row).toContainText("Assigned");
+        await expect(
+          row.getByRole("button", { name: "Assign code" }),
+        ).toHaveCount(0);
+        await expectRowActive(page, first, true);
+        await expect(row.locator(":focus")).toHaveCount(1);
+      });
+
+      await test.step("Removed and added again, it is not marked Assigned", async () => {
+        await rowActions(conditionRow(page, first)).click();
+        await page.getByRole("menuitem", { name: copy.remove }).click();
+        await expect(conditionRow(page, first)).toHaveCount(0);
+        await pickCondition(page, kind, first);
+        await expect(conditionRow(page, first)).toBeVisible();
+        await expect(conditionRow(page, first)).not.toContainText("Assigned");
+      });
+    });
+
+    test("swaps a typed term for a coded one", async ({ page }) => {
+      const typed = uncodedTerm();
+      const saved = (display: string) =>
+        savedConditionCode(kind, ids.patientId, ids.encounterId, display);
+
+      await test.step("Save a typed term", async () => {
+        await openForm(page);
+        await addTypedCondition(page, kind, typed);
+        await submitAndExpectSuccess(page);
+      });
+
+      await test.step("Assign a code; the row shows Assigned until saved", async () => {
+        await openForm(page);
+        await conditionRow(page, typed)
+          .getByRole("button", { name: "Assign code" })
+          .click();
+        const search = page.getByPlaceholder("Search", { exact: true });
+        await expect(search).toHaveValue(typed);
+        await search.fill(first);
+        await valueSetColumn(page.locator("body"), "search")
+          .getByRole("option", { name: first, exact: true })
+          // While results load, it can also be listed under Recently Used.
+          .first()
+          .click();
+        const codedRow = conditionRow(page, first);
+        await expect(codedRow).toBeVisible();
+        await expect(codedRow).not.toContainText("Assign code");
+        await expect(codedRow).toContainText("Assigned");
+        await submitAndExpectSuccess(page);
+
+        await expect.poll(() => saved(first)).toMatchObject({ display: first });
+        expect((await saved(first))?.code).not.toBe(OTHER_CODE.code);
+        expect(await saved(typed)).toBeNull();
+      });
+
+      await test.step("Once saved, it is no longer marked Assigned", async () => {
+        await openForm(page);
+        await expect(conditionRow(page, first)).toBeVisible();
+        await expect(conditionRow(page, first)).not.toContainText("Assigned");
       });
     });
 

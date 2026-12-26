@@ -1,7 +1,8 @@
-import { Lock } from "lucide-react";
+import { Check, Lock } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Badge } from "@/components/ui/badge";
 import { Indicator } from "@/components/ui/indicator";
 import {
   popoverListLabel,
@@ -27,11 +28,13 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
+import { AssignCodeButton } from "@/components/Questionnaire/QuestionTypes/AssignCodeButton";
 import { OnsetDateField } from "@/components/Questionnaire/QuestionTypes/condition/OnsetDateField";
 import { useDateLabel } from "@/components/ui/date-picker-parts";
 
 import { dateQueryString } from "@/Utils/utils";
 import { cn } from "@/lib/utils";
+import type { Code } from "@/types/base/code/code";
 
 import { ConditionActionsMenu } from "./ConditionActionsMenu";
 import {
@@ -62,6 +65,8 @@ interface ConditionQuestionTableProps {
   onHighlightHandled: () => void;
   onUpdate: (index: number, updates: ConditionUpdate) => void;
   onRemove: (index: number) => void;
+  onReplaceCode: (index: number, code: Code) => boolean;
+  isAssigned: (condition: ConditionRequest) => boolean;
   /** Esc, or removing the last row, hands focus back, e.g. to the search. */
   onLeave: () => void;
 }
@@ -126,6 +131,8 @@ export function ConditionQuestionTable({
   onHighlightHandled,
   onUpdate,
   onRemove,
+  onReplaceCode,
+  isAssigned,
   onLeave,
 }: ConditionQuestionTableProps) {
   const { t } = useTranslation();
@@ -357,6 +364,15 @@ export function ConditionQuestionTable({
               onActivate={() => setActiveKey(key)}
               onUpdate={(updates) => onUpdate(index, updates)}
               onRemove={() => remove(index)}
+              assigned={isAssigned(condition)}
+              onReplaceCode={(code) => {
+                if (!onReplaceCode(index, code)) return;
+                // An unsaved row is keyed by its code: keep it active. The
+                // button goes once coded, so focus moves to the next field.
+                const nextKey = condition.id ?? conditionKey({ code });
+                setActiveKey(nextKey);
+                setFocusTarget({ key: nextKey, col: "site" });
+              }}
             />
           );
         })}
@@ -393,6 +409,8 @@ function ConditionTableRow({
   onActivate,
   onUpdate,
   onRemove,
+  onReplaceCode,
+  assigned,
 }: {
   kind: ConditionKind;
   rowKey: string;
@@ -404,6 +422,8 @@ function ConditionTableRow({
   onActivate: () => void;
   onUpdate: (updates: ConditionUpdate) => void;
   onRemove: () => void;
+  onReplaceCode: (code: Code) => void;
+  assigned: boolean;
 }) {
   const { t } = useTranslation();
   const formatDate = useDateLabel();
@@ -459,6 +479,21 @@ function ConditionTableRow({
             </span>
             <span>{condition.code.display}</span>
           </p>
+          <AssignCodeButton
+            system={CONDITION_KINDS[kind].system}
+            code={condition.code}
+            onSelect={onReplaceCode}
+            disabled={
+              disabled || condition.verification_status === "entered_in_error"
+            }
+            className="mt-1 mb-1"
+          />
+          {assigned && (
+            <Badge variant="success" size="sm" className="mt-1 mb-1">
+              <Check aria-hidden="true" data-icon="inline-start" />
+              {t("assigned")}
+            </Badge>
+          )}
         </TableCell>
 
         <TableCell
