@@ -134,7 +134,7 @@ function LeafBlock({
       className={containerClassName}
     >
       {depth <= 1 && <CardHandle />}
-      <div className="flex flex-wrap items-start gap-x-2 gap-y-4 px-2 pt-1.5">
+      <div className="flex flex-wrap items-start gap-x-2 gap-y-4 pl-2 pr-0 pt-0.5 md:pt-1">
         {depth > 1 && (
           <span
             aria-hidden

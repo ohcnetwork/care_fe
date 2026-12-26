@@ -81,7 +81,12 @@ export function OnsetDatePanel({
             month={nav.month}
             onMonthChange={nav.setMonth}
             selected={date}
-            onSelect={(next) => next && setDate(startOfDay(next))}
+            onSelect={(next) => {
+              if (!next) return;
+              setDate(startOfDay(next));
+              // A tapped outside day brings its month into view.
+              nav.showDate(next);
+            }}
             disabled={[{ before: EARLIEST_DATE }, { after: maxDate }]}
             startMonth={EARLIEST_DATE}
             endMonth={maxDate}

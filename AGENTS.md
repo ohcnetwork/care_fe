@@ -77,6 +77,7 @@ portless prune         # kill orphaned dev servers
 - **Components**: Functional components only, named exports preferred. Give each exported component its own file. A small helper component that only its parent uses stays in the parent's file, so don't make a new file for it. Move a component to its own file only when another file uses it, or when the component is large enough to be a feature of its own.
 - **Placeholders**: Placeholder text uses `placeholder-foreground`, never `muted-foreground` or a gray/neutral shade: `placeholder:text-placeholder-foreground` on inputs and textareas, `data-placeholder:text-placeholder-foreground` on Select values, and `text-placeholder-foreground` on a trigger's empty-state text (for example `!value && "text-placeholder-foreground"`). The shared components in `src/components/ui/` already do this.
 - **i18n**: All user-facing strings must use i18next. English translations go in `public/locale/en.json`. Non-English managed via Crowdin — do not edit directly.
+- **Form labels**: Point every field's label at the field with `htmlFor`, so a click on the label focuses or opens it. This applies to pickers too (Select, ValueSetSelect, UserSelector, date pickers). If a picker uses `aria-labelledby`, the label still needs `htmlFor`. See "Form Labels" in [`.github/instructions/react-components.instructions.md`](.github/instructions/react-components.instructions.md).
 
 Path-specific rules live in [`.github/instructions/`](.github/instructions/) (auto-applied by matching glob).
 

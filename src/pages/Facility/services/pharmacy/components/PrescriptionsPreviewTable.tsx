@@ -240,6 +240,7 @@ const PrescriptionCard = ({
               <span className="font-medium">{t("note")}</span>
               <Markdown
                 content={prescription.note}
+                richText
                 prose={false}
                 className="text-sm"
               />

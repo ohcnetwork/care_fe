@@ -1,4 +1,5 @@
 import { faker } from "@faker-js/faker";
+import { setInstruction } from "tests/helper/medicationRequest";
 import {
   createQuestionnaireEncounter,
   submitAndExpectSuccess,
@@ -10,6 +11,7 @@ import {
   addMedicineToForm,
   expectCardToContain,
   fillDoseAndFrequency,
+  fillPrescriptionNote,
   fixtureUser,
   listEncounterPrescriptions,
   loadedPrescriptionCards,
@@ -42,7 +44,7 @@ test.describe("Create Patient Prescription", () => {
       .getByRole("link", { name: "Create" })
       .click();
     await expect(
-      page.getByRole("combobox").filter({ hasText: /Add Medication/i }),
+      page.getByRole("combobox", { name: "Search Medication" }),
     ).toBeVisible();
   }
 
@@ -63,17 +65,10 @@ test.describe("Create Patient Prescription", () => {
     const frequency = faker.helpers.arrayElement(frequencies);
     const instruction = faker.helpers.arrayElement(instructions);
     await openCreate(page);
-    await addMedicineToForm(page, RX_MEDICINES.senna);
-    await fillDoseAndFrequency(page, tablets, frequency);
-    await page.getByTitle("Show Advanced Fields").first().click();
-    await page
-      .getByRole("button", { name: "No instructions selected" })
-      .last()
-      .click();
-    await page.getByRole("option", { name: instruction }).click();
-    await page
-      .getByPlaceholder("Enter additional notes", { exact: true })
-      .fill(notes);
+    const senna = await addMedicineToForm(page, RX_MEDICINES.senna);
+    await fillDoseAndFrequency(page, senna, tablets, frequency);
+    await setInstruction(page, senna, instruction);
+    await page.getByRole("textbox", { name: `Note, ${senna}` }).fill(notes);
     // Prescriptions are authored on the v2 fill page — its primary action
     // is "Save Changes" (see fill/FillHeader.tsx).
     await submitAndExpectSuccess(page);
@@ -149,17 +144,17 @@ test.describe("Create Patient Prescription", () => {
     const rxNote = `Recheck in three days ${faker.string.alphanumeric(6)}`;
 
     await openCreate(page);
-    await addMedicineToForm(page, RX_MEDICINES.senna);
-    await fillDoseAndFrequency(page, "2", {
+    const senna = await addMedicineToForm(page, RX_MEDICINES.senna);
+    await fillDoseAndFrequency(page, senna, "2", {
       input: "1-0-1",
       display: "1-0-1 (Twice a day)",
     });
-    await addMedicineToForm(page, RX_MEDICINES.zinc);
-    await fillDoseAndFrequency(page, "1", {
+    const zinc = await addMedicineToForm(page, RX_MEDICINES.zinc);
+    await fillDoseAndFrequency(page, zinc, "1", {
       input: "1-1-1",
       display: "1-1-1 (Thrice a day)",
     });
-    await page.getByRole("textbox", { name: "Note", exact: true }).fill(rxNote);
+    await fillPrescriptionNote(page, rxNote);
     await submitAndExpectSuccess(page);
     await backToPrescriptions(page);
 
