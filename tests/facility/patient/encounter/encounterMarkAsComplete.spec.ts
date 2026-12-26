@@ -5,7 +5,7 @@ import {
   type Page,
   type Request,
   type Route,
-} from "@playwright/test";
+} from "tests/test";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { expectToast } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
