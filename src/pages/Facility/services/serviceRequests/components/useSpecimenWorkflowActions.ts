@@ -14,7 +14,7 @@ import mutate from "@/Utils/request/mutate";
 interface UseSpecimenWorkflowActionsOptions {
   facilityId: string;
   serviceRequestId: string;
-  collectedSpecimen?: SpecimenRead;
+  collectedSpecimen: SpecimenRead;
 }
 
 export function useSpecimenWorkflowActions({
@@ -25,12 +25,12 @@ export function useSpecimenWorkflowActions({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const currentUserId = useAuthUser().id;
+  const specimenId =
+    collectedSpecimen.accession_identifier || collectedSpecimen.id;
 
   // --- Mutations (specific to the collected specimen) ---
   const { mutate: updateProcessing } = useMutation({
     mutationFn: (processingSteps: ProcessingSpec[]) => {
-      if (!collectedSpecimen) return Promise.reject("No specimen to update");
-
       const payload: SpecimenRead = {
         ...collectedSpecimen,
         processing: processingSteps,
@@ -41,21 +41,15 @@ export function useSpecimenWorkflowActions({
       })(payload);
     },
     onSuccess: () => {
-      toast.success(`Processing updated for ${collectedSpecimen?.id}`);
+      toast.success(t("specimen_processing_updated", { id: specimenId }));
       queryClient.invalidateQueries({
         queryKey: ["serviceRequest", facilityId, serviceRequestId],
       });
-    },
-    onError: (err) => {
-      toast.error(
-        `Failed to update processing: ${err.message || "Unknown error"}`,
-      );
     },
   });
 
   const { mutate: discardSpecimen, isPending: isDiscarding } = useMutation({
     mutationFn: (status: SpecimenStatus) => {
-      if (!collectedSpecimen) return Promise.reject("No specimen to discard");
       return mutate(specimenApi.updateSpecimen, {
         pathParams: { facilityId, specimenId: collectedSpecimen.id },
       })({
@@ -64,21 +58,16 @@ export function useSpecimenWorkflowActions({
       });
     },
     onSuccess: () => {
-      toast.success(`Specimen ${collectedSpecimen?.id} marked as discarded.`);
+      toast.success(t("specimen_discarded", { id: specimenId }));
       queryClient.invalidateQueries({
         queryKey: ["serviceRequest", facilityId, serviceRequestId],
       });
-    },
-    onError: (err) => {
-      toast.error(
-        `Failed to discard specimen: ${err.message || "Unknown error"}`,
-      );
     },
   });
 
   // --- Handlers (acting on the collected specimen) ---
   const handleAddProcessing = (newStep: ProcessingSpec) => {
-    if (!currentUserId || !collectedSpecimen) return; // Need user and specimen
+    if (!currentUserId) return;
     const stepWithPerformer: ProcessingSpec = {
       ...newStep,
       performer: currentUserId,
@@ -95,7 +84,7 @@ export function useSpecimenWorkflowActions({
     index: number,
     updatedStepData: ProcessingSpec,
   ) => {
-    if (!currentUserId || !collectedSpecimen) return;
+    if (!currentUserId) return;
     const updatedProcessing = [...(collectedSpecimen.processing ?? [])];
     if (updatedProcessing[index]) {
       updatedProcessing[index] = {

@@ -5,6 +5,7 @@ import { expect, test } from "tests/test";
 
 import {
   collectOnPage,
+  collectSpecimenViaApi,
   completeServiceRequestViaApi,
   getServiceRequest,
   LAB_TESTS,
@@ -33,7 +34,6 @@ test("discards a collected specimen, lists it in history and collects a replacem
   const confirm = page.getByRole("alertdialog", { name: "Are you sure?" });
   const firstId = newSpecimenId();
   const replacementId = newSpecimenId();
-  let specimenUuid = "";
 
   const openHistory = async () => {
     await specimens
@@ -49,8 +49,6 @@ test("discards a collected specimen, lists it in history and collects a replacem
     await openServiceRequest(page, order);
     await collectOnPage(page, { specimenId: firstId, quantity: "3" });
     await expect(specimens.getByText("1 of 1 collected")).toBeVisible();
-    specimenUuid = (await getServiceRequest(facilityId, order.id)).specimens[0]
-      .id;
     await openHistory();
     await expect(
       history.getByText("No specimen history available", { exact: true }),
@@ -87,10 +85,9 @@ test("discards a collected specimen, lists it in history and collects a replacem
     await expect(discard).toBeDisabled();
     await confirm.getByRole("radio", { name: "Entered in Error" }).check();
     await expect(discard).toBeEnabled();
-    // The toast names the specimen's record id, not its accession ID.
     const discarded = expectToast(
       page,
-      `Specimen ${specimenUuid} marked as discarded.`,
+      `Specimen ${firstId} marked as discarded.`,
     );
     await discard.click();
     await discarded;
@@ -160,4 +157,38 @@ test("discards a collected specimen, lists it in history and collects a replacem
       page.getByRole("menuitem", { name: "Discard", exact: true }),
     ).toBeDisabled();
   });
+});
+
+test("a failed discard shows the server's reason once and keeps the specimen", async ({
+  page,
+}) => {
+  const facilityId = getFacilityId();
+  const { encounterId } = await createQuestionnaireEncounter(facilityId);
+  const order = await orderLabTest(
+    facilityId,
+    encounterId,
+    LAB_TESTS.lipidPanel,
+  );
+  const { id } = await collectSpecimenViaApi(order);
+  const specimens = specimensSection(page);
+  const confirm = page.getByRole("alertdialog", { name: "Are you sure?" });
+  const reason = "This specimen cannot be discarded";
+  await page.route(
+    `**/api/v1/facility/${facilityId}/specimen/${id}/`,
+    (route) =>
+      route.fulfill({
+        status: 400,
+        json: { errors: [{ type: "validation_error", msg: reason }] },
+      }),
+  );
+
+  await openServiceRequest(page, order);
+  await specimens.getByRole("button", { name: "Actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Discard", exact: true }).click();
+  await confirm.getByRole("radio", { name: "Unsatisfactory" }).check();
+  await confirm.getByRole("button", { name: "Discard", exact: true }).click();
+
+  await expectToast(page, reason);
+  await expect(page.locator("li[data-sonner-toast]")).toHaveCount(1);
+  await expect(specimens.getByText("1 of 1 collected")).toBeVisible();
 });
