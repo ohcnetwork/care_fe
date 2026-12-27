@@ -146,7 +146,9 @@ test.describe("Book the referred patient's visit", () => {
       facilityId: facility.id,
       resourceType: "healthcare_service",
       resourceId: service.id,
-      day: start,
+      // Start tomorrow: the backend rejects a valid_from before its own
+      // current date, which is already tomorrow late in the UTC day.
+      day: new Date(start.getTime() + 86400000),
       until: new Date(start.getTime() + 7 * 86400000),
       start: "08:00",
       end: "18:00",
