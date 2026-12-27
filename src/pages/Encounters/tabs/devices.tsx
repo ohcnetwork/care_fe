@@ -48,7 +48,7 @@ export const EncounterDevicesTab = () => {
   const limit = RESULTS_PER_PAGE_LIMIT;
 
   const { data, isLoading } = useQuery({
-    queryKey: ["devices", facilityId, patientId, page, limit],
+    queryKey: ["devices", facilityId, patientId, encounterId, page, limit],
     queryFn: query(deviceApi.list, {
       pathParams: { facility_id: facilityId },
       queryParams: {

@@ -254,7 +254,8 @@ export const EncounterShow = (props: Props) => {
     devices: {
       icon: Monitor,
       label: t(`ENCOUNTER_TAB__devices`),
-      component: <EncounterDevicesTab />,
+      // Keyed by the encounter: the page number belongs to one encounter's list.
+      component: <EncounterDevicesTab key={selectedEncounterId} />,
       shortcutId: "devices",
     },
     consents: {

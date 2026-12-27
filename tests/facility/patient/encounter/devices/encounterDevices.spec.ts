@@ -10,7 +10,10 @@ import {
   getDeviceViaApi,
   patientName,
 } from "tests/helper/devices";
-import { setEncounterStatus } from "tests/helper/encounter";
+import {
+  createTestEncounter,
+  setEncounterStatus,
+} from "tests/helper/encounter";
 import { createDevice } from "tests/helper/facilitySeed";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
@@ -23,6 +26,9 @@ import { expect, test, type Page } from "tests/test";
  * devices have no managing department, so the fixture users of the
  * Administration department (admin, care-staff) can see them.
  */
+
+/** The number of devices the tab shows on a page. */
+const PAGE_SIZE = 14;
 
 const uniqueDeviceName = (label: string) =>
   `Enc Device ${label} ${faker.string.alphanumeric(8)}`;
@@ -38,6 +44,11 @@ const associateSheet = (page: Page) =>
 
 const isAssociateRequest = (deviceId: string) => (url: URL) =>
   url.pathname.endsWith(`/device/${deviceId}/associate_encounter/`);
+
+/** The request for the devices linked to one encounter. */
+const isDeviceListOf = (encounterId: string) => (url: URL) =>
+  url.pathname.endsWith("/device/") &&
+  url.searchParams.get("current_encounter") === encounterId;
 
 /** Opens the Associate device sheet and picks the device by its name. */
 async function pickDeviceInSheet(page: Page, name: string) {
@@ -73,6 +84,26 @@ async function openDevicesTab(
     page.getByText("No devices available").or(page.getByRole("table")),
   ).toBeVisible();
 }
+
+/** Picks the patient's only other encounter in Encounter History. */
+async function pickOtherEncounter(page: Page) {
+  await page.getByRole("button", { name: /^Encounter History/ }).click();
+  const history = page.getByRole("dialog", {
+    name: "Encounter History",
+    exact: true,
+  });
+  // Each card renders twice, for wide and narrow screens; only one shows.
+  await history
+    .locator('button[aria-pressed="false"]')
+    .filter({ visible: true })
+    .click();
+  await expect(history).toBeHidden();
+}
+
+const backToCurrentEncounter = (page: Page) =>
+  page
+    .getByRole("button", { name: "Back to current encounter", exact: true })
+    .click();
 
 test.describe("Encounter devices", () => {
   test.use({ storageState: "tests/.auth/user.json" });
@@ -362,6 +393,118 @@ test.describe("Encounter devices", () => {
         .fill(deleted.registered_name);
       await expect(page.getByText("No devices found")).toBeVisible();
       await expect(page.getByRole("option")).toHaveCount(0);
+    });
+  });
+
+  test("switching encounters lists the devices of the selected one", async ({
+    page,
+    request,
+  }) => {
+    const { patientId, encounterId: otherId } =
+      await createQuestionnaireEncounter(facilityId);
+    const currentId = await createTestEncounter(facilityId, patientId);
+    const [currentDevice, otherDevice] = await Promise.all([
+      createDevice(request, facilityId, {
+        registeredName: uniqueDeviceName("current"),
+      }),
+      createDevice(request, facilityId, {
+        registeredName: uniqueDeviceName("other"),
+      }),
+    ]);
+    await Promise.all([
+      associateDeviceToEncounterViaApi(facilityId, currentDevice.id, currentId),
+      associateDeviceToEncounterViaApi(facilityId, otherDevice.id, otherId),
+    ]);
+    const currentRow = deviceRow(page, currentDevice.registered_name);
+    const otherRow = deviceRow(page, otherDevice.registered_name);
+
+    await openDevicesTab(page, facilityId, {
+      patientId,
+      encounterId: currentId,
+    });
+    await expect(currentRow).toHaveCount(1);
+
+    await test.step("The other encounter does not show the current one's device, even while its list loads", async () => {
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        isDeviceListOf(otherId),
+        async (route) => {
+          await released;
+          await route.continue();
+        },
+        { times: 1 },
+      );
+      const requested = page.waitForRequest((req) =>
+        isDeviceListOf(otherId)(new URL(req.url())),
+      );
+      try {
+        await pickOtherEncounter(page);
+        await requested;
+        await expect(currentRow).toHaveCount(0);
+      } finally {
+        release();
+      }
+      await expect(otherRow).toHaveCount(1);
+      await expect(currentRow).toHaveCount(0);
+    });
+
+    await test.step("Back on the current encounter, only its own device can be unlinked", async () => {
+      await backToCurrentEncounter(page);
+      await expect(
+        currentRow.getByRole("button", { name: "Disassociate" }),
+      ).toBeVisible();
+      await expect(otherRow).toHaveCount(0);
+    });
+  });
+
+  test("switching encounters starts at the first page of devices", async ({
+    page,
+    request,
+  }) => {
+    const { patientId, encounterId: otherId } =
+      await createQuestionnaireEncounter(facilityId);
+    const currentId = await createTestEncounter(facilityId, patientId);
+    const prefix = uniqueDeviceName("page");
+    const [otherDevice, ...currentDevices] = await Promise.all([
+      createDevice(request, facilityId, {
+        registeredName: uniqueDeviceName("other"),
+      }),
+      ...Array.from({ length: PAGE_SIZE + 1 }, (_, index) =>
+        createDevice(request, facilityId, {
+          registeredName: `${prefix} ${index + 1}`,
+        }),
+      ),
+    ]);
+    await Promise.all([
+      associateDeviceToEncounterViaApi(facilityId, otherDevice.id, otherId),
+      ...currentDevices.map((device) =>
+        associateDeviceToEncounterViaApi(facilityId, device.id, currentId),
+      ),
+    ]);
+    const currentRows = deviceRow(page, prefix);
+    const otherRow = deviceRow(page, otherDevice.registered_name);
+
+    await test.step("Look at both encounters, so switching reloads neither", async () => {
+      await openDevicesTab(page, facilityId, {
+        patientId,
+        encounterId: currentId,
+      });
+      await expect(currentRows).toHaveCount(PAGE_SIZE);
+      await pickOtherEncounter(page);
+      await expect(otherRow).toHaveCount(1);
+      await backToCurrentEncounter(page);
+      await expect(currentRows).toHaveCount(PAGE_SIZE);
+    });
+
+    await test.step("The second page of one encounter does not carry over to the other", async () => {
+      await page.getByRole("button", { name: "Go to page 2" }).click();
+      await expect(currentRows).toHaveCount(1);
+      await pickOtherEncounter(page);
+      await expect(otherRow).toHaveCount(1);
+      await expect(currentRows).toHaveCount(0);
     });
   });
 });
