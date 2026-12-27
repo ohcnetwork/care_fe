@@ -344,6 +344,7 @@ export function ResourceCategoryList<
       queryKey: [
         "resourceCategories",
         facilityId,
+        resourceType,
         categorySlug,
         qParams.searchCategory,
         qParams.page || 1,
