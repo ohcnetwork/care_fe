@@ -237,6 +237,19 @@ function ItemTable({ rows, highlightKey, onChange, onRemove }: Props) {
               <TableCell className="py-2 whitespace-normal">
                 {lots === undefined ? (
                   <Skeleton className="h-9 w-full" />
+                ) : lots.length === 1 ? (
+                  // One lot: nothing to choose, so it's stated, not a select.
+                  <div className="flex h-9 items-center gap-2 text-sm">
+                    <span className="sr-only">{t("lot")}: </span>
+                    <span className="truncate font-medium">
+                      {lotLabel(lots[0], t)}
+                    </span>
+                    <Badge variant="primary" className="shrink-0">
+                      {t("dispense_available_quantity", {
+                        quantity: formatQuantity(lots[0].net_content),
+                      })}
+                    </Badge>
+                  </div>
                 ) : lots.length > 0 ? (
                   <Select
                     value={item.lot}
@@ -398,6 +411,12 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
 
               {lots === undefined ? (
                 <Skeleton className="mt-1 h-5 w-40" />
+              ) : lots.length === 1 ? (
+                // One lot: nothing to choose, so it's stated, not a picker.
+                <p className="flex min-h-11 items-center text-sm text-muted-foreground">
+                  <span className="sr-only">{t("lot")}: </span>
+                  {allocationSummary(row, t)}
+                </p>
               ) : (
                 hasStock && (
                   <button
