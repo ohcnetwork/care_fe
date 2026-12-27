@@ -379,7 +379,10 @@ export function AccountList({
                     {headerLabel(t("tags_proper"))}
                   </TableHead>
                   <TableHead
-                    className={cn(headCell, "w-36 text-right @7xl:w-40")}
+                    className={cn(
+                      headCell,
+                      "w-36 border-l border-border text-right @7xl:w-40",
+                    )}
                   >
                     {headerLabel(t("billable"))}
                   </TableHead>
@@ -496,7 +499,10 @@ export function AccountList({
                         />
                       </TableCell>
                       <TableCell
-                        className={cn(bodyCell, "text-right align-middle")}
+                        className={cn(
+                          bodyCell,
+                          "border-l border-border text-right align-middle",
+                        )}
                       >
                         <span
                           className={cn(
