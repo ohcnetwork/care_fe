@@ -1,6 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, PlusIcon } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronDown,
+  ChevronRight,
+  PlusIcon,
+} from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 
@@ -306,7 +311,10 @@ export function AccountList({
     } as const;
   };
 
-  const renderTags = (account: AccountRead) => (
+  const renderTags = (
+    account: AccountRead,
+    { className }: { className?: string } = {},
+  ) => (
     <TagAssignmentSheet
       entityType="account"
       entityId={account.id}
@@ -318,7 +326,9 @@ export function AccountList({
         });
       }}
       patientId={account.patient.id}
-      trigger={<AccountTagsTrigger tags={account.tags ?? []} />}
+      trigger={
+        <AccountTagsTrigger tags={account.tags ?? []} className={className} />
+      }
     />
   );
 
@@ -421,7 +431,7 @@ export function AccountList({
         ) : isMobile ? (
           <div className="@container">
             <ul
-              className="grid gap-3 @2xl:grid-cols-2"
+              className="grid grid-cols-1 gap-3 @2xl:grid-cols-2"
               aria-label={t("accounts")}
             >
               {accounts.map((account: AccountRead) => {
@@ -446,72 +456,92 @@ export function AccountList({
                           />
                         </div>
                       )}
+                      {/* Two pairs, each line beside its amount: the name
+                          and the balance, then the patient and account
+                          status beside what the balance is. */}
                       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        {/* The name is the link to the account; its click
-                          area covers the whole card. */}
-                        <Link
-                          to="/facility/$facilityId/billing/account/$accountId"
-                          params={{ facilityId, accountId: account.id }}
-                          className="text-base font-semibold wrap-break-word after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
-                        >
-                          {account.name}
-                        </Link>
-                        {!hidePatientName && (
-                          <span className="text-sm wrap-break-word text-muted-foreground">
-                            {account.patient.name}
+                        <div className="flex items-baseline justify-between gap-3">
+                          {/* The name is the link to the account; its click
+                              area covers the whole card. */}
+                          <Link
+                            to="/facility/$facilityId/billing/account/$accountId"
+                            params={{ facilityId, accountId: account.id }}
+                            title={account.name}
+                            className="line-clamp-2 min-w-0 text-base font-semibold wrap-break-word after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                          >
+                            {account.name}
+                          </Link>
+                          <span
+                            className={cn(
+                              "shrink-0 text-base whitespace-nowrap tabular-nums",
+                              isPositive(balance) || isNegative(balance)
+                                ? "font-semibold text-foreground"
+                                : "text-muted-foreground",
+                            )}
+                          >
+                            <MonetaryDisplay amount={balance} />
                           </span>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end text-right">
-                        <span
-                          className={cn(
-                            "text-base whitespace-nowrap tabular-nums",
-                            isPositive(balance) || isNegative(balance)
-                              ? "font-semibold text-foreground"
-                              : "text-muted-foreground",
-                          )}
-                        >
-                          <MonetaryDisplay amount={balance} />
-                        </span>
-                        <span className="text-sm text-muted-foreground">
-                          {isNegative(balance)
-                            ? t("paid_in_excess")
-                            : t("balance")}
-                        </span>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            {!hidePatientName && (
+                              <span
+                                className="min-w-0 truncate"
+                                title={account.patient.name}
+                              >
+                                {account.patient.name}
+                              </span>
+                            )}
+                            <span className="inline-flex shrink-0 items-center gap-1">
+                              <Indicator
+                                variant="outlined"
+                                size="sm"
+                                tone={statusTone}
+                              />
+                              {t(account.status)}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-right">
+                            {isNegative(balance)
+                              ? t("paid_in_excess")
+                              : t("balance")}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {/* One line when it fits; the billable amount sits under
+                        the balance and wraps to its own line on narrow
+                        cards. */}
+                    <div className="mt-2.5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
                       {billingStatusBadge}
-                      <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-                        <Indicator
-                          variant="outlined"
-                          size="sm"
-                          tone={statusTone}
+                      <span className="inline-flex flex-wrap items-center gap-x-1">
+                        <CalendarDays
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0"
                         />
-                        {t(account.status)}
+                        <span className="sr-only">{t("period")}:</span>
+                        <span className="whitespace-nowrap">{periodStart}</span>
+                        <span className="whitespace-nowrap">– {periodEnd}</span>
                       </span>
-                    </div>
-                    <dl className="mt-2 mb-3 flex flex-col gap-0.5 text-sm text-muted-foreground">
-                      <div className="flex flex-wrap gap-x-1">
-                        <dt>{t("period")}:</dt>
-                        <dd>
-                          {periodStart} – {periodEnd}
-                        </dd>
-                      </div>
-                      <div className="flex flex-wrap gap-x-1">
-                        <dt>{t("billable")}:</dt>
-                        <dd className="whitespace-nowrap tabular-nums">
+                      <span className="ml-auto inline-flex gap-x-1 whitespace-nowrap">
+                        {t("billable")}
+                        <span className="tabular-nums text-foreground">
                           <MonetaryDisplay
                             amount={account.total_billable_charge_items}
                           />
-                        </dd>
-                      </div>
-                    </dl>
-                    {/* Positioned after the card's link, so it paints above
-                        the link's overlay and the tags open on their own. No
-                        z-index, so it stays under the sticky page header. */}
-                    <div className="relative mt-auto border-t pt-3">
-                      {renderTags(account)}
+                        </span>
+                      </span>
+                    </div>
+                    {/* The tags are the card's footer, edge to edge, rather
+                        than a field boxed inside the card. Positioned after
+                        the card's link, so it paints above the link's
+                        overlay and the tags open on their own; no z-index,
+                        so it stays under the sticky page header. */}
+                    <div className="relative -mx-3 mt-auto -mb-3 border-t">
+                      {renderTags(account, {
+                        className:
+                          "h-auto min-h-11 rounded-none rounded-b-lg border-0 bg-transparent px-3 py-1.5 shadow-none md:h-auto md:min-h-11 md:px-3",
+                      })}
                     </div>
                   </li>
                 );
