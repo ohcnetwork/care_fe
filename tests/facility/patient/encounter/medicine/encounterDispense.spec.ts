@@ -115,33 +115,34 @@ test.describe("Dispense from an encounter", () => {
     return panel;
   }
 
-  /** Picks a location in the "Select Location" dialog, searching for it. */
-  async function selectLocation(page: Page, location: Dispensary) {
-    const picker = page.getByRole("dialog", { name: "Select Location" });
-    await expect(picker).toBeVisible();
-    await picker.getByRole("combobox").fill(location.name);
-    await picker.getByRole("option", { name: location.name }).click();
-    await expect(picker).toBeHidden();
+  /** Picks a location from a location list, searching for it. Selecting a
+   *  row picks it; there is no separate Select button. */
+  async function selectLocation(scope: Page | Locator, location: Dispensary) {
+    await scope
+      .getByRole("searchbox", { name: "Search locations" })
+      .fill(location.name);
+    await scope.getByRole("option", { name: location.name }).click();
   }
 
-  /** Opens the Dispense drawer at the location from Dispense History. */
+  /** The drawer's location chip, which opens the location list. */
+  function locationChip(drawer: Locator, location: Dispensary) {
+    return drawer.getByRole("button", { name: `Location: ${location.name}` });
+  }
+
+  /** Opens the Dispense drawer from Dispense History and picks the location
+   *  in it (the drawer asks first when it has none to offer). */
   async function openDrawer(page: Page, panel: Locator, location: Dispensary) {
     await panel.getByRole("button", { name: "Dispense", exact: true }).click();
-    await selectLocation(page, location);
     const drawer = page.getByRole("dialog", { name: "Dispense" });
-    await expect(
-      drawer.getByRole("button", {
-        name: `Selected Location ${location.name}`,
-      }),
-    ).toBeVisible();
+    await selectLocation(drawer, location);
+    await expect(locationChip(drawer, location)).toBeVisible();
     return drawer;
   }
 
-  /** Adds a product to the drawer from Add Item. */
+  /** Adds a product from the add field, which is the search itself. */
   async function addItem(page: Page, drawer: Locator, medicine: SeededStock) {
-    await drawer.getByRole("combobox").filter({ hasText: "Add Item" }).click();
-    await page
-      .getByPlaceholder("Search Product Knowledge")
+    await drawer
+      .getByRole("combobox", { name: "Add Item" })
       .fill(medicine.productKnowledge.name);
     await page
       .getByRole("option", { name: medicine.productKnowledge.name })
@@ -149,6 +150,10 @@ test.describe("Dispense from an encounter", () => {
     return drawer
       .getByRole("row")
       .filter({ hasText: medicine.productKnowledge.name });
+  }
+
+  function dispenseButton(drawer: Locator) {
+    return drawer.getByRole("button", { name: /^Dispense \d+ items?$/ });
   }
 
   /** The order cards of Dispense History, each with its View Order link. */
@@ -176,11 +181,9 @@ test.describe("Dispense from an encounter", () => {
             const panel = await openDispenseHistory(page);
             const drawer = await openDrawer(page, panel, dispensary);
             const row = await addItem(page, drawer, medicine);
-            // The quantity shows once the lot is picked.
+            // An added item starts at 1, from the lot that expires first.
             await expect(row.getByRole("spinbutton")).toHaveValue("1");
-            await drawer
-              .getByRole("button", { name: /^Confirm Dispense/ })
-              .click();
+            await dispenseButton(drawer).click();
             return { panel, drawer };
           });
 
@@ -188,13 +191,14 @@ test.describe("Dispense from an encounter", () => {
           // Only a pharmacist may complete the order; the items are dispensed.
           const toasts = page.locator("li[data-sonner-toast]");
           await expect(
-            toasts.filter({ hasText: "Items dispensed successfully" }),
+            drawer.getByText("Items dispensed successfully"),
           ).toBeVisible();
           await expect(
             toasts.filter({
               hasText: "You do not have permission to update dispense order",
             }),
           ).toBeVisible();
+          await drawer.getByRole("button", { name: "Done" }).click();
           await expect(drawer).toBeHidden();
         });
 
@@ -235,10 +239,8 @@ test.describe("Dispense from an encounter", () => {
     const panel = await openDispenseHistory(page);
     const drawer = await openDrawer(page, panel, dispensary);
     const row = await addItem(page, drawer, medicine);
-    const locationButton = drawer.getByRole("button", {
-      name: /^Selected Location /,
-    });
-    const warning = page.getByRole("dialog", { name: "Change Location?" });
+    const locationButton = locationChip(drawer, dispensary);
+    const warning = page.getByRole("alertdialog", { name: "Change Location?" });
 
     await test.step("Stay here keeps the items", async () => {
       await locationButton.click();
@@ -248,17 +250,17 @@ test.describe("Dispense from an encounter", () => {
       await warning.getByRole("button", { name: "Stay here" }).click();
       await expect(warning).toBeHidden();
       await expect(row).toBeVisible();
-      await expect(locationButton).toHaveText(
-        `Selected Location${dispensary.name}`,
-      );
+      await expect(locationButton).toBeVisible();
     });
 
     await test.step("Discard & Switch empties the list at the new location", async () => {
       await locationButton.click();
       await warning.getByRole("button", { name: "Discard & Switch" }).click();
       await selectLocation(page, other);
-      await expect(locationButton).toHaveText(`Selected Location${other.name}`);
-      await expect(drawer.getByText("No items added yet")).toBeVisible();
+      await expect(locationChip(drawer, other)).toBeVisible();
+      await expect(
+        drawer.getByText("Search for an item to add it."),
+      ).toBeVisible();
       await expect(row).toHaveCount(0);
     });
 
@@ -283,55 +285,120 @@ test.describe("Dispense from an encounter", () => {
 
     const panel = await openDispenseHistory(page);
     const drawer = await openDrawer(page, panel, dispensary);
-    const toasts = page.locator("li[data-sonner-toast]");
-    const confirm = drawer.getByRole("button", { name: /^Confirm Dispense/ });
+    const confirm = dispenseButton(drawer);
 
-    await test.step("More than the lot holds is refused", async () => {
+    await test.step("More than the lot holds is flagged in the row", async () => {
       const row = await addItem(page, drawer, medicine);
-      await row.getByRole("spinbutton").fill("2");
-      await confirm.click();
-      await expect(
-        toasts.filter({
-          hasText: `Quantity for ${medicine.productKnowledge.name} (Lot: ${medicine.lotNumber}) selected exceeds available stock. Requested: 2, Available: 1`,
-        }),
-      ).toBeVisible();
-      await expect(drawer).toBeVisible();
-      await row.getByRole("spinbutton").fill("1");
+      const quantity = row.getByRole("spinbutton");
+      await quantity.fill("2");
+      await expect(row.getByText("Only 1 available")).toBeVisible();
+      await expect(quantity).toHaveAttribute("aria-invalid", "true");
+      await expect(confirm).toBeDisabled();
+      await quantity.fill("1");
+      await expect(confirm).toBeEnabled();
     });
 
-    await test.step("An item with no stock here is refused", async () => {
-      const row = await addItem(page, drawer, elsewhere);
-      await expect(row.getByText("No Stock Available")).toBeVisible();
-      await expect(
-        row.getByText(
-          "Remove this item to dispense other items from the list.",
-        ),
-      ).toBeVisible();
-      await confirm.click();
-      await expect(
-        toasts.filter({
-          hasText: `Selected items: ${elsewhere.productKnowledge.name} are not in stock`,
-        }),
-      ).toBeVisible();
-      await expect(drawer).toBeVisible();
-      await expect(orderLinks(panel)).toHaveCount(0);
-      expect(await stockOf(medicine)).toBe(1);
-    });
-
-    await test.step("Without it, the rest is dispensed", async () => {
-      await expect(drawer.getByRole("spinbutton")).toHaveValue("1");
+    await test.step("An item with no stock here can't be added", async () => {
       await drawer
-        .getByRole("button", {
-          name: `Remove item ${elsewhere.productKnowledge.name}`,
-        })
-        .click();
+        .getByRole("combobox", { name: "Add Item" })
+        .fill(elsewhere.productKnowledge.name);
+      const option = page.getByRole("option", {
+        name: elsewhere.productKnowledge.name,
+      });
+      await expect(option).toContainText("Out of stock here");
+      await expect(option).toHaveAttribute("aria-disabled", "true");
+      // Escape closes the list, not the drawer.
+      await page.keyboard.press("Escape");
+      await expect(option).toBeHidden();
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      await expect(
+        drawer.getByRole("row").filter({
+          hasText: elsewhere.productKnowledge.name,
+        }),
+      ).toHaveCount(0);
+    });
+
+    await test.step("The rest is dispensed", async () => {
       await confirm.click();
       await expect(
-        toasts.filter({ hasText: "Items dispensed successfully" }),
+        drawer.getByText("Items dispensed successfully"),
       ).toBeVisible();
+      await drawer.getByRole("button", { name: "Done" }).click();
+      await expect(drawer).toBeHidden();
       await expect(orderLinks(panel)).toHaveCount(1);
       expect(await stockOf(medicine)).toBe(0);
       expect(await stockOf(elsewhere)).toBe(1);
+    });
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 375, height: 812 } });
+
+    test("items are added from the search drawer and counted with the stepper, with no keyboard", async ({
+      page,
+      request,
+    }) => {
+      const dispensary = await createDispensary(request, facilityId);
+      const medicine = await seedStock({
+        locationId: dispensary.id,
+        productType: "medication",
+        quantity: 5,
+      });
+
+      const panel = await openDispenseHistory(page);
+      const drawer = await openDrawer(page, panel, dispensary);
+      const card = drawer
+        .getByRole("listitem")
+        .filter({ hasText: medicine.productKnowledge.name });
+
+      await test.step("Add the item from the search drawer", async () => {
+        await drawer.getByRole("combobox", { name: "Add Item" }).click();
+        const search = page.getByRole("dialog", { name: "Add Item" });
+        await search
+          .getByPlaceholder("Search Product Knowledge")
+          .fill(medicine.productKnowledge.name);
+        const option = search.getByRole("option", {
+          name: medicine.productKnowledge.name,
+        });
+        await expect(option).toContainText("5 available");
+        await option.click();
+        await expect(search).toBeHidden();
+        await expect(card).toBeVisible();
+        // Adding opens no keyboard: no text field takes the focus.
+        expect(
+          await page.evaluate(() =>
+            ["INPUT", "TEXTAREA"].includes(
+              document.activeElement?.tagName ?? "",
+            ),
+          ),
+        ).toBe(false);
+      });
+
+      await test.step("The stepper and the quantity drawer set the quantity", async () => {
+        await card.getByRole("button", { name: "Increase quantity" }).click();
+        await card.getByRole("button", { name: "Quantity: 2" }).click();
+        const picker = page.getByRole("dialog", { name: "Quantity" });
+        await expect(picker).toContainText(medicine.productKnowledge.name);
+        const input = picker.getByRole("spinbutton", { name: "Quantity" });
+        await input.fill("6");
+        await expect(picker.getByText("Only 5 available")).toBeVisible();
+        await input.fill("3");
+        await picker.getByRole("button", { name: "Done" }).click();
+        await expect(picker).toBeHidden();
+        await expect(
+          card.getByRole("button", { name: "Quantity: 3" }),
+        ).toBeVisible();
+      });
+
+      await test.step("Dispense", async () => {
+        await dispenseButton(drawer).click();
+        await expect(
+          drawer.getByText("Items dispensed successfully"),
+        ).toBeVisible();
+        await drawer.getByRole("button", { name: "Done" }).click();
+        await expect(drawer).toBeHidden();
+        expect(await stockOf(medicine)).toBe(2);
+      });
     });
   });
 
