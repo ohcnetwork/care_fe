@@ -5,6 +5,7 @@ import { Star } from "lucide-react";
 import {
   type KeyboardEvent,
   type ReactNode,
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -82,6 +83,8 @@ interface Props {
   onAdd: (productKnowledge: ProductKnowledgeBase) => void;
   /** Desktop: open the list on mount (nothing is added yet). */
   autoOpen?: boolean;
+  /** Mobile: show the search in place instead of an add button that opens it. */
+  inline?: boolean;
   disabled?: boolean;
 }
 
@@ -101,7 +104,19 @@ function favoriteItems(
 
 export function DispenseItemSearch(props: Props) {
   const isMobile = useBreakpoints({ default: true, md: false });
-  return isMobile ? <MobileSearch {...props} /> : <InlineSearch {...props} />;
+  if (!isMobile) return <InlineSearch {...props} />;
+  if (props.inline) {
+    return (
+      <SearchContent
+        facilityId={props.facilityId}
+        locationId={props.locationId}
+        addedIds={props.addedIds}
+        onAdd={props.onAdd}
+        isMobile
+      />
+    );
+  }
+  return <MobileSearch {...props} />;
 }
 
 function MobileSearch({ disabled, onAdd, ...props }: Props) {
@@ -143,6 +158,15 @@ function InlineSearch({ autoOpen = false, disabled, onAdd, ...props }: Props) {
   useLayoutEffect(() => {
     inputRef.current?.setAttribute("aria-expanded", String(open));
   }, [open]);
+
+  // The list is open and ready, so the field takes focus to type or arrow through it.
+  useEffect(() => {
+    if (!autoOpen || disabled) return;
+    const frame = requestAnimationFrame(() =>
+      inputRef.current?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [autoOpen, disabled]);
 
   const within = (target: EventTarget | null) =>
     target instanceof Node &&
@@ -229,7 +253,7 @@ function SearchContent({
   inputRef,
   split,
   isMobile = false,
-}: Omit<Props, "autoOpen" | "disabled"> & {
+}: Omit<Props, "autoOpen" | "inline" | "disabled"> & {
   onSearchChange?: (search: string) => void;
   inputRef?: React.Ref<HTMLInputElement>;
   isMobile?: boolean;

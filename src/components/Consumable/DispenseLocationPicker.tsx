@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -383,6 +383,17 @@ export function DispenseLocationChip({
   const { t } = useTranslation();
   const isMobile = useBreakpoints({ default: true, md: false });
   const path = getLocationPath(location, " › ");
+  // After a pick, focus goes on to the item search, not back to the chip.
+  const pickedRef = useRef(false);
+  const finalFocus = () => {
+    const restore = !pickedRef.current;
+    pickedRef.current = false;
+    return restore;
+  };
+  const onSelect = (next: LocationRead) => {
+    pickedRef.current = true;
+    listProps.onSelect(next);
+  };
 
   const chipProps = {
     type: "button",
@@ -402,6 +413,7 @@ export function DispenseLocationChip({
   const list = (
     <DispenseLocationList
       {...listProps}
+      onSelect={onSelect}
       current={location}
       inDrawer={isMobile}
     />
@@ -415,7 +427,7 @@ export function DispenseLocationChip({
           aria-haspopup="dialog"
           onClick={() => onOpenChange(true)}
         />
-        <DrawerContent height="fixed">
+        <DrawerContent height="fixed" finalFocus={finalFocus}>
           <DrawerHeader showCloseButton className={drawerListHeader}>
             <DrawerTitle>{t("select_location")}</DrawerTitle>
           </DrawerHeader>
@@ -432,6 +444,7 @@ export function DispenseLocationChip({
       </PopoverTrigger>
       <PopoverContent
         align="start"
+        finalFocus={finalFocus}
         className="flex max-h-(--available-height) w-96 flex-col gap-0 overflow-clip p-0"
       >
         {list}

@@ -352,6 +352,21 @@ export default function DispenseDrawer({
               />
             </div>
           )
+        ) : isMobile && items.length === 0 ? (
+          // Nothing added yet: the search is the screen, so the first item is one tap.
+          <div className="flex min-h-0 w-full flex-1 flex-col">
+            <DrawerDescription className="px-4 pt-3 text-left">
+              {t("dispense_empty_hint")}
+            </DrawerDescription>
+            <DispenseItemSearch
+              key={location.id}
+              facilityId={facilityId}
+              locationId={location.id}
+              addedIds={addedIds}
+              onAdd={addItem}
+              inline
+            />
+          </div>
         ) : (
           <>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -381,6 +396,7 @@ export default function DispenseDrawer({
                 )}
                 {!isMobile && (
                   <DispenseItemSearch
+                    key={location.id}
                     facilityId={facilityId}
                     locationId={location.id}
                     addedIds={addedIds}
@@ -391,7 +407,7 @@ export default function DispenseDrawer({
                 )}
               </div>
             </div>
-            {(isMobile || items.length > 0) && (
+            {items.length > 0 && (
               <DrawerFooter className="max-w-none p-3 md:p-4">
                 <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 md:flex-row md:items-center">
                   {isMobile && (

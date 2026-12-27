@@ -316,6 +316,10 @@ test.describe("Dispense from an encounter", () => {
       await page.getByRole("option", { name: dispensary.name }).click();
       await page.getByRole("option", { name: "Use this location" }).click();
       await expect(locationChip(drawer, dispensary)).toBeVisible();
+      // Focus goes straight on to adding items there.
+      await expect(
+        drawer.getByRole("combobox", { name: "Add Item" }),
+      ).toBeFocused();
     });
   });
 
@@ -432,7 +436,7 @@ test.describe("Dispense from an encounter", () => {
   test.describe("on a phone", () => {
     test.use({ viewport: { width: 375, height: 812 } });
 
-    test("items are added from the search drawer and counted with the stepper, with no keyboard", async ({
+    test("items are added from the search and counted with the stepper, with no keyboard", async ({
       page,
       request,
     }) => {
@@ -442,34 +446,58 @@ test.describe("Dispense from an encounter", () => {
         productType: "medication",
         quantity: 5,
       });
+      const second = await seedStock({
+        locationId: dispensary.id,
+        productType: "medication",
+        quantity: 4,
+      });
 
       const panel = await openDispenseHistory(page);
       const drawer = await openDrawer(page, panel, dispensary);
       const card = drawer
         .getByRole("listitem")
         .filter({ hasText: medicine.productKnowledge.name });
+      const typing = () =>
+        page.evaluate(() =>
+          ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName ?? ""),
+        );
 
-      await test.step("Add the item from the search drawer", async () => {
-        await drawer.getByRole("combobox", { name: "Add Item" }).click();
-        const search = page.getByRole("dialog", { name: "Add Item" });
-        await search
-          .getByPlaceholder("Search Product Knowledge")
-          .fill(medicine.productKnowledge.name);
-        const option = search.getByRole("option", {
+      await test.step("With nothing added, the search is already on screen", async () => {
+        const search = drawer.getByPlaceholder("Search Product Knowledge");
+        await expect(search).toBeVisible();
+        // It waits for a tap: no keyboard opens by itself.
+        expect(await typing()).toBe(false);
+        await search.fill(medicine.productKnowledge.name);
+        const option = drawer.getByRole("option", {
           name: medicine.productKnowledge.name,
         });
         await expect(option).toContainText("5 available");
         await option.click();
-        await expect(search).toBeHidden();
         await expect(card).toBeVisible();
-        // Adding opens no keyboard: no text field takes the focus.
-        expect(
-          await page.evaluate(() =>
-            ["INPUT", "TEXTAREA"].includes(
-              document.activeElement?.tagName ?? "",
-            ),
-          ),
-        ).toBe(false);
+        expect(await typing()).toBe(false);
+      });
+
+      await test.step("Later items come from the add bar's search drawer", async () => {
+        await drawer.getByRole("combobox", { name: "Add Item" }).click();
+        const search = page.getByRole("dialog", { name: "Add Item" });
+        await search
+          .getByPlaceholder("Search Product Knowledge")
+          .fill(second.productKnowledge.name);
+        await search
+          .getByRole("option", { name: second.productKnowledge.name })
+          .click();
+        await expect(search).toBeHidden();
+        await expect(
+          drawer
+            .getByRole("listitem")
+            .filter({ hasText: second.productKnowledge.name }),
+        ).toBeVisible();
+        expect(await typing()).toBe(false);
+        await drawer
+          .getByRole("listitem")
+          .filter({ hasText: second.productKnowledge.name })
+          .getByRole("button", { name: /^Remove/ })
+          .click();
       });
 
       await test.step("The stepper and the quantity drawer set the quantity", async () => {
