@@ -1886,6 +1886,8 @@
   "dispense_medicines": "Dispense Medicines",
   "dispense_n_items_one": "{{count}} item",
   "dispense_n_items_other": "{{count}} items",
+  "dispense_n_lots_one": "{{count}} lot",
+  "dispense_n_lots_other": "{{count}} lots",
   "dispense_no_prescription": "This medicine was dispensed directly and is not linked to a prescription.",
   "dispense_not_completed": "Dispense not completed",
   "dispense_now": "Dispense Now",

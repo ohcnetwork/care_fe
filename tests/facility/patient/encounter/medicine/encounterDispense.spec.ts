@@ -345,6 +345,17 @@ test.describe("Dispense from an encounter", () => {
 
     await test.step("More than the lot holds is flagged in the row", async () => {
       const row = await addItem(page, drawer, medicine);
+      const lot = row.getByRole("combobox", {
+        name: `Lot: ${medicine.productKnowledge.name}`,
+      });
+      await expect(lot).toContainText(medicine.lotNumber);
+      await expect(lot).toContainText("1 available");
+      await lot.click();
+      const option = page.getByRole("option", { name: medicine.lotNumber });
+      await expect(option).toContainText("1 tablets");
+      await expect(option).toContainText("Exp:");
+      await option.click();
+      await expect(lot).not.toContainText("Auto");
       const quantity = row.getByRole("spinbutton");
       await quantity.fill("2");
       await expect(row.getByText("Only 1 available")).toBeVisible();
