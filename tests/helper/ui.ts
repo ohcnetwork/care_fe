@@ -520,7 +520,8 @@ export async function expectToast(
   options: { timeout?: number } = {},
 ) {
   const toaster = page.locator(".toaster.group");
-  await expect(toaster.getByText(text)).toBeVisible(options);
+  // A repeated action can show the same toast twice.
+  await expect(toaster.getByText(text).first()).toBeVisible(options);
 }
 
 /**
