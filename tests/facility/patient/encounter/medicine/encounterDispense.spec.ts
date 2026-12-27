@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { apiRequest } from "tests/helper/api";
+import { createResourceCategory } from "tests/helper/billing";
 import {
   createTestEncounter,
   setEncounterStatus,
@@ -329,6 +330,52 @@ test.describe("Dispense from an encounter", () => {
       expect(await stockOf(medicine)).toBe(0);
       expect(await stockOf(elsewhere)).toBe(1);
     });
+  });
+
+  test("a category lists its items without typing, and All goes back to the search", async ({
+    page,
+    request,
+  }) => {
+    const dispensary = await createDispensary(request, facilityId);
+    const category = await createResourceCategory(facilityId, {
+      title: `E2E Category ${faker.string.alphanumeric(8)}`,
+      resourceType: "product_knowledge",
+    });
+    const inCategory = await seedStock({
+      locationId: dispensary.id,
+      productType: "medication",
+      quantity: 2,
+      category: category.slug,
+    });
+
+    const panel = await openDispenseHistory(page);
+    const drawer = await openDrawer(page, panel, dispensary);
+    await drawer.getByRole("combobox", { name: "Add Item" }).click();
+    const filter = page.getByRole("group", { name: "Filter by category" });
+    await expect(filter.getByRole("button", { name: "All" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await filter.getByRole("button", { name: category.title }).click();
+    const option = page.getByRole("option", {
+      name: inCategory.productKnowledge.name,
+    });
+    await expect(option).toContainText("2 available");
+
+    await filter.getByRole("button", { name: "All" }).click();
+    await expect(option).toBeHidden();
+
+    await filter.getByRole("button", { name: category.title }).click();
+    await option.click();
+    await expect(
+      drawer
+        .getByRole("row")
+        .filter({ hasText: inCategory.productKnowledge.name }),
+    ).toBeVisible();
+    await expect(
+      drawer.getByRole("combobox", { name: "Add Item" }),
+    ).toBeFocused();
   });
 
   test.describe("on a phone", () => {

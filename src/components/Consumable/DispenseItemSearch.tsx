@@ -43,6 +43,7 @@ import {
   popoverListLabel,
 } from "@/components/ui/popover-list-styles";
 import { Spinner } from "@/components/ui/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import {
   AddConditionField,
@@ -57,6 +58,7 @@ import {
 import useBreakpoints from "@/hooks/useBreakpoints";
 
 import { ResourceCategoryResourceType } from "@/types/base/resourceCategory/resourceCategory";
+import resourceCategoryApi from "@/types/base/resourceCategory/resourceCategoryApi";
 import {
   ProductKnowledgeBase,
   ProductKnowledgeStatus,
@@ -216,6 +218,7 @@ function InlineSearch({ autoOpen = false, disabled, onAdd, ...props }: Props) {
 }
 
 const resourceType = ResourceCategoryResourceType.product_knowledge;
+const ALL_CATEGORIES = "__all__";
 
 function SearchContent({
   facilityId,
@@ -239,6 +242,7 @@ function SearchContent({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [category, setCategory] = useState<string>();
   const listRef = useRef<HTMLDivElement>(null);
   const searchLower = search.trim().toLowerCase();
 
@@ -258,17 +262,33 @@ function SearchContent({
     }),
     select: favoriteItems,
   });
+  // Categories narrow the search; they are never the first screen.
+  const { data: categoryResponse } = useQuery({
+    queryKey: ["resourceCategories", facilityId, resourceType, "root"],
+    queryFn: query(resourceCategoryApi.list, {
+      pathParams: { facilityId },
+      queryParams: { resource_type: resourceType, parent: "", limit: 50 },
+    }),
+  });
+  const categories = categoryResponse?.results ?? [];
   const searchQuery = useQuery({
-    queryKey: ["product_knowledge", "dispense", facilityId, searchLower],
+    queryKey: [
+      "product_knowledge",
+      "dispense",
+      facilityId,
+      searchLower,
+      category,
+    ],
     queryFn: query.debounced(productKnowledgeApi.listProductKnowledge, {
       queryParams: {
         facility: facilityId,
         status: ProductKnowledgeStatus.active,
-        alternate_names: searchLower,
+        alternate_names: searchLower || undefined,
+        category,
         limit: 20,
       },
     }),
-    enabled: !!searchLower,
+    enabled: !!searchLower || !!category,
   });
 
   const favouriteMutation = useMutation({
@@ -300,10 +320,10 @@ function SearchContent({
       seen.add(item.id);
       return true;
     });
-  const starredItems = takeUnseen(favourites);
-  const recentItems = takeUnseen(recents);
+  const starredItems = category ? [] : takeUnseen(favourites);
+  const recentItems = category ? [] : takeUnseen(recents);
   const results =
-    searchLower && !searchQuery.isFetching
+    (searchLower || category) && !searchQuery.isFetching
       ? takeUnseen(searchQuery.data?.results ?? [])
       : [];
   const starredIds = new Set(favourites.map(({ id }) => id));
@@ -355,8 +375,36 @@ function SearchContent({
       </CommandGroup>
     );
 
+  const categoryTitle = categories.find(({ slug }) => slug === category)?.title;
+  const categoryFilter = categories.length > 0 && (
+    <div className="shrink-0 overflow-x-auto border-b px-3 py-2">
+      <ToggleGroup
+        variant="outline"
+        size={isMobile ? "lg" : "sm"}
+        spacing={1}
+        aria-label={t("filter_by_category")}
+        value={[category ?? ALL_CATEGORIES]}
+        onValueChange={(values) =>
+          setCategory(
+            values[0] && values[0] !== ALL_CATEGORIES ? values[0] : undefined,
+          )
+        }
+        // Keep focus in the search field on desktop, so arrows and Enter still work.
+        onMouseDown={(event) => !isMobile && event.preventDefault()}
+      >
+        <ToggleGroupItem value={ALL_CATEGORIES}>{t("all")}</ToggleGroupItem>
+        {categories.map(({ slug, title }) => (
+          <ToggleGroupItem key={slug} value={slug}>
+            {title}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
+  );
+
   const body = (
     <>
+      {categoryFilter}
       <CommandList
         ref={listRef}
         className={cn(
@@ -375,13 +423,15 @@ function SearchContent({
         ) : (
           <CommandEmpty>
             <p className="p-4 text-sm text-muted-foreground">
-              {searchLower ? t("no_results_found") : t("type_to_search")}
+              {searchLower || category
+                ? t("no_results_found")
+                : t("type_to_search")}
             </p>
           </CommandEmpty>
         )}
         {group(t("starred"), starredItems)}
         {group(t("recently_used"), recentItems)}
-        {group(t("results"), results)}
+        {group(categoryTitle ?? t("results"), results)}
       </CommandList>
       {!isMobile && (
         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
