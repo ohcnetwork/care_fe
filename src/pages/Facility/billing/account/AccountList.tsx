@@ -1,11 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  CalendarDays,
-  ChevronDown,
-  ChevronRight,
-  PlusIcon,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, PlusIcon } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 
@@ -89,6 +84,17 @@ function formatDate(date?: string) {
     month: "short",
     day: "numeric",
     year: "numeric",
+  });
+}
+
+// For the compact cards: "17/12/26", short enough to share a line with the
+// billing status and the billable amount.
+function formatShortDate(date?: string) {
+  if (!date) return "-";
+  return new Date(date).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
   });
 }
 
@@ -303,6 +309,13 @@ export function AccountList({
       periodEnd: account.service_period?.end
         ? formatDate(account.service_period.end)
         : t("ongoing"),
+      shortPeriod: `${formatShortDate(
+        account.service_period?.start || account.created_date,
+      )} – ${
+        account.service_period?.end
+          ? formatShortDate(account.service_period.end)
+          : t("ongoing")
+      }`,
       billingStatusBadge: (
         <Badge variant={ACCOUNT_BILLING_STATUS_COLORS[account.billing_status]}>
           {t(account.billing_status)}
@@ -435,13 +448,8 @@ export function AccountList({
               aria-label={t("accounts")}
             >
               {accounts.map((account: AccountRead) => {
-                const {
-                  balance,
-                  statusTone,
-                  periodStart,
-                  periodEnd,
-                  billingStatusBadge,
-                } = describeAccount(account);
+                const { balance, statusTone, shortPeriod, billingStatusBadge } =
+                  describeAccount(account);
                 return (
                   <li
                     key={account.id}
@@ -511,17 +519,12 @@ export function AccountList({
                     </div>
                     {/* One line when it fits; the billable amount sits under
                         the balance and wraps to its own line on narrow
-                        cards. */}
+                        cards or with large amounts. */}
                     <div className="mt-2.5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
                       {billingStatusBadge}
-                      <span className="inline-flex flex-wrap items-center gap-x-1">
-                        <CalendarDays
-                          aria-hidden="true"
-                          className="size-3.5 shrink-0"
-                        />
+                      <span className="whitespace-nowrap tabular-nums">
                         <span className="sr-only">{t("period")}:</span>
-                        <span className="whitespace-nowrap">{periodStart}</span>
-                        <span className="whitespace-nowrap">– {periodEnd}</span>
+                        {shortPeriod}
                       </span>
                       <span className="ml-auto inline-flex gap-x-1 whitespace-nowrap">
                         {t("billable")}
