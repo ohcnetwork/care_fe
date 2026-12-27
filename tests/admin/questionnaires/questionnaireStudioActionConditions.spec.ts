@@ -14,7 +14,7 @@ import {
   type StudioQuestion,
   trackQuestionnaireUpdates,
 } from "tests/helper/questionnaireStudio";
-import { expectToast } from "tests/helper/ui";
+import { dismissToasts, expectToast } from "tests/helper/ui";
 import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -212,6 +212,8 @@ test.describe("Questionnaire v2 studio action conditions (admin)", () => {
         await page.getByRole("button", { name: /^Save Changes/ }).click();
         await expectToast(page, problem);
         expect(updates).toHaveLength(0);
+        // Close the error toast so it can't cover the next Save click.
+        await dismissToasts(page);
       });
     }
 
@@ -447,6 +449,8 @@ test.describe("Questionnaire v2 studio action conditions (admin)", () => {
         "Actions can't reference a repeating group's child as a single answer",
       );
       expect(updates).toHaveLength(0);
+      // The error toast sits over the "1 to fix" button; close it.
+      await dismissToasts(page);
     });
 
     await test.step("The issue opens the action it belongs to", async () => {
@@ -494,6 +498,8 @@ test.describe("Questionnaire v2 studio action conditions (admin)", () => {
         "An action refers to a question that no longer exists",
       );
       expect(updates).toHaveLength(0);
+      // The error toast can sit over the header's Discard button.
+      await dismissToasts(page);
     });
 
     await test.step("Discard brings the question back and nothing was saved", async () => {
