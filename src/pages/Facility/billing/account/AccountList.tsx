@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight, PlusIcon } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
@@ -38,7 +39,10 @@ import {
 
 import { Avatar } from "@/components/Common/Avatar";
 import Page from "@/components/Common/Page";
-import { TableSkeleton } from "@/components/Common/SkeletonLoading";
+import {
+  CardListSkeleton,
+  TableSkeleton,
+} from "@/components/Common/SkeletonLoading";
 import {
   Table,
   TableBody,
@@ -53,6 +57,7 @@ import TagBadge from "@/components/Tags/TagBadge";
 
 import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
+import useBreakpoints from "@/hooks/useBreakpoints";
 import useFilters from "@/hooks/useFilters";
 import { navigate } from "@/lib/router/navigate";
 import { accountListSearch } from "@/lib/router/search/billing";
@@ -274,11 +279,51 @@ export function AccountList({
       params: { facilityId, accountId: account.id },
     });
   const stopRowClick = (event: React.MouseEvent) => event.stopPropagation();
+  // Cards instead of the table below lg, as the payments list does: with
+  // the sidebar open, the table is too narrow there for its columns.
+  const isMobile = useBreakpoints({ default: true, lg: false });
+
+  // What the table row and the card both show for an account.
+  const describeAccount = (account: AccountRead) => {
+    const statusColor = ACCOUNT_STATUS_COLORS[account.status];
+    return {
+      balance: roundWhole(account.total_balance),
+      statusTone: statusColor === "secondary" ? "neutral" : statusColor,
+      periodStart: formatDate(
+        account.service_period?.start || account.created_date,
+      ),
+      periodEnd: account.service_period?.end
+        ? formatDate(account.service_period.end)
+        : t("ongoing"),
+      billingStatusBadge: (
+        <Badge variant={ACCOUNT_BILLING_STATUS_COLORS[account.billing_status]}>
+          {t(account.billing_status)}
+        </Badge>
+      ),
+    } as const;
+  };
+
+  const renderTags = (account: AccountRead) => (
+    <TagAssignmentSheet
+      entityType="account"
+      entityId={account.id}
+      facilityId={facilityId}
+      currentTags={account.tags ?? []}
+      onUpdate={() => {
+        queryClient.invalidateQueries({
+          queryKey: ["accounts", qParams],
+        });
+      }}
+      patientId={account.patient.id}
+      trigger={<AccountTagsTrigger tags={account.tags ?? []} />}
+    />
+  );
 
   // As the payments list: a muted header, no lines between the columns, and
-  // every row opens its account, all across. Below 80rem (a 1440px screen
-  // with the sidebar open) the fixed columns are a step narrower, so the
-  // account keeps room for its name and patient.
+  // every row opens its account, all across. The columns follow the width of
+  // the table, not of the screen, and fold so that nothing scrolls sideways:
+  // below @5xl the period moves under the account and the billable amount
+  // under the balance; below @3xl the billing status moves under the account.
   const cellPadding = "px-2 @4xl:px-3";
   const headCell = cn(
     "bg-muted-background h-auto py-2 whitespace-normal align-top",
@@ -351,13 +396,117 @@ export function AccountList({
           </div>
         </div>
         {isLoading ? (
-          <TableSkeleton count={5} />
+          isMobile ? (
+            <div className="flex flex-col gap-3">
+              <CardListSkeleton count={5} />
+            </div>
+          ) : (
+            <TableSkeleton count={5} />
+          )
         ) : accounts.length === 0 ? (
           <EmptyState
             icon={<CareIcon icon="l-user" className="text-primary size-6" />}
             title={t("no_accounts_found")}
             description={t("adjust_account_filters")}
           />
+        ) : isMobile ? (
+          <div className="@container">
+            <ul
+              className="grid gap-3 @2xl:grid-cols-2"
+              aria-label={t("accounts")}
+            >
+              {accounts.map((account: AccountRead) => {
+                const {
+                  balance,
+                  statusTone,
+                  periodStart,
+                  periodEnd,
+                  billingStatusBadge,
+                } = describeAccount(account);
+                return (
+                  <li
+                    key={account.id}
+                    className="bg-background relative flex flex-col rounded-lg border p-3 shadow-xs"
+                  >
+                    <div className="flex items-start gap-3">
+                      {!hidePatientName && (
+                        <div className="hidden shrink-0 md:block">
+                          <Avatar
+                            name={account.patient.name}
+                            className="size-10"
+                          />
+                        </div>
+                      )}
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        {/* The name is the link to the account; its click
+                          area covers the whole card. */}
+                        <Link
+                          to="/facility/$facilityId/billing/account/$accountId"
+                          params={{ facilityId, accountId: account.id }}
+                          className="text-base font-semibold wrap-break-word after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                        >
+                          {account.name}
+                        </Link>
+                        {!hidePatientName && (
+                          <span className="text-sm wrap-break-word text-muted-foreground">
+                            {account.patient.name}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end text-right">
+                        <span
+                          className={cn(
+                            "text-base whitespace-nowrap tabular-nums",
+                            isPositive(balance) || isNegative(balance)
+                              ? "font-semibold text-foreground"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          <MonetaryDisplay amount={balance} />
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {isNegative(balance)
+                            ? t("paid_in_excess")
+                            : t("balance")}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {billingStatusBadge}
+                      <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+                        <Indicator
+                          variant="outlined"
+                          size="sm"
+                          tone={statusTone}
+                        />
+                        {t(account.status)}
+                      </span>
+                    </div>
+                    <dl className="mt-2 mb-3 flex flex-col gap-0.5 text-sm text-muted-foreground">
+                      <div className="flex flex-wrap gap-x-1">
+                        <dt>{t("period")}:</dt>
+                        <dd>
+                          {periodStart} – {periodEnd}
+                        </dd>
+                      </div>
+                      <div className="flex flex-wrap gap-x-1">
+                        <dt>{t("billable")}:</dt>
+                        <dd className="whitespace-nowrap tabular-nums">
+                          <MonetaryDisplay
+                            amount={account.total_billable_charge_items}
+                          />
+                        </dd>
+                      </div>
+                    </dl>
+                    {/* Above the card's link, so the tags open on their own. */}
+                    <div className="relative z-10 mt-auto border-t pt-3">
+                      {renderTags(account)}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         ) : (
           <div className="@container">
             <Table
@@ -369,19 +518,34 @@ export function AccountList({
                   <TableHead className={headCell}>
                     {headerLabel(t("account"))}
                   </TableHead>
-                  <TableHead className={cn(headCell, "w-36 @7xl:w-44")}>
+                  <TableHead
+                    className={cn(
+                      headCell,
+                      "hidden w-32 @3xl:table-cell @5xl:w-36 @7xl:w-44",
+                    )}
+                  >
                     {headerLabel(t("billing_status"))}
                   </TableHead>
-                  <TableHead className={cn(headCell, "w-32 @7xl:w-40")}>
+                  <TableHead
+                    className={cn(
+                      headCell,
+                      "hidden w-32 @5xl:table-cell @7xl:w-40",
+                    )}
+                  >
                     {headerLabel(t("period"))}
                   </TableHead>
-                  <TableHead className={cn(headCell, "w-40 @7xl:w-48")}>
+                  <TableHead
+                    className={cn(
+                      headCell,
+                      "w-32 @3xl:w-36 @5xl:w-40 @7xl:w-48",
+                    )}
+                  >
                     {headerLabel(t("tags_proper"))}
                   </TableHead>
                   <TableHead
                     className={cn(
                       headCell,
-                      "w-36 border-l border-border text-right @7xl:w-40",
+                      "hidden w-36 border-l border-border text-right @5xl:table-cell @7xl:w-40",
                     )}
                   >
                     {headerLabel(t("billable"))}
@@ -389,7 +553,7 @@ export function AccountList({
                   <TableHead
                     className={cn(
                       headCell,
-                      "w-40 border-l border-border text-right @7xl:w-44",
+                      "w-36 border-l border-border text-right @5xl:w-40 @7xl:w-44",
                     )}
                   >
                     {headerLabel(t("balance"))}
@@ -401,8 +565,13 @@ export function AccountList({
               </TableHeader>
               <TableBody>
                 {accounts.map((account: AccountRead) => {
-                  const balance = roundWhole(account.total_balance);
-                  const statusColor = ACCOUNT_STATUS_COLORS[account.status];
+                  const {
+                    balance,
+                    statusTone,
+                    periodStart,
+                    periodEnd,
+                    billingStatusBadge,
+                  } = describeAccount(account);
                   return (
                     <TableRow
                       key={account.id}
@@ -418,10 +587,12 @@ export function AccountList({
                       <TableCell className={bodyCell}>
                         <div className="flex min-w-0 items-start gap-3">
                           {!hidePatientName && (
-                            <Avatar
-                              name={account.patient.name}
-                              className="size-8 shrink-0"
-                            />
+                            <div className="hidden shrink-0 @2xl:block">
+                              <Avatar
+                                name={account.patient.name}
+                                className="size-8"
+                              />
+                            </div>
                           )}
                           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span className="line-clamp-2 text-base font-semibold whitespace-normal wrap-break-word">
@@ -440,41 +611,38 @@ export function AccountList({
                                 <Indicator
                                   variant="outlined"
                                   size="sm"
-                                  tone={
-                                    statusColor === "secondary"
-                                      ? "neutral"
-                                      : statusColor
-                                  }
+                                  tone={statusTone}
                                 />
                                 {t(account.status)}
+                              </span>
+                            </div>
+                            {/* Folded from the billing status and period
+                                columns while they are hidden. */}
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground @5xl:hidden">
+                              <span className="@3xl:hidden">
+                                {billingStatusBadge}
+                              </span>
+                              <span className="whitespace-nowrap">
+                                {periodStart} – {periodEnd}
                               </span>
                             </div>
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className={bodyCell}>
-                        <Badge
-                          variant={
-                            ACCOUNT_BILLING_STATUS_COLORS[
-                              account.billing_status
-                            ]
-                          }
-                        >
-                          {t(account.billing_status)}
-                        </Badge>
+                      <TableCell
+                        className={cn(bodyCell, "hidden @3xl:table-cell")}
+                      >
+                        {billingStatusBadge}
                       </TableCell>
-                      <TableCell className={bodyCell}>
+                      <TableCell
+                        className={cn(bodyCell, "hidden @5xl:table-cell")}
+                      >
                         <div className="flex flex-col">
-                          <span>
-                            {formatDate(
-                              account.service_period?.start ||
-                                account.created_date,
-                            )}
-                          </span>
+                          <span>{periodStart}</span>
                           <span className="text-sm text-muted-foreground">
                             {account.service_period?.end
-                              ? `– ${formatDate(account.service_period.end)}`
-                              : t("ongoing")}
+                              ? `– ${periodEnd}`
+                              : periodEnd}
                           </span>
                         </div>
                       </TableCell>
@@ -482,31 +650,17 @@ export function AccountList({
                           portal, whose clicks still bubble here), never
                           opens the account. */}
                       <TableCell className={bodyCell} onClick={stopRowClick}>
-                        <TagAssignmentSheet
-                          entityType="account"
-                          entityId={account.id}
-                          facilityId={facilityId}
-                          currentTags={account.tags ?? []}
-                          onUpdate={() => {
-                            queryClient.invalidateQueries({
-                              queryKey: ["accounts", qParams],
-                            });
-                          }}
-                          patientId={account.patient.id}
-                          trigger={
-                            <AccountTagsTrigger tags={account.tags ?? []} />
-                          }
-                        />
+                        {renderTags(account)}
                       </TableCell>
                       <TableCell
                         className={cn(
                           bodyCell,
-                          "border-l border-border text-right align-middle",
+                          "hidden border-l border-border text-right align-middle @5xl:table-cell",
                         )}
                       >
                         <span
                           className={cn(
-                            "text-base whitespace-normal tabular-nums wrap-anywhere",
+                            "text-base whitespace-nowrap tabular-nums",
                             isZero(account.total_billable_charge_items) &&
                               "text-muted-foreground",
                           )}
@@ -525,7 +679,7 @@ export function AccountList({
                         <div className="flex flex-col items-end">
                           <span
                             className={cn(
-                              "text-base whitespace-normal tabular-nums wrap-anywhere",
+                              "text-base whitespace-nowrap tabular-nums",
                               // A zero balance recedes; any other is owed
                               // one way or the other.
                               isPositive(balance) || isNegative(balance)
@@ -540,6 +694,16 @@ export function AccountList({
                               {t("paid_in_excess")}
                             </span>
                           )}
+                          {/* Folded from the billable column while it is
+                              hidden. */}
+                          <span className="flex flex-wrap justify-end gap-x-1 text-sm text-muted-foreground @5xl:hidden">
+                            <span>{t("billable")}</span>
+                            <span className="whitespace-nowrap tabular-nums">
+                              <MonetaryDisplay
+                                amount={account.total_billable_charge_items}
+                              />
+                            </span>
+                          </span>
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
