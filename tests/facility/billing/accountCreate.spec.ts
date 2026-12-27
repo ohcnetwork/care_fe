@@ -119,7 +119,9 @@ test.describe("Account create", () => {
       const row = accountListRow(page, name);
       await expect(row).toBeVisible();
       await expect(row.getByText("Active", { exact: true })).toBeVisible();
-      await expect(row.getByText("Open", { exact: true })).toBeVisible();
+      await expect(
+        row.getByText("Open", { exact: true }).filter({ visible: true }),
+      ).toBeVisible();
       await expect(row).toContainText(startDate);
       await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
     });

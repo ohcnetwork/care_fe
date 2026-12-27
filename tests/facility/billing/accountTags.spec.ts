@@ -62,8 +62,12 @@ async function toggleTag(page: Page, trigger: Locator, display: string) {
 
 /** The Tags cell of an account's row in the list. */
 function tagsCell(page: Page, accountName: string): Locator {
-  // Account, Balance, Billable, Account Status, Billing Status, Period, Tags
-  return accountListRow(page, accountName).getByRole("cell").nth(6);
+  // Found by its picker button, as the columns fold with the table's width.
+  return accountListRow(page, accountName)
+    .getByRole("cell")
+    .filter({
+      has: page.getByRole("button", { name: /^(Add Tags|Manage Tags)/ }),
+    });
 }
 
 test.describe("Account tags", () => {

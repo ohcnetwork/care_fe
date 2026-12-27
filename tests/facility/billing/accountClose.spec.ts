@@ -22,6 +22,7 @@ import {
 } from "tests/helper/billing";
 import { expectRowCells } from "tests/helper/chargeItems";
 import { createTestPatient } from "tests/helper/patient";
+import { escapeRegExp } from "tests/helper/patientForm";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 import { expect, test, type Page } from "tests/test";
@@ -186,12 +187,20 @@ test.describe("Settle and close an account", () => {
 
     await test.step("The Inactive filter lists it, closed", async () => {
       await openAccountListForPatient(page, facilityId, patient, "inactive");
+      // Wide enough for the table to give every field its own column.
+      await page.setViewportSize({ width: 1920, height: 1080 });
       const row = accountListRow(page, account.name);
-      await expectRowCells(page.getByRole("table"), row, {
-        "Account Status": "Inactive",
-        "Billing Status": "Closed Completed",
-        Period: `${accountDate(saved.service_period.start!)} - ${accountDate(saved.service_period.end!)}`,
-      });
+      await expectRowCells(
+        page.getByRole("table"),
+        row,
+        {
+          // The account's status is an indicator under its name.
+          Account: new RegExp(`${escapeRegExp(account.name)}[\\s\\S]*Inactive`),
+          "Billing Status": "Closed Completed",
+          Period: `${accountDate(saved.service_period.start!)} – ${accountDate(saved.service_period.end!)}`,
+        },
+        { useInnerText: true },
+      );
     });
 
     await test.step("The account is saved as closed completed", async () => {

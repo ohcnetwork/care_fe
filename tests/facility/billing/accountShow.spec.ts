@@ -116,24 +116,30 @@ test.describe("View an account", () => {
     });
 
     await test.step("The active filter lists only the active account", async () => {
+      // Wide enough for the table to give every field its own column.
+      await page.setViewportSize({ width: 1920, height: 1080 });
       const { service_period } = await getAccount(facilityId, active.id);
       const row = accountListRow(page, active.name);
       await expect(page.getByRole("row")).toHaveCount(2);
-      await expectRowCells(page.getByRole("table"), row, {
-        // The account's status is a badge under its name, beside the patient.
-        Account: new RegExp(
-          `${escapeRegExp(active.name)}\\s*${escapeRegExp(patient.name)}\\s*Active`,
-        ),
-        Balance: inr(300),
-        Billable: inr(100),
-        "Billing Status": "Open",
-        // The start, then the end or "Ongoing" under it.
-        Period: `${accountDate(service_period.start!)}${
-          service_period.end
-            ? `– ${accountDate(service_period.end)}`
-            : "Ongoing"
-        }`,
-      });
+      await expectRowCells(
+        page.getByRole("table"),
+        row,
+        {
+          // The account's status is an indicator under its name, beside the
+          // patient.
+          Account: new RegExp(
+            `${escapeRegExp(active.name)}\\s*${escapeRegExp(patient.name)}\\s*Active`,
+          ),
+          Balance: inr(300),
+          Billable: inr(100),
+          "Billing Status": "Open",
+          // The start, then "– end" or "– Ongoing" under it.
+          Period: `${accountDate(service_period.start!)} – ${
+            service_period.end ? accountDate(service_period.end) : "Ongoing"
+          }`,
+        },
+        { useInnerText: true },
+      );
       await expect(
         row.getByRole("link", { name: "Go to account" }),
       ).toBeVisible();
@@ -144,10 +150,12 @@ test.describe("View an account", () => {
       await applyOptionFilter(page, /^Account Status/, /^On Hold$/);
       await expect(page).toHaveURL(/[?&]status=on_hold(&|$)/);
       const row = accountListRow(page, onHold.name);
-      await expectRowCells(page.getByRole("table"), row, {
-        Account: /On Hold$/,
-        "Billing Status": "Billing",
-      });
+      await expectRowCells(
+        page.getByRole("table"),
+        row,
+        { Account: /On Hold$/, "Billing Status": "Billing" },
+        { useInnerText: true },
+      );
       await expect(accountListRow(page, active.name)).toHaveCount(0);
     });
 
