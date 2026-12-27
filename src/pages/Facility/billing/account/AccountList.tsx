@@ -507,8 +507,10 @@ export function AccountList({
                         </dd>
                       </div>
                     </dl>
-                    {/* Above the card's link, so the tags open on their own. */}
-                    <div className="relative z-10 mt-auto border-t pt-3">
+                    {/* Positioned after the card's link, so it paints above
+                        the link's overlay and the tags open on their own. No
+                        z-index, so it stays under the sticky page header. */}
+                    <div className="relative mt-auto border-t pt-3">
                       {renderTags(account)}
                     </div>
                   </li>
