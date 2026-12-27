@@ -30,11 +30,9 @@ import {
   drawerListGroup,
   drawerListHeader,
   popoverList,
-  popoverListAction,
   popoverListGroup,
   popoverListHeader,
   popoverListItem,
-  popoverListItemWithAction,
   popoverListLabel,
 } from "@/components/ui/popover-list-styles";
 import { Spinner } from "@/components/ui/spinner";
@@ -170,58 +168,56 @@ export function DispenseLocationList({
   );
   const groupClassName = inDrawer ? drawerListGroup : popoverListGroup;
 
-  const row = (location: LocationRead, showPath: boolean) => {
+  const openLocation = (location: LocationRead) => {
+    setTrail(buildLocationPath(location));
+    setSearch("");
+  };
+
+  /** A location with sub-locations opens on tap (the whole row); one
+   *  without is picked. Recents are always picked: they were used before. */
+  const row = (
+    location: LocationRead,
+    { showPath, pickOnly = false }: { showPath: boolean; pickOnly?: boolean },
+  ) => {
+    const opens = location.has_sub_locations && !pickOnly;
     const path = showPath ? getLocationPath(location, " › ", true) : "";
     const selected = current?.id === location.id;
+    const details = [
+      t(`location_form__${location.form}`),
+      path && path !== location.name ? path : "",
+      opens ? t("dispense_location_has_sub_locations") : "",
+    ].filter(Boolean);
     return (
-      <div key={location.id} className="relative flex items-center">
-        <CommandItem
-          value={location.id}
-          onSelect={() => onSelect(location)}
-          data-checked={selected || undefined}
-          className={cn(
-            popoverListItem,
-            location.has_sub_locations && popoverListItemWithAction,
-            "min-w-0 flex-1 cursor-pointer [&>svg:last-child]:hidden",
-            selected && "bg-primary/5",
-          )}
-        >
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="font-medium">{location.name}</span>
-            {path && path !== location.name && (
-              <span className="text-xs text-muted-foreground">{path}</span>
-            )}
-          </span>
-          {selected && (
-            <>
-              <Check aria-hidden="true" className="size-4 text-primary" />
-              <span className="sr-only">{t("selected")}</span>
-            </>
-          )}
-        </CommandItem>
-        {location.has_sub_locations && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`${t("view_sub_locations")}: ${location.name}`}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              setTrail(buildLocationPath(location));
-              setSearch("");
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.stopPropagation();
-              }
-            }}
-            className={cn(popoverListAction, "text-muted-foreground")}
-          >
-            <ChevronRight aria-hidden="true" />
-          </Button>
+      <CommandItem
+        key={location.id}
+        value={location.id}
+        onSelect={() => (opens ? openLocation(location) : onSelect(location))}
+        data-checked={selected || undefined}
+        className={cn(
+          popoverListItem,
+          "cursor-pointer [&>svg:last-child]:hidden",
+          selected && "bg-primary/5",
         )}
-      </div>
+      >
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="font-medium">{location.name}</span>
+          <span className="text-xs text-muted-foreground">
+            {details.join(" · ")}
+          </span>
+        </span>
+        {selected && (
+          <>
+            <Check aria-hidden="true" className="size-4 text-primary" />
+            <span className="sr-only">{t("selected")}</span>
+          </>
+        )}
+        {opens && (
+          <ChevronRight
+            aria-hidden="true"
+            className="size-4 text-muted-foreground"
+          />
+        )}
+      </CommandItem>
     );
   };
 
@@ -236,6 +232,12 @@ export function DispenseLocationList({
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Backspace" && !search && trail.length > 0) {
+              event.preventDefault();
+              setTrail(trail.slice(0, -1));
+            }
+          }}
           placeholder={t("search_locations")}
           aria-label={t("search_locations")}
           enterKeyHint="search"
@@ -312,18 +314,51 @@ export function DispenseLocationList({
             </p>
           </CommandEmpty>
         )}
+        {parent && !search && (
+          <CommandGroup className={groupClassName}>
+            <CommandItem
+              value={`use:${parent.id}`}
+              onSelect={() => onSelect(parent)}
+              data-checked={current?.id === parent.id || undefined}
+              className={cn(
+                popoverListItem,
+                "cursor-pointer [&>svg:last-child]:hidden",
+              )}
+            >
+              <MapPin aria-hidden="true" className="size-4 text-primary" />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="font-medium">{t("use_this_location")}</span>
+                <span className="text-xs text-muted-foreground">
+                  {getLocationPath(parent, " › ")}
+                </span>
+              </span>
+              {current?.id === parent.id && (
+                <>
+                  <Check aria-hidden="true" className="size-4 text-primary" />
+                  <span className="sr-only">{t("selected")}</span>
+                </>
+              )}
+            </CommandItem>
+          </CommandGroup>
+        )}
         {atTop && recents.length > 0 && (
           <CommandGroup className={groupClassName}>
             <div className={popoverListLabel}>{t("recent")}</div>
-            {recents.map((location) => row(location, true))}
+            {recents.map((location) =>
+              row(location, { showPath: true, pickOnly: true }),
+            )}
           </CommandGroup>
         )}
         {locations.length > 0 && (
           <CommandGroup className={groupClassName}>
             <div className={popoverListLabel}>
-              {search ? t("results") : (parent?.name ?? t("my_locations"))}
+              {search
+                ? t("results")
+                : parent
+                  ? t("dispense_location_inside", { name: parent.name })
+                  : t("my_locations")}
             </div>
-            {locations.map((location) => row(location, !!search))}
+            {locations.map((location) => row(location, { showPath: !!search }))}
           </CommandGroup>
         )}
       </CommandList>

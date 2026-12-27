@@ -268,6 +268,57 @@ test.describe("Dispense from an encounter", () => {
     expect(await stockOf(medicine)).toBe(2);
   });
 
+  test("a location with sub-locations opens on tap, and either it or a sub-location can be used", async ({
+    page,
+    request,
+  }) => {
+    const dispensary = await createDispensary(request, facilityId);
+    const shelf = await createLocation(request, facilityId, {
+      name: `E2E Shelf ${faker.string.alphanumeric(8)}`,
+      parent: dispensary.id,
+      inventoryUsage: "store",
+    });
+
+    const panel = await openDispenseHistory(page);
+    await panel.getByRole("button", { name: "Dispense", exact: true }).click();
+    const drawer = page.getByRole("dialog", { name: "Dispense" });
+    const search = drawer.getByRole("searchbox", { name: "Search locations" });
+
+    await test.step("Tapping the location opens it rather than picking it", async () => {
+      await search.fill(dispensary.name);
+      const parentRow = drawer.getByRole("option", { name: dispensary.name });
+      await expect(parentRow).toContainText("Has sub-locations");
+      await parentRow.click();
+      await expect(
+        drawer.getByRole("navigation", { name: "Location" }),
+      ).toContainText(dispensary.name);
+      await expect(drawer.getByText(`Inside ${dispensary.name}`)).toBeVisible();
+    });
+
+    await test.step("A sub-location is picked on tap", async () => {
+      await drawer.getByRole("option", { name: shelf.name }).click();
+      await expect(
+        drawer.getByRole("button", {
+          name: new RegExp(`^Location: (.* › )?${shelf.name}$`),
+        }),
+      ).toBeVisible();
+    });
+
+    await test.step("Use this location picks the location itself", async () => {
+      await drawer
+        .getByRole("button", {
+          name: new RegExp(`^Location: (.* › )?${shelf.name}$`),
+        })
+        .click();
+      await page
+        .getByRole("searchbox", { name: "Search locations" })
+        .fill(dispensary.name);
+      await page.getByRole("option", { name: dispensary.name }).click();
+      await page.getByRole("option", { name: "Use this location" }).click();
+      await expect(locationChip(drawer, dispensary)).toBeVisible();
+    });
+  });
+
   test("an item can't be dispensed beyond its stock or where it has no stock", async ({
     page,
     request,
