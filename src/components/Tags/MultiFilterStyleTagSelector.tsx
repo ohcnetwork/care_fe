@@ -228,7 +228,7 @@ export function MultiFilterStyleTagSelector({
   const renderTagName = (tag: TagConfig, showParent = true) => (
     <span className="flex min-w-0 flex-1 items-center gap-2">
       <TagColorDot tag={tag} fallbackColorClass="border-blue-300 bg-blue-100" />
-      <span className="min-w-0 flex-1 truncate">
+      <span className="min-w-0 flex-1 whitespace-normal wrap-break-word">
         {showParent && tag.parent && (
           <span className="text-muted-foreground">
             {tag.parent.display}{" "}

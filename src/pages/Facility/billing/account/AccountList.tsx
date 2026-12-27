@@ -54,6 +54,7 @@ import {
 import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import TagBadge from "@/components/Tags/TagBadge";
+import { getTagExpiry, isTagExpired } from "@/components/Tags/tagExpiry";
 
 import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
@@ -72,7 +73,7 @@ import accountApi from "@/types/billing/account/accountApi";
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
 import query from "@/Utils/request/query";
-import { dateTimeQueryString } from "@/Utils/utils";
+import { dateTimeQueryString, formatDateTime } from "@/Utils/utils";
 
 import { ButtonLink } from "@/components/Common/ButtonLink";
 import { isNegative, isPositive, isZero, roundWhole } from "@/Utils/decimal";
@@ -107,10 +108,21 @@ function formatShortDate(date?: string) {
 function AccountTagsTrigger({
   tags,
   className,
+  "aria-describedby": describedBy,
   ...props
 }: { tags: TagConfig[] } & React.ComponentProps<"button">) {
   const { t } = useTranslation();
   const [firstTag, ...otherTags] = tags;
+  const expiryId = React.useId();
+  // The badge is hidden from assistive technology, so its expiry is
+  // described here instead.
+  const firstTagExpiry = firstTag && getTagExpiry(firstTag);
+  const expiryText =
+    firstTagExpiry &&
+    `${firstTag.display}: ${t(
+      isTagExpired(firstTag) ? "tag_expired_at" : "tag_expires_at",
+      { date: formatDateTime(firstTagExpiry) },
+    )}`;
 
   return (
     <button
@@ -119,6 +131,10 @@ function AccountTagsTrigger({
         tags.length
           ? `${t("manage_tags")}: ${tags.map((tag) => tag.display).join(", ")}`
           : undefined
+      }
+      aria-describedby={
+        [describedBy, expiryText && expiryId].filter(Boolean).join(" ") ||
+        undefined
       }
       className={cn(
         fieldTriggerLayout,
@@ -130,6 +146,11 @@ function AccountTagsTrigger({
       )}
       {...props}
     >
+      {expiryText && (
+        <span id={expiryId} className="sr-only">
+          {expiryText}
+        </span>
+      )}
       {!firstTag ? (
         <span className="truncate text-placeholder-foreground">
           {t("add_tags")}
@@ -140,10 +161,11 @@ function AccountTagsTrigger({
           className="flex min-w-0 flex-1 items-center gap-1"
         >
           {/* One line beside the count; only a tag too long for the field
-              wraps, between words. */}
+              wraps, between words, and a single word wider than the field
+              breaks so the count stays in view. */}
           <TagBadge
             tag={firstTag}
-            className="min-w-min shrink border-blue-300 bg-blue-100 text-left whitespace-normal text-blue-900"
+            className="min-w-0 shrink border-blue-300 bg-blue-100 text-left whitespace-normal text-blue-900 wrap-anywhere"
           />
           {otherTags.length > 0 && (
             <Badge variant="neutral" className="shrink-0">
