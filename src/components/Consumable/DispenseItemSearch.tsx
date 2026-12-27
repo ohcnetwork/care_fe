@@ -1,0 +1,560 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Command as CommandPrimitive } from "cmdk";
+import { formatDate } from "date-fns";
+import { Star } from "lucide-react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { Trans, useTranslation } from "react-i18next";
+
+import { cn } from "@/lib/utils";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from "@/components/ui/popover";
+import {
+  drawerList,
+  drawerListGroup,
+  popoverList,
+  popoverListAction,
+  popoverListGroup,
+  popoverListHeader,
+  popoverListItem,
+  popoverListItemWithAction,
+  popoverListLabel,
+} from "@/components/ui/popover-list-styles";
+import { Spinner } from "@/components/ui/spinner";
+
+import {
+  AddConditionField,
+  AddConditionTrigger,
+} from "@/components/Questionnaire/QuestionTypes/condition/AddConditionTrigger";
+import {
+  STAR_SHORTCUT_ARIA,
+  STAR_SHORTCUT_KEYS,
+  isStarShortcut,
+} from "@/components/Questionnaire/starShortcut";
+
+import useBreakpoints from "@/hooks/useBreakpoints";
+
+import { ResourceCategoryResourceType } from "@/types/base/resourceCategory/resourceCategory";
+import {
+  ProductKnowledgeBase,
+  ProductKnowledgeStatus,
+} from "@/types/inventory/productKnowledge/productKnowledge";
+import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
+import { isPositive } from "@/Utils/decimal";
+import mutate from "@/Utils/request/mutate";
+import query from "@/Utils/request/query";
+
+import {
+  dispenseInventoryQuery,
+  formatQuantity,
+  summarizeStock,
+} from "./dispenseStock";
+
+interface Props {
+  facilityId: string;
+  locationId: string;
+  /** Product knowledge ids already in the dispense. */
+  addedIds: ReadonlySet<string>;
+  onAdd: (productKnowledge: ProductKnowledgeBase) => void;
+  /** Desktop: open the list on mount (nothing is added yet). */
+  autoOpen?: boolean;
+  disabled?: boolean;
+}
+
+/**
+ * The dispense's add field, which is also its search: starred and recent
+ * products first, each with its stock at this location. A product out of
+ * stock here can't be picked. On desktop the list opens under the field; on
+ * mobile the field opens a drawer.
+ */
+/** The favourites endpoint is the paginated list, filtered, though typed as
+ *  an array; the cache is shared with ResourceDefinitionCategoryPicker. */
+function favoriteItems(
+  response: ProductKnowledgeBase[] | { results?: ProductKnowledgeBase[] },
+) {
+  return Array.isArray(response) ? response : (response.results ?? []);
+}
+
+export function DispenseItemSearch(props: Props) {
+  const isMobile = useBreakpoints({ default: true, md: false });
+  return isMobile ? <MobileSearch {...props} /> : <InlineSearch {...props} />;
+}
+
+function MobileSearch({ disabled, onAdd, ...props }: Props) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <Drawer open={open} onOpenChange={setOpen}>
+      <AddConditionTrigger
+        label={t("add_item")}
+        aria-label={t("add_item")}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+      />
+      <DrawerContent height="fixed">
+        <DrawerTitle className="sr-only">{t("add_item")}</DrawerTitle>
+        <SearchContent
+          {...props}
+          isMobile
+          onAdd={(productKnowledge) => {
+            onAdd(productKnowledge);
+            setOpen(false);
+          }}
+        />
+      </DrawerContent>
+    </Drawer>
+  );
+}
+
+/** As ValueSetSelect's InlineSearch: the field is the search, the list a
+ *  popover under it, and focus stays in the field. */
+function InlineSearch({ autoOpen = false, disabled, onAdd, ...props }: Props) {
+  const [open, setOpen] = useState(autoOpen && !disabled);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    inputRef.current?.setAttribute("aria-expanded", String(open));
+  }, [open]);
+
+  const within = (target: EventTarget | null) =>
+    target instanceof Node &&
+    (!!fieldRef.current?.contains(target) ||
+      !!popupRef.current?.contains(target));
+
+  return (
+    <Popover open={open} onOpenChange={setOpen} modal={false}>
+      <SearchContent
+        {...props}
+        inputRef={inputRef}
+        onAdd={(productKnowledge) => {
+          onAdd(productKnowledge);
+          setOpen(false);
+          inputRef.current?.focus({ preventScroll: true });
+        }}
+        onSearchChange={() => setOpen(true)}
+        split={{
+          inputProps: {
+            disabled,
+            onClick: () => setOpen(true),
+            onKeyDown: (event) => {
+              if (!open && event.key === "ArrowDown") {
+                event.preventDefault();
+                setOpen(true);
+              }
+              // Escape closes the list only, not the drawer around it.
+              if (open && event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                setOpen(false);
+              }
+            },
+            onBlur: (event) => {
+              if (!within(event.relatedTarget)) setOpen(false);
+            },
+          },
+          renderInput: (input) => (
+            <PopoverAnchor ref={fieldRef}>
+              <AddConditionField>{input}</AddConditionField>
+            </PopoverAnchor>
+          ),
+          renderBody: (body) => (
+            <PopoverContent
+              ref={popupRef}
+              className="max-h-(--available-height) w-(--anchor-width) max-w-2xl min-w-96 gap-0 overflow-clip p-0"
+              align="start"
+              initialFocus={false}
+              finalFocus={false}
+              onInteractOutside={(event) => {
+                const original = event.detail.originalEvent;
+                if (
+                  within(original.target) ||
+                  (original instanceof FocusEvent &&
+                    within(original.relatedTarget))
+                ) {
+                  event.preventDefault();
+                }
+              }}
+              onMouseDown={(event) => {
+                if (!(event.target as HTMLElement).closest("button")) {
+                  event.preventDefault();
+                }
+              }}
+            >
+              {body}
+            </PopoverContent>
+          ),
+        }}
+      />
+    </Popover>
+  );
+}
+
+const resourceType = ResourceCategoryResourceType.product_knowledge;
+
+function SearchContent({
+  facilityId,
+  locationId,
+  addedIds,
+  onAdd,
+  onSearchChange,
+  inputRef,
+  split,
+  isMobile = false,
+}: Omit<Props, "autoOpen" | "disabled"> & {
+  onSearchChange?: (search: string) => void;
+  inputRef?: React.Ref<HTMLInputElement>;
+  isMobile?: boolean;
+  split?: {
+    inputProps: React.ComponentProps<typeof CommandPrimitive.Input>;
+    renderInput: (input: ReactNode) => ReactNode;
+    renderBody: (body: ReactNode) => ReactNode;
+  };
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
+  const listRef = useRef<HTMLDivElement>(null);
+  const searchLower = search.trim().toLowerCase();
+
+  const favouritesKey = ["favorites", resourceType, facilityId];
+  const recentsKey = ["recent", resourceType, facilityId];
+  const { data: favourites = [] } = useQuery({
+    queryKey: favouritesKey,
+    queryFn: query(productKnowledgeApi.listFavorites, {
+      queryParams: { facility: facilityId, favorite_list: "favorites" },
+    }),
+    select: favoriteItems,
+  });
+  const { data: recents = [] } = useQuery({
+    queryKey: recentsKey,
+    queryFn: query(productKnowledgeApi.listFavorites, {
+      queryParams: { facility: facilityId, favorite_list: "recent" },
+    }),
+    select: favoriteItems,
+  });
+  const searchQuery = useQuery({
+    queryKey: ["product_knowledge", "dispense", facilityId, searchLower],
+    queryFn: query.debounced(productKnowledgeApi.listProductKnowledge, {
+      queryParams: {
+        facility: facilityId,
+        status: ProductKnowledgeStatus.active,
+        alternate_names: searchLower,
+        limit: 20,
+      },
+    }),
+    enabled: !!searchLower,
+  });
+
+  const favouriteMutation = useMutation({
+    mutationFn: ({ slug, starred }: { slug: string; starred: boolean }) =>
+      mutate(
+        starred
+          ? productKnowledgeApi.removeFavorite
+          : productKnowledgeApi.addFavorite,
+        { pathParams: { slug }, queryParams: { facility: facilityId } },
+      )({ favorite_list: "favorites" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: favouritesKey }),
+  });
+  const recentMutation = useMutation({
+    mutationFn: (slug: string) =>
+      mutate(productKnowledgeApi.addFavorite, {
+        pathParams: { slug },
+        queryParams: { facility: facilityId },
+      })({ favorite_list: "recent" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: recentsKey }),
+  });
+
+  // One list in groups; a product shows once, in the first group it fits.
+  const matches = (item: ProductKnowledgeBase) =>
+    !searchLower || item.name.toLowerCase().includes(searchLower);
+  const seen = new Set<string>();
+  const takeUnseen = (items: ProductKnowledgeBase[]) =>
+    items.filter((item) => {
+      if (seen.has(item.id) || !matches(item)) return false;
+      seen.add(item.id);
+      return true;
+    });
+  const starredItems = takeUnseen(favourites);
+  const recentItems = takeUnseen(recents);
+  const results =
+    searchLower && !searchQuery.isFetching
+      ? takeUnseen(searchQuery.data?.results ?? [])
+      : [];
+  const starredIds = new Set(favourites.map(({ id }) => id));
+
+  const toggleStar = (item: ProductKnowledgeBase) =>
+    favouriteMutation.mutate({
+      slug: item.slug,
+      starred: starredIds.has(item.id),
+    });
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (isMobile || !isStarShortcut(event)) return;
+    event.preventDefault();
+    const id = listRef.current?.querySelector<HTMLElement>(
+      '[data-slot="command-item"][data-selected="true"]',
+    )?.dataset.id;
+    const item = [...starredItems, ...recentItems, ...results].find(
+      (candidate) => candidate.id === id,
+    );
+    if (item) toggleStar(item);
+  };
+
+  const handleSearch = (value: string) => {
+    setSearch(value);
+    onSearchChange?.(value);
+  };
+
+  const groupClassName = isMobile ? drawerListGroup : popoverListGroup;
+  const group = (label: string, items: ProductKnowledgeBase[]) =>
+    items.length > 0 && (
+      <CommandGroup key={label} className={groupClassName}>
+        <div className={popoverListLabel}>{label}</div>
+        {items.map((item) => (
+          <ItemRow
+            key={item.id}
+            item={item}
+            facilityId={facilityId}
+            locationId={locationId}
+            added={addedIds.has(item.id)}
+            starred={starredIds.has(item.id)}
+            onStar={() => toggleStar(item)}
+            onSelect={() => {
+              onAdd(item);
+              setSearch("");
+              recentMutation.mutate(item.slug);
+            }}
+          />
+        ))}
+      </CommandGroup>
+    );
+
+  const body = (
+    <>
+      <CommandList
+        ref={listRef}
+        className={cn(
+          popoverList,
+          isMobile ? cn(drawerList, "min-h-0 flex-1") : "max-h-96 min-h-0",
+        )}
+      >
+        {searchQuery.isFetching ? (
+          <div
+            role="status"
+            className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground"
+          >
+            <Spinner className="size-4" />
+            {t("searching")}
+          </div>
+        ) : (
+          <CommandEmpty>
+            <p className="p-4 text-sm text-muted-foreground">
+              {searchLower ? t("no_results_found") : t("type_to_search")}
+            </p>
+          </CommandEmpty>
+        )}
+        {group(t("starred"), starredItems)}
+        {group(t("recently_used"), recentItems)}
+        {group(t("results"), results)}
+      </CommandList>
+      {!isMobile && (
+        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
+          <Trans
+            i18nKey="condition_add_enter_hint"
+            components={{ keys: <Kbd>{t("key_enter")}</Kbd> }}
+          />
+          <span aria-hidden="true">·</span>
+          <Trans
+            i18nKey="valueset_star_shortcut_hint"
+            components={{
+              keys: (
+                <KbdGroup>
+                  {STAR_SHORTCUT_KEYS.map((key) => (
+                    <Kbd key={key}>{key}</Kbd>
+                  ))}
+                </KbdGroup>
+              ),
+            }}
+          />
+        </p>
+      )}
+    </>
+  );
+
+  return (
+    <Command
+      label={t("add_item")}
+      shouldFilter={false}
+      onKeyDown={handleKeyDown}
+      className={cn("min-h-0", split && "overflow-visible bg-transparent")}
+    >
+      {split ? (
+        <>
+          {split.renderInput(
+            <CommandPrimitive.Input
+              ref={inputRef}
+              placeholder={t("add_item")}
+              value={search}
+              onValueChange={handleSearch}
+              aria-keyshortcuts={STAR_SHORTCUT_ARIA}
+              {...split.inputProps}
+              className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm shadow-none ring-0 outline-none placeholder:text-placeholder-foreground focus:border-0 focus:shadow-none focus:ring-0 disabled:cursor-not-allowed pointer-coarse:text-base"
+            />,
+          )}
+          {split.renderBody(body)}
+        </>
+      ) : (
+        <>
+          <div className={popoverListHeader}>
+            <CommandInput
+              wrapperClassName="p-0 md:p-0"
+              ref={inputRef}
+              placeholder={t("search_product_knowledge")}
+              value={search}
+              onValueChange={handleSearch}
+              enterKeyHint="search"
+            />
+          </div>
+          {body}
+        </>
+      )}
+    </Command>
+  );
+}
+
+/** A product with its stock here: "12 available · Exp 08/27", or out of
+ *  stock (not pickable). */
+function ItemRow({
+  item,
+  facilityId,
+  locationId,
+  added,
+  starred,
+  onStar,
+  onSelect,
+}: {
+  item: ProductKnowledgeBase;
+  facilityId: string;
+  locationId: string;
+  added: boolean;
+  starred: boolean;
+  onStar: () => void;
+  onSelect: () => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const { data: lots, isLoading } = useQuery(
+    dispenseInventoryQuery(facilityId, locationId, item.id),
+  );
+  const stock = lots ? summarizeStock(lots) : undefined;
+  const inStock = !!stock && isPositive(stock.available);
+
+  return (
+    <div className="relative flex items-center">
+      <CommandItem
+        value={item.id}
+        data-id={item.id}
+        disabled={!inStock}
+        onSelect={onSelect}
+        aria-labelledby={`${id}-name`}
+        aria-describedby={`${id}-stock${added ? ` ${id}-added` : ""}`}
+        className={cn(
+          popoverListItem,
+          popoverListItemWithAction,
+          "min-w-0 flex-1 cursor-pointer [&>svg:last-child]:hidden",
+        )}
+      >
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span id={`${id}-name`} className="font-medium">
+            {item.name}
+          </span>
+          <span
+            id={`${id}-stock`}
+            className={cn(
+              "text-xs",
+              !isLoading && !inStock
+                ? "text-destructive"
+                : "text-muted-foreground",
+            )}
+          >
+            {isLoading
+              ? t("loading_stock")
+              : inStock
+                ? [
+                    t("dispense_available_quantity", {
+                      quantity: formatQuantity(stock.available),
+                    }),
+                    stock.expiry &&
+                      t("dispense_expiry_short", {
+                        date: formatDate(stock.expiry, "MM/yy"),
+                      }),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : t("out_of_stock_here")}
+          </span>
+        </span>
+        {added && (
+          <Badge
+            id={`${id}-added`}
+            variant="secondary"
+            size="sm"
+            className="shrink-0"
+          >
+            {t("already_added")}
+          </Badge>
+        )}
+      </CommandItem>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={t(starred ? "remove_from_favorites" : "add_to_favorites")}
+        aria-pressed={starred}
+        onPointerDown={(event) => event.preventDefault()}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onStar();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.stopPropagation();
+          }
+        }}
+        className={cn(
+          popoverListAction,
+          "text-muted-foreground hover:text-foreground",
+        )}
+      >
+        <Star className={cn(starred && "fill-current text-warning-500")} />
+      </Button>
+    </div>
+  );
+}
