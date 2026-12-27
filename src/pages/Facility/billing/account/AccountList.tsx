@@ -540,7 +540,7 @@ export function AccountList({
                     <div className="relative -mx-3 mt-auto -mb-3 border-t">
                       {renderTags(account, {
                         className:
-                          "h-auto min-h-11 rounded-none rounded-b-lg border-0 bg-transparent px-3 py-1.5 shadow-none md:h-auto md:min-h-11 md:px-3",
+                          "h-auto min-h-12 rounded-none rounded-b-lg border-0 bg-transparent px-3 py-1.5 shadow-none md:h-auto md:min-h-10 md:px-3",
                       })}
                     </div>
                   </li>
