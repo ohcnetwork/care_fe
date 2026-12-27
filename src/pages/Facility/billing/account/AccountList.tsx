@@ -89,8 +89,9 @@ function formatDate(date?: string) {
 
 /**
  * The tag selector's trigger for an account row, styled as a field like the
- * Select triggers. It shows the first tag, its text wrapping, and a count of
- * the others. Opening the selector lists them all, under Selected tags.
+ * Select triggers. It shows the first tag beside a count of the others; only
+ * a tag too long for the field wraps, between words. Opening the selector
+ * lists them all, under Selected tags.
  */
 function AccountTagsTrigger({
   tags,
@@ -125,11 +126,13 @@ function AccountTagsTrigger({
       ) : (
         <span
           aria-hidden="true"
-          className="flex min-w-0 flex-1 flex-wrap items-center gap-1"
+          className="flex min-w-0 flex-1 items-center gap-1"
         >
+          {/* One line beside the count; only a tag too long for the field
+              wraps, between words. */}
           <TagBadge
             tag={firstTag}
-            className="max-w-full min-w-0 shrink border-blue-300 bg-blue-100 text-left whitespace-normal text-blue-900 wrap-break-word"
+            className="min-w-min shrink border-blue-300 bg-blue-100 text-left whitespace-normal text-blue-900"
           />
           {otherTags.length > 0 && (
             <Badge variant="neutral" className="shrink-0">
@@ -322,16 +325,22 @@ export function AccountList({
   // As the payments list: a muted header, no lines between the columns, and
   // every row opens its account, all across. The columns follow the width of
   // the table, not of the screen, and fold so that nothing scrolls sideways:
-  // below @5xl the period moves under the account and the billable amount
-  // under the balance; below @3xl the billing status moves under the account.
+  // from @5xl the billing status and the period have a column each; below it
+  // they share one, which moves under the account below @3xl. Below @5xl the
+  // billable amount also moves under the balance.
   const cellPadding = "px-2 @4xl:px-3";
   const headCell = cn(
     "bg-muted-background h-auto py-2 whitespace-normal align-top",
     cellPadding,
   );
   const bodyCell = cn("py-3 align-top", cellPadding);
-  const headerLabel = (label: string) => (
-    <span className="font-semibold">{label}</span>
+  const headerLabel = (main: string, sub?: string) => (
+    <div className="flex flex-col">
+      <span className="font-semibold">{main}</span>
+      {sub && (
+        <span className="text-sm font-normal text-muted-foreground">{sub}</span>
+      )}
+    </div>
   );
 
   return (
@@ -521,7 +530,15 @@ export function AccountList({
                   <TableHead
                     className={cn(
                       headCell,
-                      "hidden w-32 @3xl:table-cell @5xl:w-36 @7xl:w-44",
+                      "hidden w-40 @3xl:table-cell @4xl:w-48 @5xl:hidden",
+                    )}
+                  >
+                    {headerLabel(t("billing_status"), t("period"))}
+                  </TableHead>
+                  <TableHead
+                    className={cn(
+                      headCell,
+                      "hidden w-36 @5xl:table-cell @7xl:w-44",
                     )}
                   >
                     {headerLabel(t("billing_status"))}
@@ -537,7 +554,7 @@ export function AccountList({
                   <TableHead
                     className={cn(
                       headCell,
-                      "w-32 @3xl:w-36 @5xl:w-40 @7xl:w-48",
+                      "w-48 @4xl:w-56 @5xl:w-60 @7xl:w-64",
                     )}
                   >
                     {headerLabel(t("tags_proper"))}
@@ -545,7 +562,7 @@ export function AccountList({
                   <TableHead
                     className={cn(
                       headCell,
-                      "hidden w-36 border-l border-border text-right @5xl:table-cell @7xl:w-40",
+                      "hidden w-32 border-l border-border text-right @5xl:table-cell @7xl:w-40",
                     )}
                   >
                     {headerLabel(t("billable"))}
@@ -553,7 +570,7 @@ export function AccountList({
                   <TableHead
                     className={cn(
                       headCell,
-                      "w-36 border-l border-border text-right @5xl:w-40 @7xl:w-44",
+                      "w-36 border-l border-border text-right @7xl:w-44",
                     )}
                   >
                     {headerLabel(t("balance"))}
@@ -617,11 +634,9 @@ export function AccountList({
                               </span>
                             </div>
                             {/* Folded from the billing status and period
-                                columns while they are hidden. */}
-                            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground @5xl:hidden">
-                              <span className="@3xl:hidden">
-                                {billingStatusBadge}
-                              </span>
+                                column while it is hidden. */}
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground @3xl:hidden">
+                              {billingStatusBadge}
                               <span className="whitespace-nowrap">
                                 {periodStart} – {periodEnd}
                               </span>
@@ -630,19 +645,37 @@ export function AccountList({
                         </div>
                       </TableCell>
                       <TableCell
-                        className={cn(bodyCell, "hidden @3xl:table-cell")}
+                        className={cn(
+                          bodyCell,
+                          "hidden @3xl:table-cell @5xl:hidden",
+                        )}
+                      >
+                        <div className="flex flex-col items-start gap-1.5">
+                          {billingStatusBadge}
+                          <span className="flex flex-wrap gap-x-1 text-sm">
+                            <span className="whitespace-nowrap">
+                              {periodStart}
+                            </span>
+                            <span className="whitespace-nowrap text-muted-foreground">
+                              – {periodEnd}
+                            </span>
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell
+                        className={cn(bodyCell, "hidden @5xl:table-cell")}
                       >
                         {billingStatusBadge}
                       </TableCell>
                       <TableCell
                         className={cn(bodyCell, "hidden @5xl:table-cell")}
                       >
-                        <div className="flex flex-col">
-                          <span>{periodStart}</span>
-                          <span className="text-sm text-muted-foreground">
-                            {account.service_period?.end
-                              ? `– ${periodEnd}`
-                              : periodEnd}
+                        <div className="flex flex-col text-sm">
+                          <span className="whitespace-nowrap">
+                            {periodStart}
+                          </span>
+                          <span className="whitespace-nowrap text-muted-foreground">
+                            – {periodEnd}
                           </span>
                         </div>
                       </TableCell>
