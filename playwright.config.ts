@@ -107,6 +107,15 @@ export default defineConfig({
     /* Set navigation and action timeouts */
     navigationTimeout: 15000,
     actionTimeout: 10000,
+
+    /* Each test opens a new browser context, so without this the app's
+     * service worker installs again in every test and precaches the whole
+     * build (600+ files, an 18 MB main chunk in the coverage build) while
+     * the page starts. On a 4-vCPU runner with 4 workers that slows the
+     * first render by about a third, and waits that start at page.goto run
+     * out. It also lets page.route() see every request. A spec that tests
+     * the service worker sets `serviceWorkers: "allow"`. */
+    serviceWorkers: "block",
   },
 
   /* Configure projects for major browsers */
