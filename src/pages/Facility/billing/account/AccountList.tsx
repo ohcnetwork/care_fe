@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, PlusIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, PlusIcon } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 
@@ -10,6 +10,12 @@ import CareIcon from "@/CAREUI/icons/CareIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import {
+  fieldTriggerLayout,
+  fieldTriggerSurface,
+  triggerFocus,
+} from "@/components/ui/field-trigger-styles";
+import { Indicator } from "@/components/ui/indicator";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
 import {
   accountBillingStatusFilter,
@@ -43,6 +49,7 @@ import {
 } from "@/components/Common/Table";
 import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
+import TagBadge from "@/components/Tags/TagBadge";
 
 import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
@@ -73,6 +80,72 @@ function formatDate(date?: string) {
     day: "numeric",
     year: "numeric",
   });
+}
+
+/**
+ * The tag selector's trigger for an account row, styled as a field like the
+ * Select triggers. It shows the first tag, its text wrapping, and a count of
+ * the others. Opening the selector lists them all, under Selected tags.
+ */
+function AccountTagsTrigger({
+  tags,
+  className,
+  ...props
+}: { tags: TagConfig[] } & React.ComponentProps<"button">) {
+  const { t } = useTranslation();
+  const [firstTag, ...otherTags] = tags;
+
+  return (
+    <button
+      type="button"
+      aria-label={
+        tags.length
+          ? `${t("manage_tags")}: ${tags.map((tag) => tag.display).join(", ")}`
+          : undefined
+      }
+      className={cn(
+        fieldTriggerLayout,
+        fieldTriggerSurface,
+        triggerFocus,
+        "w-full min-w-0 cursor-pointer justify-between overflow-hidden font-normal",
+        tags.length > 0 && "h-auto min-h-12 py-1.5 md:h-auto md:min-h-10",
+        className,
+      )}
+      {...props}
+    >
+      {!firstTag ? (
+        <span className="truncate text-placeholder-foreground">
+          {t("add_tags")}
+        </span>
+      ) : (
+        <span
+          aria-hidden="true"
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-1"
+        >
+          <TagBadge
+            tag={firstTag}
+            className="max-w-full min-w-0 shrink border-blue-300 bg-blue-100 text-left whitespace-normal text-blue-900 wrap-break-word"
+          />
+          {otherTags.length > 0 && (
+            <Badge variant="neutral" className="shrink-0">
+              +{otherTags.length}
+            </Badge>
+          )}
+        </span>
+      )}
+      {firstTag ? (
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground"
+        />
+      ) : (
+        <PlusIcon
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground"
+        />
+      )}
+    </button>
+  );
 }
 
 export function AccountList({
@@ -306,12 +379,15 @@ export function AccountList({
                     {headerLabel(t("tags_proper"))}
                   </TableHead>
                   <TableHead
-                    className={cn(headCell, "w-28 text-right @7xl:w-32")}
+                    className={cn(headCell, "w-36 text-right @7xl:w-40")}
                   >
                     {headerLabel(t("billable"))}
                   </TableHead>
                   <TableHead
-                    className={cn(headCell, "w-32 text-right @7xl:w-36")}
+                    className={cn(
+                      headCell,
+                      "w-40 border-l border-border text-right @7xl:w-44",
+                    )}
                   >
                     {headerLabel(t("balance"))}
                   </TableHead>
@@ -323,6 +399,7 @@ export function AccountList({
               <TableBody>
                 {accounts.map((account: AccountRead) => {
                   const balance = roundWhole(account.total_balance);
+                  const statusColor = ACCOUNT_STATUS_COLORS[account.status];
                   return (
                     <TableRow
                       key={account.id}
@@ -337,12 +414,14 @@ export function AccountList({
                     >
                       <TableCell className={bodyCell}>
                         <div className="flex min-w-0 items-start gap-3">
-                          <Avatar
-                            name={account.name}
-                            className="size-8 shrink-0"
-                          />
+                          {!hidePatientName && (
+                            <Avatar
+                              name={account.patient.name}
+                              className="size-8 shrink-0"
+                            />
+                          )}
                           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                            <span className="line-clamp-2 font-medium whitespace-normal wrap-break-word">
+                            <span className="line-clamp-2 text-base font-semibold whitespace-normal wrap-break-word">
                               {account.name}
                             </span>
                             <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
@@ -354,13 +433,18 @@ export function AccountList({
                                   {account.patient.name}
                                 </span>
                               )}
-                              <Badge
-                                variant={ACCOUNT_STATUS_COLORS[account.status]}
-                                size="sm"
-                                className="shrink-0"
-                              >
+                              <span className="inline-flex shrink-0 items-center gap-1">
+                                <Indicator
+                                  variant="outlined"
+                                  size="sm"
+                                  tone={
+                                    statusColor === "secondary"
+                                      ? "neutral"
+                                      : statusColor
+                                  }
+                                />
                                 {t(account.status)}
-                              </Badge>
+                              </span>
                             </div>
                           </div>
                         </div>
@@ -406,6 +490,9 @@ export function AccountList({
                             });
                           }}
                           patientId={account.patient.id}
+                          trigger={
+                            <AccountTagsTrigger tags={account.tags ?? []} />
+                          }
                         />
                       </TableCell>
                       <TableCell
@@ -413,7 +500,7 @@ export function AccountList({
                       >
                         <span
                           className={cn(
-                            "text-base tabular-nums",
+                            "text-base whitespace-normal tabular-nums wrap-anywhere",
                             isZero(account.total_billable_charge_items) &&
                               "text-muted-foreground",
                           )}
@@ -424,12 +511,15 @@ export function AccountList({
                         </span>
                       </TableCell>
                       <TableCell
-                        className={cn(bodyCell, "text-right align-middle")}
+                        className={cn(
+                          bodyCell,
+                          "border-l border-border text-right align-middle",
+                        )}
                       >
                         <div className="flex flex-col items-end">
                           <span
                             className={cn(
-                              "text-base tabular-nums",
+                              "text-base whitespace-normal tabular-nums wrap-anywhere",
                               // A zero balance recedes; any other is owed
                               // one way or the other.
                               isPositive(balance) || isNegative(balance)
