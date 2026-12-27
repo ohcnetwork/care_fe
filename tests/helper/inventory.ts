@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { type APIResponse, expect, Page } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import { createChargeItemDefinition } from "tests/helper/billing";
 import { findSeededMedicine } from "tests/helper/medication";
 import { getPharmacyLocation } from "tests/helper/pharmacy";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { type APIResponse, expect, Page } from "tests/test";
 
 import type { ChargeItemDefinitionRead } from "@/types/billing/chargeItemDefinition/chargeItemDefinition";
 import type { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";

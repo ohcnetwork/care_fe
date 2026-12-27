@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { getFieldErrorMessage } from "tests/helper/error";
 import {
   createOrganization,
@@ -7,6 +6,7 @@ import {
 } from "tests/helper/governanceApi";
 import { apiRequest } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
+import { expect, type Locator, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import {
   accountDate,
   accountField,
@@ -25,6 +24,7 @@ import { escapeRegExp } from "tests/helper/patientForm";
 import { patientSearchBox } from "tests/helper/patientSearch";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 /**
  * Finding accounts, reading an account page, and Rebalance.

@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createDepartment, createFacility } from "tests/helper/facilitySeed";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import {
@@ -9,6 +8,7 @@ import {
 } from "tests/helper/referrals";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Browser, type Page } from "tests/test";
 
 import {
   discussion,

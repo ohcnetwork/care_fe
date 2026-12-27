@@ -1,7 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
 import { createLocationHierarchy } from "tests/helper/locations";
 import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import {
   bedNames,

@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, type Request } from "@playwright/test";
+import { expect, type Page, type Request } from "tests/test";
 
 /** Shared steps for the facility value set specs (Settings → ValueSets). */
 

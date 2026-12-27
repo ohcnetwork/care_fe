@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
 import { seedPatientAccount } from "tests/helper/chargeItems";
 import { navigateInApp } from "tests/helper/history";
 import { printCalls, stubWindowPrint } from "tests/helper/printPdf";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 import type { PrintTemplate } from "@/types/facility/printTemplate";
 
@@ -108,6 +108,13 @@ test.describe("Print template output", () => {
 
   test.beforeEach(() => {
     facilityId = getFacilityId();
+  });
+
+  // A page the test ends on (such as the overview Auto Print goes back to)
+  // can still be loading the facility through the route. Let that handler
+  // finish, or closing the page disposes the response it is reading.
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "wait" });
   });
 
   test("a document prints with its own template while others use the default", async ({

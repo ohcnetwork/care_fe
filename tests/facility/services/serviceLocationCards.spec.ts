@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   linkCard,
   servicePaths,
@@ -13,6 +12,7 @@ import {
   createLocation,
 } from "tests/helper/facilitySeed";
 import { createTestPatient } from "tests/helper/patient";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

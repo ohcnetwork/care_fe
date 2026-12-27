@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page } from "@playwright/test";
 import fs from "fs";
 import path from "path";
 import type { Coding } from "tests/helper/medication";
@@ -10,6 +9,7 @@ import {
 import { apiRequest, facilityRootOrganizationId } from "tests/helper/roleUser";
 import { waitForApiList } from "tests/helper/searchParams";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Seeding and panel helpers for the questionnaire response template specs

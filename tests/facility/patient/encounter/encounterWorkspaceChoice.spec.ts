@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createDepartment } from "tests/helper/facilitySeed";
 import { createSeededPatient } from "tests/helper/patientSeed";
@@ -22,6 +21,7 @@ import {
   workspaceHeader,
 } from "tests/helper/workspaces";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 // The workspace choice is saved for the user and applies to every encounter
 // they open, so this chooses as a disposable nurse, never as a shared
