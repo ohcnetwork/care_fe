@@ -117,10 +117,21 @@ test.describe("Edit Patient Prescription", () => {
 
     await test.step("Show entered in error lists it struck through", async () => {
       const prescriptions = prescriptionsPanel(page);
-      await prescriptions.getByRole("button", { name: "More Actions" }).click();
-      await page
-        .getByRole("menuitem", { name: "Show entered in error (1)" })
-        .click();
+      const showEnteredInError = page.getByRole("menuitem", {
+        name: "Show entered in error (1)",
+      });
+      // The menu item and its count come from the prescription's own query,
+      // which can still hold the list from before the removal when the cards
+      // load. Reopen the menu until the refetch has landed.
+      await expect(async () => {
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("menu")).toHaveCount(0);
+        await prescriptions
+          .getByRole("button", { name: "More Actions" })
+          .click();
+        await expect(showEnteredInError).toBeVisible({ timeout: 2000 });
+      }).toPass({ timeout: 20_000 });
+      await showEnteredInError.click();
       const zinc = prescriptions.getByText(RX_MEDICINES.zinc.display, {
         exact: true,
       });
