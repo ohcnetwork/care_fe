@@ -1,5 +1,5 @@
 import { createQuestionnaireAndOpenBuilder } from "tests/helper/questionnaireV2";
-import { expectToast } from "tests/helper/ui";
+import { dismissToasts, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 import { expect, test, type Page } from "tests/test";
 
@@ -16,6 +16,8 @@ async function importQuestions(page: Page, questions: object[]): Promise<void> {
   });
   await page.getByRole("button", { name: "Import", exact: true }).click();
   await expectToast(page, "Questionnaire Imported Successfully");
+  // The stacked toasts cover the builder; close them before going on.
+  await dismissToasts(page);
 }
 
 /** Selects a question in the builder tree nav. */
@@ -61,12 +63,9 @@ test.describe("Questionnaire v2 builder groups", () => {
     ]);
     await page.getByRole("button", { name: /^Save Changes/ }).click();
     await expectToast(page, "Questionnaire updated successfully");
+    // The toasts stack over the preview's "Add Another" button.
+    await dismissToasts(page);
     await page.getByRole("button", { name: "Preview", exact: true }).click();
-    // The toasts cover the top of the form, and one stays while the pointer
-    // is over it (as when a click aims beneath it). Move the pointer away
-    // and let them close.
-    await page.mouse.move(0, (page.viewportSize()?.height ?? 720) - 1);
-    await expect(page.locator("li[data-sonner-toast]")).toHaveCount(0);
     const canvas = page.getByRole("region", { name: "Form canvas" });
     await canvas
       .getByRole("button", { name: "Add Another", exact: true })

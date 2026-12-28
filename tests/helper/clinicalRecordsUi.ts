@@ -1,6 +1,6 @@
 import { addDays, format, isSameMonth } from "date-fns";
 import { pickCondition } from "tests/helper/conditionQuestion";
-import { valueSetColumn } from "tests/helper/ui";
+import { expectAndDismissToast, valueSetColumn } from "tests/helper/ui";
 import { expect, type Locator, type Page } from "tests/test";
 
 /**
@@ -226,24 +226,16 @@ export function visibleText(scope: Locator, text: string) {
 
 /**
  * Asserts the fill page refused the save: the "Failed to submit
- * questionnaire" toast and the error panel at the top of the form. Closes the
- * toast after, as the next refusal in a test shows the same text.
+ * questionnaire" toast and the error panel at the top of the form.
+ *
+ * Closes the toast, so that a second refused save in the same test does not
+ * find this one still on screen (two toasts break the strict locator).
  */
 export async function expectSubmitRefused(page: Page) {
-  // A closing toast stays in the page (data-removed) while it animates out.
-  const toast = page
-    .locator('.toaster.group [data-sonner-toast]:not([data-removed="true"])')
-    .filter({ hasText: "Failed to submit questionnaire" });
-  await expect(toast).toBeVisible();
+  await expectAndDismissToast(page, "Failed to submit questionnaire");
   await expect(
     page
       .getByRole("alert")
       .filter({ hasText: "Failed to submit questionnaire" }),
   ).toBeVisible();
-  // Best effort: the toast can close on its own before the click lands.
-  await toast
-    .getByRole("button", { name: "Close toast", exact: true })
-    .click({ timeout: 2000 })
-    .catch(() => {});
-  await expect(toast).toHaveCount(0);
 }

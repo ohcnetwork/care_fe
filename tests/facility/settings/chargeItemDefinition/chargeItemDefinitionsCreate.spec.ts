@@ -37,6 +37,13 @@ const formatCurrency = (val: string | number) =>
     currency: "INR",
   }).format(Number(val));
 
+/**
+ * An amount as the definition's page shows a price component: the currency
+ * symbol and two decimals, with no digit grouping ("₹1000.00", not
+ * "₹1,000.00").
+ */
+const detailAmount = (val: string | number) => `₹${Number(val).toFixed(2)}`;
+
 test.describe("Charge Item Definition Creation", () => {
   let facilityId: string;
   let title: string;
@@ -54,9 +61,11 @@ test.describe("Charge Item Definition Creation", () => {
     const chargeItemName = faker.string.alphanumeric(10);
     title = chargeItemName;
     slug = expectedSlug(chargeItemName);
-    basePrice = faker.commerce.price({ dec: 0 });
-    mrp = faker.commerce.price({ dec: 0 });
-    purchasePrice = faker.commerce.price({ dec: 0 });
+    // Separate ranges, so no two prices show the same text on the
+    // definition's page.
+    basePrice = faker.commerce.price({ min: 1, max: 999, dec: 0 });
+    mrp = faker.commerce.price({ min: 1000, max: 1999, dec: 0 });
+    purchasePrice = faker.commerce.price({ min: 2000, max: 2999, dec: 0 });
     description = faker.commerce.productDescription();
     purpose = faker.commerce.productAdjective();
     url = faker.internet.url();
@@ -299,8 +308,8 @@ test.describe("Charge Item Definition Creation", () => {
     await expect(page.getByText(description)).toBeVisible();
     await expect(page.getByText(purpose).last()).toBeVisible();
     await expect(page.getByText(url)).toBeVisible();
-    await expect(page.getByText(formatCurrency(mrp))).toBeVisible();
-    await expect(page.getByText(formatCurrency(purchasePrice))).toBeVisible();
+    await expect(page.getByText(detailAmount(mrp))).toBeVisible();
+    await expect(page.getByText(detailAmount(purchasePrice))).toBeVisible();
     await expect(page.getByText("9.00%")).toBeVisible();
     await expect(page.getByText("6.00%")).toBeVisible();
     await expect(

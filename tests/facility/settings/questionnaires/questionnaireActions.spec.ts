@@ -13,7 +13,11 @@ import {
   createQuestionnaireAndOpenBuilder,
 } from "tests/helper/questionnaireV2";
 import { apiRequest } from "tests/helper/roleUser";
-import { expectAndDismissToast, expectToast } from "tests/helper/ui";
+import {
+  dismissToasts,
+  expectAndDismissToast,
+  expectToast,
+} from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 import { expect, test, type Page } from "tests/test";
 
@@ -40,23 +44,6 @@ async function messageInstruction(): Promise<RegistryInstruction> {
     data.instructions.find((entry) => entry.slug === "show_message") ??
     data.instructions[0]
   );
-}
-
-/**
- * Closes every toast on screen. Under the preview server a reload raises
- * the PWA's top-centre "Software Update" toast, which sits over the top
- * bar's issue button; a real user closes it, so does the spec.
- */
-async function dismissToasts(page: Page): Promise<void> {
-  const closeButtons = page.getByRole("button", { name: "Close toast" });
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const count = await closeButtons.count();
-    if (count === 0) return;
-    await closeButtons.first().click();
-    // Sonner keeps a dismissed toast mounted through its exit animation;
-    // wait until it unmounts so the next pass does not click it again.
-    await expect.poll(() => closeButtons.count()).toBeLessThan(count);
-  }
 }
 
 /** Imports questions into the freshly-opened builder. */

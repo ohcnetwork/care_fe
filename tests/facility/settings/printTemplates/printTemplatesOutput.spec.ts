@@ -31,12 +31,19 @@ async function useFacilityPrintTemplates(
     (url) => url.pathname === `/api/v1/facility/${facilityId}/`,
     async (route) => {
       if (route.request().method() !== "GET") return route.fallback();
-      const response = await route.fetch();
-      const facility = await response.json();
-      await route.fulfill({
-        response,
-        json: { ...facility, print_templates: printTemplates },
-      });
+      // The page can navigate or close while this handler runs.
+      try {
+        const response = await route.fetch();
+        const facility = await response.json();
+        await route.fulfill({
+          response,
+          json: { ...facility, print_templates: printTemplates },
+        });
+      } catch (error) {
+        if (page.isClosed()) return;
+        await route.fallback().catch(() => {});
+        console.warn("Facility route handler failed:", error);
+      }
     },
   );
 }
