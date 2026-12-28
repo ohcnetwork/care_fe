@@ -1882,6 +1882,7 @@
   "dispense_location_back": "Back to {{name}}",
   "dispense_location_has_sub_locations": "Has sub-locations",
   "dispense_location_inside": "Inside {{name}}",
+  "dispense_location_within": "in {{name}}",
   "dispense_lot_auto": "Auto (earliest expiry first)",
   "dispense_lot_auto_description": "Recommended. Uses the lot that expires first, then the next.",
   "dispense_medicine": "Dispense Medicine",

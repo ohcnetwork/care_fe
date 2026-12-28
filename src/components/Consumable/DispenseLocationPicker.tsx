@@ -266,55 +266,50 @@ export function DispenseLocationList({
         {parent && !search && (
           <section
             aria-labelledby={`${id}-current`}
-            className="flex flex-col items-start gap-1"
+            // One compact row: step out, where you are, and use it.
+            className="flex min-w-0 items-center gap-1 rounded-lg border border-border bg-muted-background/50 p-1"
           >
-            {/* One step out, named for where it goes: a trail of links was
-                hard to read and its targets were small. */}
             <Button
               type="button"
               variant="ghost"
-              className="-ms-2 max-w-full text-muted-foreground"
+              size="icon-lg"
+              className="shrink-0"
               aria-label={t("dispense_location_back", { name: backName })}
+              title={t("dispense_location_back", { name: backName })}
               onClick={() => setTrail(trail.slice(0, -1))}
             >
-              <ChevronLeft aria-hidden="true" data-icon="inline-start" />
-              <span className="truncate">{backName}</span>
+              <ChevronLeft aria-hidden="true" />
             </Button>
-            <div className="flex w-full flex-col gap-3 rounded-lg border border-border bg-muted-background/50 p-3">
-              <div className="flex min-w-0 items-start gap-3">
-                <MapPin
-                  aria-hidden="true"
-                  className="mt-0.5 size-5 shrink-0 text-primary"
-                />
-                <div className="min-w-0 flex-1">
-                  <h3
-                    id={`${id}-current`}
-                    className="text-base font-semibold wrap-anywhere md:text-sm"
-                  >
-                    {parent.name}
-                  </h3>
-                  <p className="text-sm text-muted-foreground md:text-xs">
-                    {t(`location_form__${parent.form}`)}
-                  </p>
-                </div>
-                {current?.id === parent.id && (
-                  <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-primary">
-                    <Check aria-hidden="true" className="size-4" />
-                    {t("selected")}
-                  </span>
-                )}
-              </div>
-              {current?.id !== parent.id && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="w-full shadow-none"
-                  onClick={() => onSelect(parent)}
-                >
-                  {t("use_this_location")}
-                </Button>
-              )}
+            <div className="min-w-0 flex-1 py-1">
+              <h3
+                id={`${id}-current`}
+                className="text-sm font-semibold wrap-anywhere"
+              >
+                {parent.name}
+              </h3>
+              <p className="truncate text-xs text-muted-foreground">
+                {t(`location_form__${parent.form}`)}
+                {" · "}
+                {t("dispense_location_within", { name: backName })}
+              </p>
             </div>
+            {current?.id === parent.id ? (
+              <span className="flex shrink-0 items-center gap-1 px-3 text-sm font-medium text-primary">
+                <Check aria-hidden="true" className="size-4" />
+                {t("selected")}
+              </span>
+            ) : (
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                className="shrink-0 text-sm shadow-none"
+                aria-label={t("use_this_location")}
+                onClick={() => onSelect(parent)}
+              >
+                {t("use")}
+              </Button>
+            )}
           </section>
         )}
       </div>

@@ -293,6 +293,9 @@ test.describe("Dispense from an encounter", () => {
       // A panel names the opened location; a back button says where it leads.
       const opened = drawer.getByRole("region", { name: dispensary.name });
       await expect(opened).toBeVisible();
+      // One compact row: back, the location and where it sits, and Use.
+      await expect(opened).toContainText("in My locations");
+      expect((await opened.boundingBox())!.height).toBeLessThan(64);
       await expect(drawer.getByText(`Inside ${dispensary.name}`)).toBeVisible();
       await drawer
         .getByRole("button", { name: "Back to My locations" })
