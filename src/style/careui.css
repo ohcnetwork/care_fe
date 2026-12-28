@@ -430,8 +430,10 @@
 }
 
 @layer components {
+  /* A popover list (src/components/ui/popover-list-styles.ts) keeps the
+     platform's scrollbar: an overlay takes no room beside its rows. */
   .sidebar-content-scroll,
-  [data-slot="command-list"] {
+  [data-slot="command-list"]:not(.popover-list) {
     scrollbar-color: color-mix(
         in oklch,
         var(--sidebar-foreground) 32%,
@@ -472,17 +474,17 @@
   }
 
   .sidebar-content-scroll::-webkit-scrollbar,
-  [data-slot="command-list"]::-webkit-scrollbar {
+  [data-slot="command-list"]:not(.popover-list)::-webkit-scrollbar {
     width: --spacing(2);
   }
 
   .sidebar-content-scroll::-webkit-scrollbar-track,
-  [data-slot="command-list"]::-webkit-scrollbar-track {
+  [data-slot="command-list"]:not(.popover-list)::-webkit-scrollbar-track {
     background: transparent;
   }
 
   .sidebar-content-scroll::-webkit-scrollbar-thumb,
-  [data-slot="command-list"]::-webkit-scrollbar-thumb {
+  [data-slot="command-list"]:not(.popover-list)::-webkit-scrollbar-thumb {
     background-clip: content-box;
     background-color: color-mix(
       in oklch,

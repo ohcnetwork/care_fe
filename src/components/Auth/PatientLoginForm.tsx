@@ -222,8 +222,7 @@ export function PatientLoginForm({ redirectTo }: PatientLoginFormProps = {}) {
           </Button>
           <Button
             type="button"
-            variant="ghost"
-            className="underline underline-offset-4"
+            variant="tertiary"
             disabled={resendCountdown > 0 || isSendingOtp}
             onClick={() => sendOtp({ phone_number: phone })}
           >

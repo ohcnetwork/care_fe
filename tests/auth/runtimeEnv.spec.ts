@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "tests/test";
 
 // A deployment can serve its own /runtime-env.js; care.config.ts lets its
 // REACT_* values override the values from the build.

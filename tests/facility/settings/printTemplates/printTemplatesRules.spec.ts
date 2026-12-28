@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 import type { FacilityRead } from "@/types/facility/facility";
 import type { PrintTemplate } from "@/types/facility/printTemplate";
@@ -123,7 +123,8 @@ test.describe("Print templates (isolated API)", () => {
       localStorage.setItem("care_access_token", "print-templates-test");
       localStorage.setItem("i18nextLng", "en");
     });
-    await page.route("**/api/**", async (route) => {
+    // Care API only: "**/api/**" also caught Sentry's POSTs to sentry.io/api/.
+    await page.route("**/api/v1/**", async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
       if (path === "/api/v1/users/getcurrentuser/") {

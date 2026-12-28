@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page } from "tests/test";
 
 /** The localStorage key prefix every persisted fill-session draft is written
  *  under — `FILL_DRAFT_PREFIX` in `fillDraftCache.ts`, applied by `draftKey()`
