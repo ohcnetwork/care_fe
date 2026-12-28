@@ -315,7 +315,7 @@ test.describe("Dispense from an encounter", () => {
       ).toBeVisible();
     });
 
-    await test.step("Use this location picks the location itself", async () => {
+    await test.step("Select picks the opened location itself", async () => {
       await drawer
         .getByRole("button", {
           name: new RegExp(`^Location: (.* › )?${shelf.name}$`),
@@ -325,7 +325,9 @@ test.describe("Dispense from an encounter", () => {
         .getByRole("searchbox", { name: "Search locations" })
         .fill(dispensary.name);
       await page.getByRole("option", { name: dispensary.name }).click();
-      await page.getByRole("button", { name: "Use this location" }).click();
+      await page
+        .getByRole("button", { name: `Select ${dispensary.name}`, exact: true })
+        .click();
       await expect(locationChip(drawer, dispensary)).toBeVisible();
       // Focus goes straight on to adding items there.
       await expect(

@@ -1906,6 +1906,7 @@
   "dispense_order_status__in_progress": "In Progress",
   "dispense_orders": "Dispense Orders",
   "dispense_search_items": "Search items",
+  "dispense_select_location": "Select {{name}}",
   "dispense_status": "Dispense Status",
   "dispense_status_updated": "Medication dispense status updated",
   "dispense_updated_successfully": "Dispense updated successfully",

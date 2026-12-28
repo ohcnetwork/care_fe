@@ -304,10 +304,12 @@ export function DispenseLocationList({
                 variant="secondary"
                 size="lg"
                 className="shrink-0 text-sm shadow-none"
-                aria-label={t("use_this_location")}
+                aria-label={t("dispense_select_location", {
+                  name: parent.name,
+                })}
                 onClick={() => onSelect(parent)}
               >
-                {t("use")}
+                {t("select")}
               </Button>
             )}
           </section>
