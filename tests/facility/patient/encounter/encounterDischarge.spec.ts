@@ -141,7 +141,7 @@ test.describe("Discharge a patient", () => {
       await sidePanelTab(page, "Actions").click();
       await expect(
         actionsPanel(page).getByRole("button", {
-          name: "Mark as Completed",
+          name: "Complete Encounter",
           exact: true,
         }),
       ).toBeVisible();
@@ -227,12 +227,12 @@ test.describe("Discharge a patient", () => {
     }) => {
       const encounter = await createLifecycleEncounter({ encounterClass });
 
-      await test.step("The side panel and Encounter Actions offer Mark as Completed", async () => {
+      await test.step("The side panel and Encounter Actions offer Complete Encounter", async () => {
         await openEncounter(page, encounter);
         await sidePanelTab(page, "Actions").click();
         await expect(
           actionsPanel(page).getByRole("button", {
-            name: "Mark as Completed",
+            name: "Complete Encounter",
             exact: true,
           }),
         ).toBeVisible();
@@ -243,7 +243,7 @@ test.describe("Discharge a patient", () => {
         ).toHaveCount(0);
         const actions = await openEncounterActions(page);
         await expect(
-          encounterAction(actions, "Mark as Completed"),
+          encounterAction(actions, "Complete Encounter"),
         ).toBeVisible();
         await expect(
           encounterAction(actions, "Mark for discharge"),

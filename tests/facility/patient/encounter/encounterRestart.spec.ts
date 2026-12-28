@@ -63,7 +63,9 @@ test.describe("Restart an encounter", () => {
     await test.step("An open encounter does not", async () => {
       await openEncounter(page, await createLifecycleEncounter());
       const actions = await openEncounterActions(page);
-      await expect(encounterAction(actions, "Mark as Completed")).toBeVisible();
+      await expect(
+        encounterAction(actions, "Complete Encounter"),
+      ).toBeVisible();
       await expect(encounterAction(actions, "Restart Encounter")).toHaveCount(
         0,
       );

@@ -1,15 +1,10 @@
 import { faker } from "@faker-js/faker";
-import {
-  expect,
-  test,
-  type Page,
-  type Request,
-  type Route,
-} from "tests/test";
+import { createTestEncounter } from "tests/helper/encounter";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { expectToast } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page, type Request, type Route } from "tests/test";
 
 import type { EncounterRead } from "@/types/emr/encounter/encounter";
 import type {
@@ -48,6 +43,16 @@ async function captureBatches(
 
 const batchEntries = (request: Request): BatchEntry[] =>
   request.postDataJSON().requests;
+
+/**
+ * Waits until a shortcut runs again: `shortcutActionHandler` ignores a repeat
+ * of the same shortcut within 300ms, even when the first press did nothing.
+ */
+async function settleShortcutDebounce(page: Page) {
+  await page.evaluate(
+    () => new Promise<void>((resolve) => setTimeout(resolve, 600)),
+  );
+}
 
 async function fetchStatus(encounterId: string) {
   const response = await fetch(
@@ -142,29 +147,15 @@ test.describe("Mark an encounter as complete", () => {
 
   test("hides the appointment bar's encounter actions and ignores 'm c' while a past encounter is selected", async ({
     page,
-    request,
   }) => {
     const facilityId = getFacilityId();
     const { patientId, encounterId } =
       await createQuestionnaireEncounter(facilityId);
     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const pastResponse = await request.post(
-      `${getApiUrl()}/api/v1/encounter/`,
-      {
-        headers: getApiHeaders(),
-        data: {
-          patient: patientId,
-          facility: facilityId,
-          status: "completed",
-          encounter_class: "amb",
-          period: { start: yesterday, end: yesterday },
-          priority: "routine",
-          organizations: [],
-        },
-      },
-    );
-    expect(pastResponse.ok()).toBeTruthy();
-    const pastEncounterId = (await pastResponse.json()).id;
+    const pastEncounterId = await createTestEncounter(facilityId, patientId, {
+      status: "completed",
+      period: { start: yesterday, end: yesterday },
+    });
 
     const appointmentId = faker.string.uuid();
     await page.route(
@@ -225,6 +216,7 @@ test.describe("Mark an encounter as complete", () => {
 
     await page.keyboard.press("m");
     await page.keyboard.press("c");
+    await settleShortcutDebounce(page);
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     expect(writes).toHaveLength(0);
 
