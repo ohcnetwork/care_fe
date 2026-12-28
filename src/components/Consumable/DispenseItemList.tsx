@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerContent, DrawerFooter } from "@/components/ui/drawer";
+import { ButtonGroup } from "@/components/ui/button-group";
+import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
 import {
@@ -364,7 +365,7 @@ function ItemTable({ rows, highlightKey, onChange, onRemove }: Props) {
   );
 }
 
-type Picker = { key: string; kind: "lot" | "quantity" } | null;
+type Picker = { key: string; kind: "lot" } | null;
 
 function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
   const { t } = useTranslation();
@@ -393,29 +394,22 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
                   : "transition-colors duration-1000 motion-reduce:transition-none",
               )}
             >
-              <div className="flex items-start gap-2">
-                <p className="min-w-0 flex-1 pt-2 text-base font-medium">
+              <div className="flex items-baseline gap-3">
+                <p className="min-w-0 flex-1 text-base font-medium">
                   {item.productKnowledge.name}
                 </p>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="-me-2 shrink-0"
-                  aria-label={t("remove_item", {
-                    name: item.productKnowledge.name,
-                  })}
-                  onClick={() => onRemove(item.key)}
-                >
-                  <Trash2 aria-hidden="true" />
-                </Button>
+                {total ? (
+                  <span className="shrink-0 text-base font-medium tabular-nums">
+                    <MonetaryDisplay amount={total} />
+                  </span>
+                ) : null}
               </div>
 
               {lots === undefined ? (
-                <Skeleton className="mt-1 h-5 w-40" />
+                <Skeleton className="my-2.5 h-5 w-40" />
               ) : lots.length === 1 ? (
                 // One lot: nothing to choose, so it's stated, not a picker.
-                <p className="flex min-h-11 items-center text-sm text-muted-foreground">
+                <p className="flex min-h-10 items-center text-sm text-muted-foreground">
                   <span className="sr-only">{t("lot")}: </span>
                   {allocationSummary(row, t)}
                 </p>
@@ -424,7 +418,7 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
                   <button
                     type="button"
                     aria-haspopup="dialog"
-                    className="-mx-1 flex min-h-11 w-[calc(100%+0.5rem)] items-center gap-1 rounded-md px-1 text-left text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted"
+                    className="-mx-1 flex min-h-10 w-[calc(100%+0.5rem)] items-center gap-1 rounded-md px-1 text-left text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted"
                     onClick={() => setPicker({ key: item.key, kind: "lot" })}
                   >
                     <span className="sr-only">{t("lot")}: </span>
@@ -443,22 +437,22 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
               )}
 
               {error && (
-                <p id={errorId} className="mt-1 text-sm text-destructive">
+                <p id={errorId} className="mb-1 text-sm text-destructive">
                   {error}
                 </p>
               )}
 
-              {hasStock && (
-                <div className="mt-2 flex items-center gap-2">
-                  <div
-                    role="group"
+              <div className="flex items-center justify-between gap-2">
+                {hasStock ? (
+                  // One control: step by one, or type the count.
+                  <ButtonGroup
                     aria-label={`${t("quantity")}: ${item.productKnowledge.name}`}
-                    className="flex items-center"
                   >
                     <Button
                       type="button"
                       variant="outline"
-                      size="icon"
+                      size="icon-lg"
+                      className="shadow-none"
                       aria-label={t("decrease_quantity")}
                       disabled={
                         isValidDecimal(item.quantity) &&
@@ -472,24 +466,26 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
                     >
                       <Minus aria-hidden="true" />
                     </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      aria-haspopup="dialog"
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      enterKeyHint="done"
+                      min={1}
+                      value={item.quantity}
+                      aria-label={t("quantity")}
                       aria-invalid={!!error || undefined}
                       aria-describedby={error ? errorId : undefined}
-                      aria-label={`${t("quantity")}: ${item.quantity}`}
-                      className="min-w-14 text-base tabular-nums"
-                      onClick={() =>
-                        setPicker({ key: item.key, kind: "quantity" })
+                      onChange={(event) =>
+                        onChange(item.key, { quantity: event.target.value })
                       }
-                    >
-                      {item.quantity || "—"}
-                    </Button>
+                      onFocus={(event) => event.target.select()}
+                      className="w-16 flex-none px-1 text-center tabular-nums shadow-none [appearance:textfield] [--input-height:--spacing(11)] md:[--input-height:--spacing(11)] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
                     <Button
                       type="button"
                       variant="outline"
-                      size="icon"
+                      size="icon-lg"
+                      className="shadow-none"
                       aria-label={t("increase_quantity")}
                       onClick={() =>
                         onChange(item.key, { quantity: step(item.quantity, 1) })
@@ -497,12 +493,23 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
                     >
                       <Plus aria-hidden="true" />
                     </Button>
-                  </div>
-                  <span className="ms-auto text-base font-medium tabular-nums">
-                    {total ? <MonetaryDisplay amount={total} /> : null}
-                  </span>
-                </div>
-              )}
+                  </ButtonGroup>
+                ) : (
+                  <span />
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-lg"
+                  className="-me-2 text-muted-foreground"
+                  aria-label={t("remove_item", {
+                    name: item.productKnowledge.name,
+                  })}
+                  onClick={() => onRemove(item.key)}
+                >
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </div>
             </li>
           );
         })}
@@ -518,23 +525,6 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
               row={pickerRow}
               onPick={(lot) => {
                 onChange(pickerRow.item.key, { lot });
-                setPicker(null);
-              }}
-            />
-          )}
-        </DrawerContent>
-      </Drawer>
-
-      <Drawer
-        open={picker?.kind === "quantity" && !!pickerRow}
-        onOpenChange={(open) => !open && setPicker(null)}
-      >
-        <DrawerContent>
-          {pickerRow && (
-            <QuantityPicker
-              row={pickerRow}
-              onDone={(quantity) => {
-                onChange(pickerRow.item.key, { quantity });
                 setPicker(null);
               }}
             />
@@ -582,73 +572,5 @@ function LotPicker({
         <OptionList value={row.item.lot} options={options} onPick={onPick} />
       </div>
     </>
-  );
-}
-
-function QuantityPicker({
-  row,
-  onDone,
-}: {
-  row: DispenseRow;
-  onDone: (quantity: string) => void;
-}) {
-  const { t } = useTranslation();
-  const [draft, setDraft] = useState(row.item.quantity);
-  const lot =
-    row.item.lot === "auto"
-      ? t("auto")
-      : row.lots?.find(({ id }) => id === row.item.lot)?.product.batch
-          ?.lot_number;
-  const description = [
-    row.item.productKnowledge.name,
-    lot,
-    row.result &&
-      t("dispense_available_quantity", {
-        quantity: formatQuantity(row.result.available),
-      }),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const over =
-    !!row.result &&
-    isValidDecimal(draft) &&
-    isGreaterThan(draft, row.result.available);
-
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        onDone(draft);
-      }}
-    >
-      <PickerHeader title={t("quantity")} description={description} />
-      <div className="px-4 pb-2">
-        <Input
-          data-autofocus
-          type="number"
-          inputMode="numeric"
-          enterKeyHint="done"
-          min={1}
-          value={draft}
-          aria-label={t("quantity")}
-          aria-invalid={over || undefined}
-          aria-describedby={over ? "dispense-quantity-error" : undefined}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        {over && (
-          <p
-            id="dispense-quantity-error"
-            className="mt-1 text-sm text-destructive"
-          >
-            {t("dispense_only_available", {
-              quantity: formatQuantity(row.result!.available),
-            })}
-          </p>
-        )}
-      </div>
-      <DrawerFooter>
-        <Button type="submit">{t("done")}</Button>
-      </DrawerFooter>
-    </form>
   );
 }

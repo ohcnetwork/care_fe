@@ -517,20 +517,17 @@ test.describe("Dispense from an encounter", () => {
           .click();
       });
 
-      await test.step("The stepper and the quantity drawer set the quantity", async () => {
+      await test.step("The stepper steps the count, and its field takes a typed count", async () => {
         await card.getByRole("button", { name: "Increase quantity" }).click();
-        await card.getByRole("button", { name: "Quantity: 2" }).click();
-        const picker = page.getByRole("dialog", { name: "Quantity" });
-        await expect(picker).toContainText(medicine.productKnowledge.name);
-        const input = picker.getByRole("spinbutton", { name: "Quantity" });
+        const input = card.getByRole("spinbutton", { name: "Quantity" });
+        await expect(input).toHaveValue("2");
         await input.fill("6");
-        await expect(picker.getByText("Only 5 available")).toBeVisible();
+        await expect(card.getByText("Only 5 available")).toBeVisible();
         await input.fill("3");
-        await picker.getByRole("button", { name: "Done" }).click();
-        await expect(picker).toBeHidden();
-        await expect(
-          card.getByRole("button", { name: "Quantity: 3" }),
-        ).toBeVisible();
+        await expect(card.getByText("Only 5 available")).toBeHidden();
+        await card.getByRole("button", { name: "Decrease quantity" }).click();
+        await card.getByRole("button", { name: "Increase quantity" }).click();
+        await expect(input).toHaveValue("3");
       });
 
       await test.step("Dispense", async () => {
