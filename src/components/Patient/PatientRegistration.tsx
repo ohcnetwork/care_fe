@@ -1166,13 +1166,6 @@ const getFormSchema = (
       }
 
       // Validate deceased datetime.
-      if (data.is_deceased && !data.deceased_datetime) {
-        ctx.addIssue({
-          code: "custom",
-          message: t("field_required"),
-          path: ["deceased_datetime"],
-        });
-      }
       if (data.deceased_datetime && (data.date_of_birth || data.age)) {
         if (
           isBefore(
