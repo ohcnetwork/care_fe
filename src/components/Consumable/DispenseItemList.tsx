@@ -1,6 +1,6 @@
 import { formatDate } from "date-fns";
 import type { TFunction } from "i18next";
-import { ChevronRight, Minus, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Minus, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -419,23 +419,32 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
                 </p>
               ) : (
                 hasStock && (
+                  // Several lots: a select-style field that opens the lot picker.
                   <button
                     type="button"
                     aria-haspopup="dialog"
-                    className="-mx-1 flex min-h-10 w-[calc(100%+0.5rem)] items-center gap-1 rounded-md px-1 text-left text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted"
+                    aria-label={`${t("lot")}: ${item.productKnowledge.name}`}
+                    className="my-2 flex min-h-11 w-full items-center gap-2 rounded-md border border-input bg-background px-3 py-2 text-left text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted"
                     onClick={() => setPicker({ key: item.key, kind: "lot" })}
                   >
-                    <span className="sr-only">{t("lot")}: </span>
+                    <span className="shrink-0 text-muted-foreground">
+                      {t("lot")}
+                    </span>
                     <span className="min-w-0 flex-1">
                       {item.lot === "auto" && (
-                        <span className="font-medium text-foreground">
+                        <span className="font-medium">
                           {t("auto")}
                           {allocationSummary(row, t) && " · "}
                         </span>
                       )}
-                      {allocationSummary(row, t)}
+                      <span className="text-muted-foreground">
+                        {allocationSummary(row, t)}
+                      </span>
                     </span>
-                    <ChevronRight aria-hidden="true" className="size-4" />
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
                   </button>
                 )
               )}

@@ -10,6 +10,7 @@ import { createLocation } from "tests/helper/locations";
 import { getDispenseOrder, getLotStock } from "tests/helper/pharmacy";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { facilityRootOrganizationId } from "tests/helper/roleUser";
+import { receiveBatch } from "tests/helper/supply";
 import { getFacilityId } from "tests/support/facilityId";
 import {
   type APIRequestContext,
@@ -664,6 +665,56 @@ test.describe("Dispense from an encounter", () => {
       expect(
         await scroller.evaluate((el) => el.scrollWidth - el.clientWidth),
       ).toBe(0);
+    });
+
+    test("an item with several lots has a lot field that opens the lot picker", async ({
+      page,
+      request,
+    }) => {
+      const dispensary = await createDispensary(request, facilityId);
+      const medicine = await seedStock({
+        locationId: dispensary.id,
+        productType: "medication",
+        quantity: 3,
+      });
+      const laterLot = `LATE-${faker.string.alphanumeric(8).toUpperCase()}`;
+      await receiveBatch({
+        productKnowledge: medicine.productKnowledge,
+        locationId: dispensary.id,
+        quantity: 4,
+        lotNumber: laterLot,
+        expirationDate: new Date(
+          Date.now() + 3 * 365 * 24 * 60 * 60 * 1000,
+        ).toISOString(),
+      });
+
+      const panel = await openDispenseHistory(page);
+      const drawer = await openDrawer(page, panel, dispensary);
+      await drawer
+        .getByPlaceholder("Search items")
+        .fill(medicine.productKnowledge.name);
+      await drawer
+        .getByRole("option", { name: medicine.productKnowledge.name })
+        .click();
+
+      // A bordered field with a visible label, so it reads as a control.
+      const lotField = drawer.getByRole("button", {
+        name: `Lot: ${medicine.productKnowledge.name}`,
+      });
+      await expect(lotField).toBeVisible();
+      await expect(lotField).toContainText("Lot");
+      expect(
+        await lotField.evaluate((el) => getComputedStyle(el).borderTopWidth),
+      ).toBe("1px");
+
+      await lotField.click();
+      const picker = page
+        .getByRole("dialog")
+        .filter({ has: page.getByRole("heading", { name: "Lot" }) });
+      await picker.getByRole("button", { name: laterLot }).click();
+      await expect(picker).toBeHidden();
+      await expect(lotField).toContainText(laterLot);
+      await expect(lotField).not.toContainText("Auto");
     });
   });
 
