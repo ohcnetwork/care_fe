@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import { createChargeItemDefinition } from "tests/helper/billing";
 import {
@@ -8,6 +7,7 @@ import {
   setDeliveryOrderStatus,
 } from "tests/helper/inventory";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Helpers for the supply specs (purchase deliveries, stock requests, internal

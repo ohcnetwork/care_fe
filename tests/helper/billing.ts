@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
+import { expect, type Page } from "tests/test";
 
 /**
  * API seeding helpers for billing specs (accounts, charge items, invoices,
