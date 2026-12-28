@@ -669,7 +669,7 @@ function ItemRow({
   const inStock = !!stock && isPositive(stock.available);
 
   return (
-    <div className="relative flex items-center">
+    <div className="relative flex min-w-0 items-center">
       <CommandItem
         value={item.id}
         data-id={item.id}
@@ -684,7 +684,8 @@ function ItemRow({
         )}
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span id={`${id}-name`} className="font-medium">
+          {/* Long unbroken names wrap rather than run under the star. */}
+          <span id={`${id}-name`} className="font-medium wrap-anywhere">
             {item.name}
           </span>
           <span

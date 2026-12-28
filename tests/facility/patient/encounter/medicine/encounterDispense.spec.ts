@@ -744,6 +744,40 @@ test.describe("Dispense from an encounter", () => {
       ).toBe(0);
     });
 
+    test("a long item name wraps in the search results instead of running under the star", async ({
+      page,
+      request,
+    }) => {
+      const dispensary = await createDispensary(request, facilityId);
+      const name = `E2E${faker.string.alphanumeric(70)}`;
+      await seedStock({
+        locationId: dispensary.id,
+        productType: "medication",
+        quantity: 2,
+        name,
+      });
+
+      const panel = await openDispenseHistory(page);
+      const drawer = await openDrawer(page, panel, dispensary);
+      await drawer.getByPlaceholder("Search items").fill(name.slice(0, 20));
+      const option = drawer.getByRole("option", { name });
+      await expect(option).toBeVisible();
+
+      const nameText = option.getByText(name, { exact: true });
+      const star = option
+        .locator("xpath=..")
+        .getByRole("button", { name: "Add to favorites" });
+      const [nameBox, starBox] = await Promise.all([
+        nameText.boundingBox(),
+        star.boundingBox(),
+      ]);
+      expect(nameBox!.x + nameBox!.width).toBeLessThanOrEqual(starBox!.x);
+      const listbox = drawer.getByRole("listbox");
+      expect(
+        await listbox.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBe(0);
+    });
+
     test("an item with several lots has a lot field that opens the lot picker", async ({
       page,
       request,
