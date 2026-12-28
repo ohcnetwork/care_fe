@@ -6,7 +6,7 @@ import {
   ChevronRight,
   MapPin,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -137,10 +137,10 @@ interface LocationListProps {
 }
 
 /**
- * Locations to dispense from, as one list: tapping a row picks it; the
- * chevron at its end opens what's inside it. While inside a location, the
- * trail above the list leads back out. Searching lists every location by
- * name, each with its path.
+ * Locations to dispense from, as one list: tapping a location picks it, or
+ * opens it when it has locations inside. While inside one, a back button
+ * names where it leads, and a panel shows the location with a button to use
+ * it. Searching lists every location by name, each with its path.
  */
 export function DispenseLocationList({
   facilityId,
@@ -154,6 +154,8 @@ export function DispenseLocationList({
   const [search, setSearch] = useState("");
   const [trail, setTrail] = useState<LocationRead[]>([]);
   const parent = trail.at(-1);
+  const backName = trail.at(-2)?.name ?? t("my_locations");
+  const id = useId();
 
   const { data, isFetching } = useQuery({
     queryKey: ["locations", facilityId, "dispense", parent?.id, search],
@@ -208,8 +210,10 @@ export function DispenseLocationList({
         )}
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="font-medium">{location.name}</span>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-base font-medium md:text-sm">
+            {location.name}
+          </span>
+          <span className="text-sm text-muted-foreground md:text-xs">
             {details.join(" · ")}
           </span>
         </span>
@@ -237,7 +241,7 @@ export function DispenseLocationList({
     >
       <div
         className={cn(
-          inDrawer ? "shrink-0 px-2 pt-1 pb-2" : popoverListHeader,
+          inDrawer ? "shrink-0 px-2 pt-1 pb-2 md:pt-3" : popoverListHeader,
           "flex flex-col gap-2",
         )}
       >
@@ -260,52 +264,58 @@ export function DispenseLocationList({
           />
         </SearchFilterField>
         {parent && !search && (
-          <nav
-            aria-label={t("location")}
-            className="flex min-w-0 items-center gap-1 text-sm"
+          <section
+            aria-labelledby={`${id}-current`}
+            className="flex flex-col items-start gap-1"
           >
+            {/* One step out, named for where it goes: a trail of links was
+                hard to read and its targets were small. */}
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
-              aria-label={t("back")}
+              className="-ms-2 max-w-full text-muted-foreground"
+              aria-label={t("dispense_location_back", { name: backName })}
               onClick={() => setTrail(trail.slice(0, -1))}
             >
-              <ChevronLeft aria-hidden="true" />
+              <ChevronLeft aria-hidden="true" data-icon="inline-start" />
+              <span className="truncate">{backName}</span>
             </Button>
-            <ol className="flex min-w-0 flex-wrap items-center gap-x-1 text-muted-foreground">
-              <li>
-                <button
+            <div className="flex w-full flex-col gap-3 rounded-lg border border-border bg-muted-background/50 p-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <MapPin
+                  aria-hidden="true"
+                  className="mt-0.5 size-5 shrink-0 text-primary"
+                />
+                <div className="min-w-0 flex-1">
+                  <h3
+                    id={`${id}-current`}
+                    className="text-base font-semibold wrap-anywhere md:text-sm"
+                  >
+                    {parent.name}
+                  </h3>
+                  <p className="text-sm text-muted-foreground md:text-xs">
+                    {t(`location_form__${parent.form}`)}
+                  </p>
+                </div>
+                {current?.id === parent.id && (
+                  <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-primary">
+                    <Check aria-hidden="true" className="size-4" />
+                    {t("selected")}
+                  </span>
+                )}
+              </div>
+              {current?.id !== parent.id && (
+                <Button
                   type="button"
-                  className="rounded-sm hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                  onClick={() => setTrail([])}
+                  variant="secondary"
+                  className="w-full shadow-none"
+                  onClick={() => onSelect(parent)}
                 >
-                  {t("my_locations")}
-                </button>
-              </li>
-              {trail.map((location, index) => (
-                <li key={location.id} className="flex items-center gap-1">
-                  <ChevronRight aria-hidden="true" className="size-3" />
-                  {index === trail.length - 1 ? (
-                    <span
-                      aria-current="location"
-                      className="font-medium text-foreground"
-                    >
-                      {location.name}
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="rounded-sm hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                      onClick={() => setTrail(trail.slice(0, index + 1))}
-                    >
-                      {location.name}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </nav>
+                  {t("use_this_location")}
+                </Button>
+              )}
+            </div>
+          </section>
         )}
       </div>
       <CommandList
@@ -328,33 +338,6 @@ export function DispenseLocationList({
               {t("no_locations_found")}
             </p>
           </CommandEmpty>
-        )}
-        {parent && !search && (
-          <CommandGroup className={groupClassName}>
-            <CommandItem
-              value={`use:${parent.id}`}
-              onSelect={() => onSelect(parent)}
-              data-checked={current?.id === parent.id || undefined}
-              className={cn(
-                popoverListItem,
-                "cursor-pointer [&>svg:last-child]:hidden",
-              )}
-            >
-              <MapPin aria-hidden="true" className="size-4 text-primary" />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="font-medium">{t("use_this_location")}</span>
-                <span className="text-xs text-muted-foreground">
-                  {getLocationPath(parent, " › ")}
-                </span>
-              </span>
-              {current?.id === parent.id && (
-                <>
-                  <Check aria-hidden="true" className="size-4 text-primary" />
-                  <span className="sr-only">{t("selected")}</span>
-                </>
-              )}
-            </CommandItem>
-          </CommandGroup>
         )}
         {atTop && recents.length > 0 && (
           <CommandGroup className={groupClassName}>
@@ -412,20 +395,21 @@ export function DispenseLocationChip({
 
   const chipProps = {
     type: "button",
-    variant: "ghost",
-    size: "sm",
+    variant: "outline",
     "aria-label": `${t("location")}: ${path}`,
     title: path,
-    // A line under the title that says where the stock comes from; the
-    // chevron shows it can change. The negative margin lines the pin up
-    // with the title's first letter.
+    // Full width on a phone, as a field: where the stock comes from is the
+    // first thing to check, and the whole row is one easy target. Flat, as
+    // the search fields below it.
     className:
-      "-ms-2 max-w-full min-w-0 justify-start px-2 font-normal text-muted-foreground has-data-[icon=inline-end]:pr-1.5",
+      "w-full justify-start font-normal shadow-none md:w-auto md:max-w-sm",
     children: (
       <>
-        <MapPin aria-hidden="true" />
-        <span className="truncate text-foreground">{location.name}</span>
-        <ChevronDown aria-hidden="true" data-icon="inline-end" />
+        <MapPin aria-hidden="true" className="text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate text-left">
+          {location.name}
+        </span>
+        <ChevronDown aria-hidden="true" className="text-muted-foreground" />
       </>
     ),
   } as const;

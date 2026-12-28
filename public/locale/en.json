@@ -1879,6 +1879,7 @@
   "dispense_history": "Dispense History",
   "dispense_items_action_one": "Dispense {{count}} item",
   "dispense_items_action_other": "Dispense {{count}} items",
+  "dispense_location_back": "Back to {{name}}",
   "dispense_location_has_sub_locations": "Has sub-locations",
   "dispense_location_inside": "Inside {{name}}",
   "dispense_lot_auto": "Auto (earliest expiry first)",

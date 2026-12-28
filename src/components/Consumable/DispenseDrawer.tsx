@@ -297,6 +297,17 @@ export default function DispenseDrawer({
 
   const itemCount = t("dispense_n_items", { count: items.length });
 
+  const locationChip = location && !summary && (
+    <DispenseLocationChip
+      facilityId={facilityId}
+      location={location}
+      recents={recents}
+      onSelect={selectLocation}
+      open={locationPickerOpen}
+      onOpenChange={handleLocationPickerOpenChange}
+    />
+  );
+
   return (
     <Drawer open={open} onOpenChange={handleOpenChange}>
       <DrawerContent
@@ -310,26 +321,29 @@ export default function DispenseDrawer({
           showCloseButton
           className={cn(
             "w-full py-3 md:py-3",
-            // On a phone the search screen follows the title without a rule,
-            // as the medication search; the item list keeps it.
-            !(isMobile && location && !summary && items.length === 0) &&
-              "border-b",
+            // On a phone a search screen follows the title without a rule, as
+            // the medication search; the rule goes under the location row.
+            (!isMobile || !!summary) && "border-b",
           )}
         >
-          <div className="flex min-w-0 flex-col items-start gap-0.5">
+          <div className="flex min-w-0 items-center gap-3">
             <DrawerTitle className="text-lg">{t("dispense")}</DrawerTitle>
-            {location && !summary && (
-              <DispenseLocationChip
-                facilityId={facilityId}
-                location={location}
-                recents={recents}
-                onSelect={selectLocation}
-                open={locationPickerOpen}
-                onOpenChange={handleLocationPickerOpenChange}
-              />
-            )}
+            {!isMobile && locationChip}
           </div>
+          {!location && !auto.isResolving && (
+            <DrawerDescription className="text-left">
+              {t("dispense_choose_location")}
+            </DrawerDescription>
+          )}
         </DrawerHeader>
+        {/* On a phone the location takes its own full-width row. */}
+        {isMobile && locationChip && (
+          <div
+            className={cn("shrink-0 px-2 pb-2", items.length > 0 && "border-b")}
+          >
+            {locationChip}
+          </div>
+        )}
 
         {summary ? (
           <DispenseSummary
@@ -350,9 +364,6 @@ export default function DispenseDrawer({
             </div>
           ) : (
             <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
-              <DrawerDescription className="px-4 pt-3 text-left">
-                {t("dispense_choose_location")}
-              </DrawerDescription>
               <DispenseLocationList
                 facilityId={facilityId}
                 recents={recents}

@@ -289,10 +289,17 @@ test.describe("Dispense from an encounter", () => {
       const parentRow = drawer.getByRole("option", { name: dispensary.name });
       await expect(parentRow).toContainText("Has sub-locations");
       await parentRow.click();
-      await expect(
-        drawer.getByRole("navigation", { name: "Location" }),
-      ).toContainText(dispensary.name);
+      // A panel names the opened location; a back button says where it leads.
+      const opened = drawer.getByRole("region", { name: dispensary.name });
+      await expect(opened).toBeVisible();
       await expect(drawer.getByText(`Inside ${dispensary.name}`)).toBeVisible();
+      await drawer
+        .getByRole("button", { name: "Back to My locations" })
+        .click();
+      await expect(opened).toBeHidden();
+      await search.fill(dispensary.name);
+      await parentRow.click();
+      await expect(opened).toBeVisible();
     });
 
     await test.step("A sub-location is picked on tap", async () => {
@@ -314,7 +321,7 @@ test.describe("Dispense from an encounter", () => {
         .getByRole("searchbox", { name: "Search locations" })
         .fill(dispensary.name);
       await page.getByRole("option", { name: dispensary.name }).click();
-      await page.getByRole("option", { name: "Use this location" }).click();
+      await page.getByRole("button", { name: "Use this location" }).click();
       await expect(locationChip(drawer, dispensary)).toBeVisible();
       // Focus goes straight on to adding items there.
       await expect(
