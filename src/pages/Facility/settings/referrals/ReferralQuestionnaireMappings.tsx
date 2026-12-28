@@ -53,14 +53,12 @@ export function ReferralQuestionnaireMappings({
 
   return (
     <FieldSet className="gap-3">
-      <div className="space-y-1">
-        <FieldLegend variant="label" className="mb-0">
-          {t("referral_configuration_forms")}
-        </FieldLegend>
-        <FieldDescription>
-          {t("referral_configuration_forms_help")}
-        </FieldDescription>
-      </div>
+      <FieldLegend variant="label" className="mb-0">
+        {t("referral_configuration_forms")}
+      </FieldLegend>
+      <FieldDescription>
+        {t("referral_configuration_forms_help")}
+      </FieldDescription>
 
       {value.length === 0 ? (
         <Empty className="border">

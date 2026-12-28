@@ -52,17 +52,22 @@ export function discussion(page: Page): Locator {
 }
 
 /**
- * Adds a member to a care-team editor (the availability's default care team
- * or a referral's Manage assignees): picks the user by username and the role
- * by its display name, then selects Add.
+ * The care team must be the last list in `scope`: the new row is taken by its
+ * index, because `last()` matches the row above until the new one renders.
  */
-export async function addCareTeamMember(
+export async function addCareTeamRow(scope: Locator): Promise<Locator> {
+  const rows = scope.getByRole("listitem");
+  const row = rows.nth(await rows.count());
+  await scope.getByRole("button", { name: "Add Member", exact: true }).click();
+  return row;
+}
+
+export async function selectCareTeamUser(
   page: Page,
-  scope: Locator,
-  { username, role }: { username: string; role: string },
+  row: Locator,
+  username: string,
 ) {
-  const add = scope.getByRole("button", { name: "Add", exact: true });
-  await scope
+  await row
     .getByRole("combobox", { name: "Select Member", exact: true })
     .click();
   await page
@@ -72,17 +77,26 @@ export async function addCareTeamMember(
     .getByRole("option")
     .filter({ has: page.getByText(username, { exact: true }) })
     .click();
-  await expect(add).toBeDisabled();
-  await scope
-    .getByRole("combobox", { name: "Select Role", exact: true })
-    .click();
+}
+
+/**
+ * Adds a member to a care-team editor (the availability's default care team
+ * or a referral's Manage assignees): adds a row, then picks the user by
+ * username and the role by its display name.
+ */
+export async function addCareTeamMember(
+  page: Page,
+  scope: Locator,
+  { username, role }: { username: string; role: string },
+) {
+  const row = await addCareTeamRow(scope);
+  await selectCareTeamUser(page, row, username);
+  await row.getByRole("combobox", { name: "Select Role", exact: true }).click();
   await page.getByPlaceholder("Select Role", { exact: true }).fill(role);
   await page
     .getByRole("option")
     .filter({ has: page.getByText(role, { exact: true }) })
     .click();
-  await expect(add).toBeEnabled();
-  await add.click();
 }
 
 /** The care-team member rows of a care-team editor. */

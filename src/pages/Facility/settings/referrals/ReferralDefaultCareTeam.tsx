@@ -57,14 +57,12 @@ export function ReferralDefaultCareTeam({
 
   return (
     <FieldSet className="gap-3">
-      <div className="space-y-1">
-        <FieldLegend variant={titleVariant} className="mb-0">
-          {title ?? t("referral_default_care_team")}
-        </FieldLegend>
-        <FieldDescription>
-          {description ?? t("referral_default_care_team_help")}
-        </FieldDescription>
-      </div>
+      <FieldLegend variant={titleVariant} className="mb-0">
+        {title ?? t("referral_default_care_team")}
+      </FieldLegend>
+      <FieldDescription>
+        {description ?? t("referral_default_care_team_help")}
+      </FieldDescription>
 
       {value.length === 0 ? (
         <Empty className="border">
