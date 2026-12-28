@@ -5,8 +5,6 @@ import { Trans, useTranslation } from "react-i18next";
 
 import careConfig from "@careConfig";
 
-import { cn } from "@/lib/utils";
-
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -301,9 +299,9 @@ export default function DispenseDrawer({
     <Drawer open={open} onOpenChange={handleOpenChange}>
       <DrawerContent
         // Mobile is a full-height work surface, as the condition card drawer.
-        height={isMobile ? "auto" : "fixed"}
+        height={isMobile ? "full" : "fixed"}
         data-base-ui-swipe-ignore={items.length > 0 ? "" : undefined}
-        className={cn("p-0", isMobile && "h-dvh")}
+        className="p-0"
       >
         <DispenseShortcutScope />
         <DrawerHeader showCloseButton className="w-full border-b py-3 md:py-3">

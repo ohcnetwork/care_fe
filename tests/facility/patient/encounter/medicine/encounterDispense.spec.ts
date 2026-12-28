@@ -556,6 +556,10 @@ test.describe("Dispense from an encounter", () => {
       const search = drawer.getByPlaceholder("Search items");
       const filter = drawer.getByRole("button", { name: "Filter by category" });
       await expect(search).toBeVisible();
+      // Full height: 1rem of the page shows above it, not the default 6rem.
+      await expect
+        .poll(async () => Math.round((await drawer.boundingBox())?.y ?? -1))
+        .toBe(16);
       await expect(
         drawer.getByRole("group", { name: "Filter by category" }),
       ).toHaveCount(0);
