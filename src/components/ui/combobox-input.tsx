@@ -86,6 +86,7 @@ export function ComboboxInput({
   ...inputProps
 }: ComboboxInputProps) {
   const internalRef = React.useRef<HTMLInputElement>(null);
+  const contentRef = React.useRef<HTMLDivElement>(null);
   const inputRef = externalRef ?? internalRef;
   const isMobile = useBreakpoints({ default: true, sm: false });
   const useDrawer = drawerOnMobile && isMobile;
@@ -129,7 +130,7 @@ export function ComboboxInput({
               aria-invalid={inputProps["aria-invalid"]}
               className={cn(
                 "w-full min-w-0 justify-between font-normal",
-                !value && "text-muted-foreground",
+                !value && "text-placeholder-foreground",
                 className,
               )}
             >
@@ -153,15 +154,23 @@ export function ComboboxInput({
 
   return (
     <Popover open={open && !disabled} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>{field}</PopoverTrigger>
+      {/* The wrapper anchors and toggles the dropdown; the input inside is
+          the one stop for Tab (the trigger would add the wrapper as another). */}
+      <PopoverTrigger asChild tabIndex={-1}>
+        {field}
+      </PopoverTrigger>
       <PopoverContent
+        ref={contentRef}
         align={align}
         className={cn("w-[var(--anchor-width)] min-w-56 p-0", contentClassName)}
         // Keep the caret in the field when the dropdown opens, so the user can
-        // keep typing instead of having focus yanked into the list.
+        // keep typing instead of having focus yanked into the list, unless
+        // what the dropdown opens on has taken focus itself (an editor).
         onOpenAutoFocus={(e) => {
           e.preventDefault();
-          inputRef.current?.focus();
+          if (!contentRef.current?.contains(document.activeElement)) {
+            inputRef.current?.focus();
+          }
         }}
       >
         {children}

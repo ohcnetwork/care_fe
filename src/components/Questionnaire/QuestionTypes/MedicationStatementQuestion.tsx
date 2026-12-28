@@ -51,6 +51,7 @@ import { DosageTextInput } from "@/components/Medicine/DosageTextInput";
 import { FormattedDosage } from "@/components/Medicine/FormattedDosage";
 import { formatDuration, formatFrequency } from "@/components/Medicine/utils";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
+import { QuestionHeaderAction } from "@/components/Questionnaire/QuestionHeaderAction";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
@@ -344,7 +345,7 @@ export function MedicationStatementQuestion({
         variant="destructive"
       />
 
-      <div className="flex flex-wrap items-center justify-end">
+      <QuestionHeaderAction>
         <HistoricalRecordSelector<
           MedicationRequestRead | MedicationStatementRead
         >
@@ -519,7 +520,7 @@ export function MedicationStatementQuestion({
           disableAPI={isPreview}
           disabled={disabled}
         />
-      </div>
+      </QuestionHeaderAction>
 
       {medications.length > 0 && (
         <div className="md:overflow-x-auto w-auto">

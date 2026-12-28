@@ -82,9 +82,9 @@ export function ActionConditionWarnings({
               <Button
                 key={question.id}
                 type="button"
-                variant="link"
+                variant="tertiary"
                 size="sm"
-                className="h-auto px-0 text-amber-900 underline"
+                className="h-auto px-0 text-amber-900"
                 onClick={() => onMarkRequired(question.id)}
               >
                 {t("action_mark_required", {

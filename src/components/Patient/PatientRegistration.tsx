@@ -679,7 +679,7 @@ const PatientBasicsContent = ({
                                 );
                               }}
                             />
-                            {field.value && (
+                            {!!field.value && (
                               <span className="text-xs text-gray-500 absolute right-9 top-3.25 md:top-2.5">
                                 {t("year_of_birth")}:{" "}
                                 {new Date().getFullYear() - Number(field.value)}
@@ -1158,7 +1158,7 @@ const getFormSchema = (
           path: ["age_or_dob"],
         });
       }
-      if (data.age_or_dob === "age" && !data.age) {
+      if (data.age_or_dob === "age" && data.age == null) {
         ctx.addIssue({
           code: "custom",
           message: t("field_required"),

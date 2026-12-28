@@ -20,6 +20,9 @@ export function useEncounterWorkspaces(encounterClass?: EncounterClass) {
   const defaults = useQuery({
     queryKey: ["workspace-user-defaults", user.id],
     queryFn: query(workspaceApi.getUserDefaultAttributes, { silent: true }),
+    // Overview widgets remount as tabs change. Reuse the header's workspace
+    // configuration briefly. Workspace edits still invalidate this query.
+    staleTime: 30_000,
     retry: false,
     // The header and content share these reads. Remounting an observer must
     // preserve a failed result until the user explicitly chooses Try Again.
