@@ -403,6 +403,71 @@ test.describe("Dispense from an encounter", () => {
     });
   });
 
+  test("after a dispense, View Order and Create Invoice open their pages", async ({
+    page,
+    request,
+  }) => {
+    const dispensary = await createDispensary(request, facilityId);
+    const medicine = await seedStock({
+      locationId: dispensary.id,
+      productType: "medication",
+      quantity: 5,
+    });
+
+    async function dispenseOne({ remembered }: { remembered: boolean }) {
+      const panel = await openDispenseHistory(page);
+      let drawer: Locator;
+      if (remembered) {
+        // The drawer reopens at the location last dispensed from.
+        await panel
+          .getByRole("button", { name: "Dispense", exact: true })
+          .click();
+        drawer = page.getByRole("dialog", { name: "Dispense" });
+        await expect(locationChip(drawer, dispensary)).toBeVisible();
+      } else {
+        drawer = await openDrawer(page, panel, dispensary);
+      }
+      await addItem(page, drawer, medicine);
+      await dispenseButton(drawer).click();
+      await expect(
+        drawer.getByText("Items dispensed successfully"),
+      ).toBeVisible();
+      return drawer;
+    }
+
+    await test.step("View Order opens the dispense order", async () => {
+      const drawer = await dispenseOne({ remembered: false });
+      await drawer.getByRole("link", { name: "View Order" }).click();
+      await expect(page).toHaveURL(
+        new RegExp(
+          `/locations/${dispensary.id}/medication_dispense/order/[^/?]+$`,
+        ),
+      );
+      await expect(
+        page.getByText(medicine.productKnowledge.name).first(),
+      ).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Dispense" })).toHaveCount(
+        0,
+      );
+    });
+
+    await test.step("Create Invoice issues an invoice and opens it", async () => {
+      const drawer = await dispenseOne({ remembered: true });
+      await drawer.getByRole("button", { name: "Create Invoice" }).click();
+      await expect(page).toHaveURL(/\/billing\/invoices\/[^/?]+\?sourceUrl=/);
+      await expect(
+        page
+          .locator("li[data-sonner-toast]")
+          .filter({ hasText: "Invoice issued successfully" }),
+      ).toBeVisible();
+      await expect(
+        page.getByText(medicine.productKnowledge.name).first(),
+      ).toBeVisible();
+    });
+
+    expect(await stockOf(medicine)).toBe(3);
+  });
+
   test("a category lists its items without typing, and All goes back to the search", async ({
     page,
     request,
