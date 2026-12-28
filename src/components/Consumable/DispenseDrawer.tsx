@@ -51,7 +51,7 @@ import mutate from "@/Utils/request/mutate";
 import { generateAlternateIdentifier } from "@/Utils/utils";
 
 import { DispenseItemList, DispenseRow } from "./DispenseItemList";
-import { DispenseItemSearch } from "./DispenseItemSearch";
+import { DispenseItemSearch, typingCollapse } from "./DispenseItemSearch";
 import {
   DispenseLocationChip,
   DispenseLocationList,
@@ -314,7 +314,7 @@ export default function DispenseDrawer({
         // Mobile is a full-height work surface, as the condition card drawer.
         height={isMobile ? "full" : "fixed"}
         data-base-ui-swipe-ignore={items.length > 0 ? "" : undefined}
-        className="p-0"
+        className="group/dispense p-0"
       >
         <DispenseShortcutScope />
         <DrawerHeader
@@ -339,9 +339,15 @@ export default function DispenseDrawer({
         {/* On a phone the location takes its own full-width row. */}
         {isMobile && locationChip && (
           <div
-            className={cn("shrink-0 px-2 pb-2", items.length > 0 && "border-b")}
+            className={cn(
+              "shrink-0",
+              typingCollapse,
+              items.length > 0 && "border-b",
+            )}
           >
-            {locationChip}
+            <div className="min-h-0 overflow-hidden">
+              <div className="px-2 pb-2">{locationChip}</div>
+            </div>
           </div>
         )}
 

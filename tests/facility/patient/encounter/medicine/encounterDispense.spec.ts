@@ -434,7 +434,9 @@ test.describe("Dispense from an encounter", () => {
     await expect(option).toContainText("2 available");
 
     await filter.getByRole("button", { name: "All" }).click();
-    await expect(option).toBeHidden();
+    // The category's results go; the item may still be in Recently Used,
+    // which other tests share in this facility.
+    await expect(page.getByRole("listbox")).not.toContainText(category.title);
 
     await filter.getByRole("button", { name: category.title }).click();
     await option.click();
@@ -602,8 +604,25 @@ test.describe("Dispense from an encounter", () => {
       });
       await expect(option).toContainText("2 available");
 
+      // While typing, the location and filter rows fold away so the results
+      // keep the room above the keyboard; they come back on leaving the field.
+      const results = drawer.getByRole("listbox");
+      const resultsTop = async () =>
+        Math.round((await results.boundingBox())?.y ?? -1);
+      await search.evaluate((input: HTMLElement) => input.blur());
+      const restingTop = await resultsTop();
+      await search.focus();
+      // Both rows: the location (~56px) and the filter (~44px).
+      await expect
+        .poll(async () => restingTop - (await resultsTop()))
+        .toBeGreaterThan(90);
+      await search.evaluate((input: HTMLElement) => input.blur());
+      await expect.poll(resultsTop).toBe(restingTop);
+
       await drawer.getByRole("button", { name: "Clear filters" }).click();
-      await expect(option).toBeHidden();
+      await expect(drawer.getByRole("listbox")).not.toContainText(
+        category.title,
+      );
       await expect(filter).toBeVisible();
       await expect(search).toHaveAttribute("placeholder", "Search items");
     });
