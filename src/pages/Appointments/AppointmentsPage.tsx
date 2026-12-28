@@ -64,10 +64,14 @@ import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
+import {
+  getPatientIdentifiers,
+  PatientRead,
+} from "@/types/emr/patient/patient";
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
+import { PatientIdentifierUse } from "@/types/patient/patientIdentifierConfig/patientIdentifierConfig";
 import {
-  Appointment,
   APPOINTMENT_STATUS_COLORS,
   AppointmentRead,
   AppointmentStatus,
@@ -744,6 +748,31 @@ function AppointmentColumn(props: {
   );
 }
 
+function OfficialIdentifiers({
+  patient,
+  className,
+}: {
+  patient: PatientRead;
+  className?: string;
+}) {
+  const identifiers = getPatientIdentifiers(patient, {
+    use: PatientIdentifierUse.official,
+  });
+
+  if (identifiers.length === 0) return null;
+
+  return (
+    <span className={cn("flex flex-col text-xs wrap-anywhere", className)}>
+      {identifiers.map(({ config, value }) => (
+        <span key={config.id} className="flex flex-wrap gap-x-1">
+          <span className="text-gray-500">{config.config.display}:</span>
+          <span className="font-medium text-gray-700">{value}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function AppointmentCard({
   appointment,
   showStatus,
@@ -791,6 +820,7 @@ function AppointmentCard({
           )}
         </div>
       </div>
+      <OfficialIdentifiers patient={patient} className="mb-2" />
       <div className="flex flex-wrap gap-1">
         {appointment.tags.map((tag) => (
           <TagBadge
@@ -987,7 +1017,7 @@ function AppointmentRow(props: {
   );
 }
 
-function AppointmentRowItem({ appointment }: { appointment: Appointment }) {
+function AppointmentRowItem({ appointment }: { appointment: AppointmentRead }) {
   const { patient } = appointment;
   const { t } = useTranslation();
 
@@ -1004,6 +1034,7 @@ function AppointmentRowItem({ appointment }: { appointment: Appointment }) {
             <span className="text-xs text-gray-500">
               <PatientAge patient={patient} />, {t(`GENDER__${patient.gender}`)}
             </span>
+            <OfficialIdentifiers patient={patient} />
           </span>
         </span>
         {patient.deceased_datetime && (
