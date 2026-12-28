@@ -128,7 +128,7 @@ test.describe("Dispense from an encounter", () => {
 
   /** The drawer's location chip, which opens the location list. */
   function locationChip(drawer: Locator, location: Dispensary) {
-    return drawer.getByRole("button", { name: `Location: ${location.name}` });
+    return drawer.getByRole("button", { name: `From: ${location.name}` });
   }
 
   /** Opens the Dispense drawer from Dispense History and picks the location
@@ -310,7 +310,7 @@ test.describe("Dispense from an encounter", () => {
       await drawer.getByRole("option", { name: shelf.name }).click();
       await expect(
         drawer.getByRole("button", {
-          name: new RegExp(`^Location: (.* › )?${shelf.name}$`),
+          name: new RegExp(`^From: (.* › )?${shelf.name}$`),
         }),
       ).toBeVisible();
     });
@@ -318,7 +318,7 @@ test.describe("Dispense from an encounter", () => {
     await test.step("Select picks the opened location itself", async () => {
       await drawer
         .getByRole("button", {
-          name: new RegExp(`^Location: (.* › )?${shelf.name}$`),
+          name: new RegExp(`^From: (.* › )?${shelf.name}$`),
         })
         .click();
       await page
@@ -675,7 +675,7 @@ test.describe("Dispense from an encounter", () => {
       // The location shares the title's row instead of taking a row of its
       // own, and nothing moves or hides while typing.
       const title = drawer.getByRole("heading", { name: "Dispense" });
-      const location = drawer.getByRole("button", { name: /^Location: / });
+      const location = drawer.getByRole("button", { name: /^From: / });
       const [titleBox, locationBox] = await Promise.all([
         title.boundingBox(),
         location.boundingBox(),

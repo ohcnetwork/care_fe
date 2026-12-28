@@ -1,11 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  MapPin,
-} from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -393,17 +387,20 @@ export function DispenseLocationChip({
   const chipProps = {
     type: "button",
     variant: "outline",
-    "aria-label": `${t("location")}: ${path}`,
+    "aria-label": `${t("dispense_from")}: ${path}`,
     title: path,
     // On a phone it fills the header beside the title, so where the stock
     // comes from is always in view and one easy target. Flat, as the search
-    // field below it.
+    // field below it. Labelled "From" as the lot field is labelled "Lot", so
+    // it reads "Dispense · From Main Building", not a destination.
     className:
       "min-w-0 flex-1 justify-start font-normal shadow-none md:max-w-sm md:flex-initial",
     children: (
       <>
-        <MapPin aria-hidden="true" className="text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate text-left">
+        <span className="shrink-0 text-muted-foreground">
+          {t("dispense_from")}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-left font-medium">
           {location.name}
         </span>
         <ChevronDown aria-hidden="true" className="text-muted-foreground" />
