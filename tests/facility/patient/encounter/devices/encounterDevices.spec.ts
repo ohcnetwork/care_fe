@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { format } from "date-fns";
 import {
   adminDisplayName,
@@ -16,6 +15,7 @@ import { createDevice } from "tests/helper/facilitySeed";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 /**
  * Link a device to an encounter — `flows/facility/device/link-device-to-encounter.mdx`.

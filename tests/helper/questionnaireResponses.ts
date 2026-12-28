@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page } from "@playwright/test";
 import {
   apiRequest,
   facilityRootOrganizationId,
   rolePermissionSlugs,
 } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Questionnaire forms, responses and the response list, for the fill,

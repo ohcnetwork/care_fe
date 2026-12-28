@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   departmentCards,
   selectDepartment,
@@ -18,6 +17,7 @@ import {
 import { waitForApiList } from "tests/helper/searchParams";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 import {
   addMedicineToForm,
