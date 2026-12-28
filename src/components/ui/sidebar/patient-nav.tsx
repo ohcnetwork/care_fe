@@ -1,7 +1,9 @@
 import { TFunction } from "i18next";
-import { CalendarDays, Hospital } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import CareIcon from "@/CAREUI/icons/CareIcon";
+
+import { FacilitySidebarIcon } from "@/components/ui/sidebar/facility/facility-sidebar-icon";
 import { NavMain, NavigationLink } from "@/components/ui/sidebar/nav-main";
 
 import { usePatientContext } from "@/hooks/usePatientUser";
@@ -14,46 +16,46 @@ function generatePatientLinks(
 ): NavigationLink[] {
   if (!selectedUser) return [];
 
-  const { geo_organization } = selectedUser;
-  let parentOrganization = geo_organization?.parent;
-  while (parentOrganization?.parent) {
-    if (parentOrganization.level_cache === 1) {
-      break;
-    }
-    parentOrganization = parentOrganization.parent;
-  }
-
-  const queryParams = new URLSearchParams();
-
-  if (parentOrganization) {
-    queryParams.set("organization", String(parentOrganization?.id));
-  }
-
   return [
     {
-      id: "patient.appointments",
-      name: t("appointments"),
+      id: "patient.home",
+      name: t("home"),
       url: "/patient/home",
-      icon: <CalendarDays />,
+      icon: <FacilitySidebarIcon name="overview" />,
+    },
+    {
+      id: "patient.visits",
+      name: t("visits"),
+      url: "/patient/visits",
+      icon: <FacilitySidebarIcon name="calendarCheck" />,
+    },
+    {
+      id: "patient.records",
+      name: t("records"),
+      url: "/patient/records",
+      icon: (
+        <CareIcon
+          icon="d-folder"
+          className="size-4! shrink-0 text-soft-foreground in-data-[active=true]:text-primary"
+        />
+      ),
     },
     {
       id: "patient.nearby_facilities",
       name: t("nearby_facilities"),
-      url: `/nearby_facilities/?${queryParams.toString()}`,
-      icon: <Hospital />,
+      url: "/facilities",
+      icon: <FacilitySidebarIcon name="locations" />,
     },
   ];
 }
 
+export function usePatientLinks() {
+  const { t } = useTranslation();
+  const selectedPatient = usePatientContext()?.selectedPatient ?? null;
+  return generatePatientLinks(selectedPatient, t);
+}
+
 export function PatientNav() {
   const { t } = useTranslation();
-  const patientUserContext = usePatientContext();
-  const selectedPatient = patientUserContext?.selectedPatient;
-
-  return (
-    <NavMain
-      label={t("patient_care")}
-      links={generatePatientLinks(selectedPatient, t)}
-    />
-  );
+  return <NavMain label={t("patient_care")} links={usePatientLinks()} />;
 }

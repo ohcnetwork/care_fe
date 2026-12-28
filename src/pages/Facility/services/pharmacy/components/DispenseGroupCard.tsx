@@ -152,7 +152,7 @@ function DispenseItemsTable({
                       variant="ghost"
                       size="icon"
                       type="button"
-                      className="size-6 text-gray-500 no-underline"
+                      className="size-6 text-gray-500"
                       title={t("dispense_details")}
                     >
                       <BadgeInfo className="size-4" />

@@ -5,7 +5,6 @@ import { PLUGIN_Component } from "@/PluginEngine";
 
 import { EmptyState } from "@/components/ui/empty-state";
 
-import { ClinicalHistoryOverview } from "@/pages/Encounters/tabs/overview/clinical-history-overview";
 import { SummaryPanel } from "@/pages/Encounters/tabs/overview/summary-panel";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { EncounterWidget } from "@/pages/Encounters/widgets/EncounterWidget";
@@ -25,12 +24,9 @@ export const EncounterOverviewTab = () => {
   return (
     <div className="flex items-start gap-3 @max-md:w-full">
       <div className="min-w-0 flex-1">
-        <div className="mb-2 flex min-h-10 flex-wrap items-center justify-between gap-2">
-          <h1 className="text-lg font-semibold tracking-tight text-gray-950">
-            {t("ENCOUNTER_TAB__updates")}
-          </h1>
-          {canReadClinicalData && <ClinicalHistoryOverview />}
-        </div>
+        <h1 className="mb-2 text-lg font-semibold tracking-tight text-gray-950">
+          {t("ENCOUNTER_TAB__updates")}
+        </h1>
         {canReadClinicalData ? (
           <div className="flex flex-col gap-3">
             <EncounterWidget type="quick_actions" />

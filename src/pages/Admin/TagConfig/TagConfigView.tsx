@@ -294,7 +294,7 @@ export default function TagConfigView({
                 <div className="mt-1">
                   <Button
                     variant="link"
-                    className="p-0 h-auto text-blue-600"
+                    className="p-0 h-auto"
                     onClick={() =>
                       handleViewChild(
                         tagConfig.parent ? tagConfig.parent.id : tagConfig.id,

@@ -1,5 +1,16 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "tests/test";
 
+/** The button that opens the location tree select (single or multi). */
+export const locationTrigger = (scope: Page | Locator) =>
+  scope.getByRole("button", { name: /select location/i });
+
+const locationSearchBox = (page: Page) =>
+  page.getByRole("combobox", { name: /search locations/i });
+
+/**
+ * Picks a location in a multi-select location tree. Without `search` it picks
+ * the `itemIndex`-th enabled location; with it, the location named `search`.
+ */
 export async function selectFromLocationMultiSelect(
   page: Page,
   trigger: Locator,
@@ -13,35 +24,35 @@ export async function selectFromLocationMultiSelect(
   await trigger.scrollIntoViewIfNeeded();
   await trigger.click();
 
-  const scope = page
-    .locator("[role='dialog'], [data-radix-popper-content-wrapper]")
-    .last();
-  await scope.waitFor();
+  if (search) await locationSearchBox(page).fill(search);
 
-  if (search) {
-    const input = scope.getByPlaceholder(/search locations/i);
-    if (await input.isVisible().catch(() => false)) {
-      await input.fill("");
-      await input.fill(search);
-    }
-  }
-
-  const plusButtons = scope.locator("button:has(svg.lucide-plus)");
-  await plusButtons.first().waitFor({ state: "visible" });
-  await plusButtons.nth(itemIndex).click();
+  const checkboxes = page
+    .getByRole("tree")
+    .getByRole(
+      "checkbox",
+      search ? { name: search, exact: true } : { disabled: false },
+    );
+  const checkbox = checkboxes.nth(itemIndex);
+  await checkbox.waitFor({ state: "visible" });
+  if (!(await checkbox.isChecked())) await checkbox.click();
 
   if (closeAfterSelect) {
-    // Try to close via focused scope first; fallback to toggling the trigger
-    await scope.press("Escape").catch(() => {});
-    const waitHidden = scope.waitFor({ state: "hidden" }).catch(() => null);
-    await waitHidden;
-    const stillVisible = await scope.isVisible().catch(() => false);
-    if (stillVisible) {
-      // Fallback: click the trigger again to toggle close
-      await trigger.click().catch(() => {});
-      await scope.waitFor({ state: "hidden" }).catch(() => {});
-    }
+    await page.getByRole("button", { name: /^Done\b/ }).click();
+    await expect(locationSearchBox(page)).toBeHidden();
   }
+}
+
+/** Picks the location named `name` in a single-select location tree. */
+export async function selectLocation(
+  page: Page,
+  trigger: Locator,
+  name: string,
+) {
+  await trigger.click();
+  await locationSearchBox(page).fill(name);
+  // "My locations" repeats a match that is also in the full tree.
+  await page.getByRole("radio", { name, exact: true }).first().click();
+  await expect(locationSearchBox(page)).toBeHidden();
 }
 
 /**
@@ -217,12 +228,13 @@ export function valueSetColumn(
 /**
  * Helper for ValueSetSelect component (single-select with search and favorites)
  *
- * This component uses ValueSetSearchContent with Command + Tabs (Search/Starred).
- * It's used for code selection like body site, diagnostic codes, etc.
+ * This component uses ValueSetSearchContent: one Command list grouped into
+ * Starred, Recently Used and Results. It's used for code selection like body
+ * site, diagnostic codes, etc.
  *
  * Key behavior:
  * - Single selection (auto-closes after select)
- * - Has Search and Starred tabs (mobile)
+ * - `tab: "starred"` picks from the Starred group; "search" from the others
  * - Options are directly clickable CommandItems
  * - Shows "Searching..." state while loading
  *
@@ -508,7 +520,8 @@ export async function expectToast(
   options: { timeout?: number } = {},
 ) {
   const toaster = page.locator(".toaster.group");
-  await expect(toaster.getByText(text)).toBeVisible(options);
+  // A repeated action can show the same toast twice.
+  await expect(toaster.getByText(text).first()).toBeVisible(options);
 }
 
 /**
@@ -528,6 +541,30 @@ export async function expectAndDismissToast(page: Page, text: string | RegExp) {
     .click({ timeout: 2000 })
     .catch(() => {});
   await expect(toast).toHaveCount(0);
+}
+
+/**
+ * Closes every toast on screen and waits until they are gone.
+ *
+ * Toasts stack over the page (on a phone, over the top bar), and Playwright
+ * will not click an element that a toast covers. A real user closes them, so
+ * call this before clicking something a toast can sit on.
+ */
+export async function dismissToasts(page: Page): Promise<void> {
+  const closeButtons = page.getByRole("button", { name: "Close toast" });
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const count = await closeButtons.count();
+    if (count === 0) return;
+    // The toast can auto-dismiss before the click lands; the count check
+    // below is the real postcondition.
+    await closeButtons
+      .first()
+      .click({ timeout: 2000 })
+      .catch(() => {});
+    // Sonner keeps a dismissed toast mounted through its exit animation;
+    // wait until it unmounts so the next pass does not click it again.
+    await expect.poll(() => closeButtons.count()).toBeLessThan(count);
+  }
 }
 
 /**

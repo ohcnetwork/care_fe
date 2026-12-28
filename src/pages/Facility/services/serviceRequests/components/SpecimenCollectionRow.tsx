@@ -244,7 +244,8 @@ export function SpecimenCollectionRow({
                     onChange({ accessionIdentifier: e.target.value })
                   }
                   onKeyDown={(e) => {
-                    if (scanner && e.key === "Enter") {
+                    // Shift+Enter is left to the sheet's save shortcut.
+                    if (scanner && e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
                       onIdentifierEnter();
                     }

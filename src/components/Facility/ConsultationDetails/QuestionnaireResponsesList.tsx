@@ -75,6 +75,8 @@ import { toast } from "sonner";
 
 interface Props {
   encounterId?: string;
+  /** The list spans encounters, so print links ignore the page's encounter. */
+  allEncounters?: boolean;
   facilityId?: string;
   title?: string;
   showEmpty?: boolean;
@@ -473,6 +475,7 @@ function ResponseActionsMenu({
   item,
   patientId,
   encounterId,
+  allEncounters = false,
   facilityId,
   readOnly = false,
   embedded = false,
@@ -480,6 +483,7 @@ function ResponseActionsMenu({
   item: QuestionnaireResponse;
   patientId: string;
   encounterId?: string;
+  allEncounters?: boolean;
   facilityId?: string;
   readOnly?: boolean;
   embedded?: boolean;
@@ -496,7 +500,9 @@ function ResponseActionsMenu({
   const scope = facilityId ? `/facility/${facilityId}` : routeScope;
   const printEncounterId =
     encounterId ??
-    (embedded ? undefined : fullPath.match(/\/encounter\/([^/?]+)/)?.[1]);
+    (embedded || allEncounters
+      ? undefined
+      : fullPath.match(/\/encounter\/([^/?]+)/)?.[1]);
   const printBase = `${scope ?? ""}/patient/${patientId}${scope && printEncounterId ? `/encounter/${printEncounterId}` : ""}`;
 
   const isUnstructured = !!item.questionnaire;
@@ -562,7 +568,8 @@ function ResponseActionsMenu({
           </HrefLink>
           {item.questionnaire && (
             <HrefLink
-              href={`${printBase}/questionnaire/${item.questionnaire.id}/responses/print`}
+              // `questionnaire` is the version it was filed on; print the whole form.
+              href={`${printBase}/questionnaire/${item.questionnaire_latest_revision_id ?? item.questionnaire.id}/responses/print`}
               target={embedded ? "_blank" : undefined}
               rel={embedded ? "noopener noreferrer" : undefined}
             >
@@ -748,12 +755,13 @@ function ResponseCardContent({
 interface ResponseCardProps {
   item: QuestionnaireResponse;
   encounterId?: string;
+  allEncounters?: boolean;
   facilityId?: string;
   readOnly?: boolean;
   embedded?: boolean;
   patientId: string;
   isPrintPreview?: boolean;
-  onTitleClick?: (questionnaireSlug: string) => void;
+  onTitleClick?: (questionnaireId: string) => void;
   showTitle?: boolean;
   presentation?: "default" | "panel";
 }
@@ -762,6 +770,7 @@ export function ResponseCard({
   item,
   patientId,
   encounterId,
+  allEncounters,
   facilityId,
   readOnly = false,
   embedded = false,
@@ -826,7 +835,11 @@ export function ResponseCard({
                     !isEnteredInError
                   ) {
                     e.stopPropagation();
-                    onTitleClick(item.questionnaire.id);
+                    // The live form, not the version this was filed on.
+                    onTitleClick(
+                      item.questionnaire_latest_revision_id ??
+                        item.questionnaire.id,
+                    );
                   }
                 }}
               >
@@ -853,6 +866,7 @@ export function ResponseCard({
                     item={item}
                     patientId={patientId}
                     encounterId={encounterId}
+                    allEncounters={allEncounters}
                     facilityId={facilityId}
                     readOnly={readOnly}
                     embedded={embedded}
@@ -879,6 +893,7 @@ const RESULTS_PER_PAGE_LIMIT = 10;
 
 export default function QuestionnaireResponsesList({
   encounterId,
+  allEncounters,
   patientId,
   facilityId,
   title,
@@ -1055,6 +1070,7 @@ export default function QuestionnaireResponsesList({
                     patientId={patientId}
                     facilityId={facilityId}
                     encounterId={encounterId}
+                    allEncounters={allEncounters}
                     readOnly={readOnly}
                     embedded={embedded}
                     isPrintPreview={isPrintPreview}

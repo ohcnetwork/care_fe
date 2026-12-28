@@ -78,6 +78,7 @@ interface LeftPanelProps {
   patientId: string;
   canAccess: boolean;
   responseId?: string;
+  questionnaireId?: string;
   questionnaireSlug?: string;
   authorRoleId?: string;
   createdDateAfter?: string;
@@ -90,6 +91,7 @@ function LeftPanel({
   patientId,
   canAccess,
   responseId,
+  questionnaireId,
   questionnaireSlug,
   authorRoleId,
   createdDateAfter,
@@ -103,6 +105,7 @@ function LeftPanel({
           encounterId={encounterId}
           patientId={patientId}
           canAccess={canAccess}
+          questionnaireId={questionnaireId}
           questionnaireSlug={questionnaireSlug}
           authorRoleId={authorRoleId}
           createdDateAfter={createdDateAfter}
@@ -144,6 +147,7 @@ export const EncounterResponsesTab = ({
   const [qParams, setQueryParams] = useScopedQueryParams(responseListSearch);
 
   const {
+    questionnaire,
     questionnaireSlug,
     questionnaireTitle,
     responseId,
@@ -151,6 +155,7 @@ export const EncounterResponsesTab = ({
     created_date_after,
     created_date_before,
   } = qParams;
+  const legacySlug = questionnaire ? undefined : questionnaireSlug;
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const isMobile = useBreakpoints({ default: true, md: false });
@@ -186,9 +191,10 @@ export const EncounterResponsesTab = ({
     for (const [key, value] of Object.entries(filterQuery)) {
       switch (key) {
         case "questionnaire": {
-          const questionnaire = value as QuestionnaireFilterValue | null;
-          next.questionnaireSlug = questionnaire?.slug;
-          next.questionnaireTitle = questionnaire?.title;
+          const form = value as QuestionnaireFilterValue | null;
+          next.questionnaire = form?.id;
+          next.questionnaireTitle = form?.title;
+          next.questionnaireSlug = undefined;
           break;
         }
         case "role":
@@ -225,14 +231,15 @@ export const EncounterResponsesTab = ({
     ],
     onFilterUpdate,
     {
-      questionnaire: questionnaireSlug
-        ? [
-            {
-              slug: questionnaireSlug,
-              title: questionnaireTitle || questionnaireSlug,
-            },
-          ]
-        : undefined,
+      questionnaire:
+        questionnaire || legacySlug
+          ? [
+              {
+                id: questionnaire ?? "",
+                title: questionnaireTitle || legacySlug || t("form"),
+              },
+            ]
+          : undefined,
       role:
         role &&
         roleOrganization?.id === role &&
@@ -275,7 +282,8 @@ export const EncounterResponsesTab = ({
             patientId={patientId}
             canAccess={canAccess}
             responseId={responseId}
-            questionnaireSlug={questionnaireSlug}
+            questionnaireId={questionnaire}
+            questionnaireSlug={legacySlug}
             authorRoleId={role}
             createdDateAfter={created_date_after}
             createdDateBefore={created_date_before}
@@ -303,7 +311,8 @@ export const EncounterResponsesTab = ({
                     patientId={patientId}
                     canAccess={canAccess}
                     responseId={responseId}
-                    questionnaireSlug={questionnaireSlug}
+                    questionnaireId={questionnaire}
+                    questionnaireSlug={legacySlug}
                     authorRoleId={role}
                     createdDateAfter={created_date_after}
                     createdDateBefore={created_date_before}
@@ -317,7 +326,7 @@ export const EncounterResponsesTab = ({
         <div className="h-full min-w-0 flex-1 overflow-y-auto md:pl-3">
           <ScrollArea
             key={[
-              questionnaireSlug,
+              questionnaire ?? legacySlug,
               role,
               created_date_after,
               created_date_before,
@@ -331,7 +340,8 @@ export const EncounterResponsesTab = ({
                 embedded={embedded}
                 canAccess={canAccess}
                 readOnly={readOnly}
-                questionnaireSlug={questionnaireSlug}
+                questionnaireId={questionnaire}
+                questionnaireSlug={legacySlug}
                 authorRoleId={role}
                 createdDateAfter={created_date_after}
                 createdDateBefore={created_date_before}
@@ -356,10 +366,11 @@ export const EncounterResponsesTab = ({
                           encounterId={encounterId}
                           readOnly={readOnly}
                           embedded={embedded}
-                          onTitleClick={() => {
+                          onTitleClick={(questionnaireId) => {
                             setQueryParams({
                               ...qParams,
-                              questionnaireSlug: response.questionnaire?.slug,
+                              questionnaire: questionnaireId,
+                              questionnaireSlug: undefined,
                               questionnaireTitle: response.questionnaire?.title,
                             });
                           }}

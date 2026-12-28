@@ -30,7 +30,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import type { CareAppEncounterWidget } from "@/hooks/useCareAppEncounterWidgets";
 import type { CoreWidgetConfigType } from "@/types/workspace/widgetConfigSchemas";
+
+import { widgetSchemaText } from "./workspaceWidgetSchemaI18n";
 
 export interface WorkspaceWidgetCatalogItem {
   type: CoreWidgetConfigType;
@@ -239,7 +242,14 @@ export const CORE_WIDGET_CATALOG: WorkspaceWidgetCatalogItem[] = [
   },
 ];
 
-export function workspaceWidgetLabel(type: string, t: TFunction) {
+/** A loaded plugin's title, then the core catalog label, then the raw type. */
+export function workspaceWidgetLabel(
+  type: string,
+  plugins: ReadonlyMap<string, CareAppEncounterWidget>,
+  t: TFunction,
+) {
+  const pluginTitle = plugins.get(type)?.title;
+  if (pluginTitle) return widgetSchemaText(pluginTitle, t);
   const item = CORE_WIDGET_CATALOG.find((widget) => widget.type === type);
   return item ? t(item.labelKey) : type;
 }

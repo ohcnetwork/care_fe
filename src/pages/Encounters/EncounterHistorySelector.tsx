@@ -538,6 +538,7 @@ export default function EncounterHistorySelector() {
     queryKey: ["encounters", "history-count", historyScope],
     queryFn: query(encounterApi.list, {
       queryParams: { ...historyScope, limit: 1 },
+      silent: true,
     }),
     enabled: !!primaryEncounter,
   });

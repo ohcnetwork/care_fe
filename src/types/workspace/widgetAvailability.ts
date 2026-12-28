@@ -6,6 +6,7 @@ import {
 import type { EncounterWorkspaceWidget } from "./encounterWorkspace";
 import {
   encounterSummaryConfigSchema,
+  responsesConfigSchema,
   type CoreWidgetConfigType,
 } from "./widgetConfigSchemas";
 
@@ -61,6 +62,11 @@ const scoped: WidgetRequirements = {
 };
 const scopedResponses: WidgetRequirements = {
   ...scoped,
+  history: "responses",
+};
+const patientResponses: WidgetRequirements = {
+  encounter: "none",
+  access: "clinical",
   history: "responses",
 };
 const patient: WidgetRequirements = { encounter: "none", access: "encounter" };
@@ -122,15 +128,24 @@ export function worksWithoutEncounter(requirements: WidgetRequirements) {
   );
 }
 
-/** A summary narrowed to its actions tab renders only for editable encounters. */
-function widgetInstanceRequirements(
+/** Requirements once a widget's config is applied. */
+export function widgetInstanceRequirements(
   widget: EncounterWorkspaceWidget,
-  capabilities: WidgetCapabilities,
+  capabilities: WidgetCapabilities = {},
 ): WidgetRequirements {
+  // A summary narrowed to its actions tab renders only for editable encounters.
   if (widget.type === "encounter_summary") {
     const tabs = encounterSummaryConfigSchema.safeParse(widget.config).data
       ?.tabs;
     if (tabs?.length === 1 && tabs[0] === "actions") return encounterManagement;
+  }
+  // Other encounters' responses need the patient-level response grant.
+  if (
+    widget.type === "questionnaire_responses" &&
+    responsesConfigSchema.safeParse(widget.config).data
+      ?.include_other_encounters
+  ) {
+    return patientResponses;
   }
   return getWidgetRequirements(widget.type, capabilities);
 }

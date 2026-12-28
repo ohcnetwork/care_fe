@@ -27,6 +27,7 @@ interface Props {
   onReturnToCurrent?: () => void;
   editUrl?: string;
   currentFacilityId?: string;
+  leadingActions?: ReactNode;
   actions?: ReactNode;
   actionsClassName?: string;
 }
@@ -38,6 +39,7 @@ export default function EncounterDetailsHeader({
   onReturnToCurrent,
   editUrl,
   currentFacilityId,
+  leadingActions,
   actions,
   actionsClassName,
 }: Props) {
@@ -120,7 +122,7 @@ export default function EncounterDetailsHeader({
                   variant="ghost"
                   type="button"
                   aria-label={`${t("encounter_dates")}: ${periodLabel}`}
-                  className="h-auto p-0 rounded-sm text-left underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-500"
+                  className="h-auto p-0 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-500"
                 >
                   {periodLabel}
                 </Button>
@@ -176,23 +178,26 @@ export default function EncounterDetailsHeader({
               {t(`encounter_priority__${encounter.priority}`)}
             </Badge>
           </div>
-          {editUrl ? (
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              <ButtonHrefLink
-                variant="outline"
-                size="sm"
-                className="h-8 shrink-0 rounded-lg border-gray-300 bg-white px-3 text-gray-950 shadow-none hover:bg-gray-50"
-                href={editUrl}
-                aria-label={t("edit_encounter")}
-                data-shortcut-id="update-encounter"
-              >
-                <SquarePen
-                  aria-hidden="true"
-                  className="size-4"
-                  strokeWidth={1.75}
-                />
-                {t("edit")}
-              </ButtonHrefLink>
+          {editUrl || leadingActions ? (
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              {leadingActions}
+              {editUrl && (
+                <ButtonHrefLink
+                  variant="outline"
+                  size="sm"
+                  className="h-8 shrink-0 rounded-lg border-gray-300 bg-white px-3 text-gray-950 shadow-none hover:bg-gray-50"
+                  href={editUrl}
+                  aria-label={t("edit_encounter")}
+                  data-shortcut-id="update-encounter"
+                >
+                  <SquarePen
+                    aria-hidden="true"
+                    className="size-4"
+                    strokeWidth={1.75}
+                  />
+                  {t("edit")}
+                </ButtonHrefLink>
+              )}
               {actions}
             </div>
           ) : (
