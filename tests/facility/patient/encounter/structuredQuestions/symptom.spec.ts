@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { type Page, expect, test } from "@playwright/test";
 import { format, startOfDay, subDays } from "date-fns";
 import { FACILITY_TIME_ZONE } from "tests/helper/appointments";
 import {
@@ -34,6 +33,7 @@ import {
   submitAndExpectSuccess,
 } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { type Page, expect, test } from "tests/test";
 
 import { conditionQuestionSuite } from "./conditionQuestionSuite";
 

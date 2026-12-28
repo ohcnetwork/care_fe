@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import {
   findMedicationProduct,
@@ -12,6 +11,7 @@ import {
 } from "tests/helper/printPdf";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 import {
   fixtureUser,

@@ -1,5 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
 import { openMultiFilter } from "tests/helper/multiFilter";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Page helpers shared by the referral specs. They read the referral pages

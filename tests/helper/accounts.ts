@@ -1,9 +1,4 @@
-import {
-  expect,
-  type Locator,
-  type Page,
-  type Request,
-} from "@playwright/test";
+import { expect, type Locator, type Page, type Request } from "tests/test";
 
 /**
  * Locators and steps for the account page

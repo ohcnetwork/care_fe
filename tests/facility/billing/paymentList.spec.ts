@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { subDays } from "date-fns";
 import { cancelPayment } from "tests/helper/billing";
 import { inr, seedPatientAccount } from "tests/helper/chargeItems";
@@ -13,6 +12,7 @@ import {
   seedIssuedInvoice,
 } from "tests/helper/payments";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

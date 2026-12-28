@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   createProductKnowledgeCategory,
   seedProductKnowledge,
 } from "tests/helper/productKnowledge";
 import { createProduct } from "tests/helper/supply";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });
