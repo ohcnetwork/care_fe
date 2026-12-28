@@ -17,6 +17,8 @@ import {
 import UserSelector from "@/components/Common/UserSelector";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
+import { useFocusAddedRow } from "@/hooks/useFocusAddedRow";
+
 import { formatName } from "@/Utils/utils";
 import { CareTeamDraftMember } from "@/types/careTeam/careTeam";
 
@@ -47,6 +49,7 @@ export function ReferralDefaultCareTeam({
   const errorIdPrefix = useId();
   const memberErrorId = (index: number) => `${errorIdPrefix}-member-${index}`;
   const roleErrorId = (index: number) => `${errorIdPrefix}-role-${index}`;
+  const { listRef, addButtonRef, focusOnAdd } = useFocusAddedRow(value.length);
 
   function updateRow(index: number, row: CareTeamDraftMember) {
     onChange(value.map((current, i) => (i === index ? row : current)));
@@ -55,21 +58,9 @@ export function ReferralDefaultCareTeam({
   return (
     <FieldSet className="gap-3">
       <div className="space-y-1">
-        <div className="flex items-center justify-between gap-3">
-          <FieldLegend variant={titleVariant} className="mb-0">
-            {title ?? t("referral_default_care_team")}
-          </FieldLegend>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onChange([...value, {}])}
-            disabled={disabled}
-          >
-            <Plus className="size-4" />
-            {t("add_member")}
-          </Button>
-        </div>
+        <FieldLegend variant={titleVariant} className="mb-0">
+          {title ?? t("referral_default_care_team")}
+        </FieldLegend>
         <FieldDescription>
           {description ?? t("referral_default_care_team_help")}
         </FieldDescription>
@@ -80,7 +71,7 @@ export function ReferralDefaultCareTeam({
           <EmptyDescription>{t("no_care_team_members")}</EmptyDescription>
         </Empty>
       ) : (
-        <div role="list" className="space-y-4 sm:space-y-2">
+        <div ref={listRef} role="list" className="space-y-4 sm:space-y-2">
           {value.map((row, index) => (
             <div key={index} role="listitem" className="flex items-start gap-2">
               <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
@@ -180,6 +171,20 @@ export function ReferralDefaultCareTeam({
           ))}
         </div>
       )}
+      <Button
+        ref={addButtonRef}
+        type="button"
+        variant="outline"
+        className="sm:self-start"
+        onClick={() => {
+          focusOnAdd();
+          onChange([...value, {}]);
+        }}
+        disabled={disabled}
+      >
+        <Plus className="size-4" />
+        {t("add_member")}
+      </Button>
     </FieldSet>
   );
 }

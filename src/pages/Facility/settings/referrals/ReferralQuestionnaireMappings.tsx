@@ -20,6 +20,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+import { useFocusAddedRow } from "@/hooks/useFocusAddedRow";
+
 import query from "@/Utils/request/query";
 import {
   QuestionnaireMappingDraft,
@@ -47,27 +49,14 @@ export function ReferralQuestionnaireMappings({
   disabled,
 }: Props) {
   const { t } = useTranslation();
+  const { listRef, addButtonRef, focusOnAdd } = useFocusAddedRow(value.length);
 
   return (
     <FieldSet className="gap-3">
       <div className="space-y-1">
-        <div className="flex items-center justify-between gap-3">
-          <FieldLegend variant="label" className="mb-0">
-            {t("referral_configuration_forms")}
-          </FieldLegend>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              onChange([...value, { questionnaire_type: "request" }])
-            }
-            disabled={disabled}
-          >
-            <Plus className="size-4" />
-            {t("add_form")}
-          </Button>
-        </div>
+        <FieldLegend variant="label" className="mb-0">
+          {t("referral_configuration_forms")}
+        </FieldLegend>
         <FieldDescription>
           {t("referral_configuration_forms_help")}
         </FieldDescription>
@@ -78,7 +67,7 @@ export function ReferralQuestionnaireMappings({
           <EmptyDescription>{t("referral_no_forms_added")}</EmptyDescription>
         </Empty>
       ) : (
-        <div role="list" className="space-y-4 sm:space-y-2">
+        <div ref={listRef} role="list" className="space-y-4 sm:space-y-2">
           {value.map((row, index) => (
             <QuestionnaireMappingRow
               key={index}
@@ -100,6 +89,20 @@ export function ReferralQuestionnaireMappings({
         </div>
       )}
       {error && <FieldError>{error}</FieldError>}
+      <Button
+        ref={addButtonRef}
+        type="button"
+        variant="outline"
+        className="sm:self-start"
+        onClick={() => {
+          focusOnAdd();
+          onChange([...value, { questionnaire_type: "request" }]);
+        }}
+        disabled={disabled}
+      >
+        <Plus className="size-4" />
+        {t("add_form")}
+      </Button>
     </FieldSet>
   );
 }
