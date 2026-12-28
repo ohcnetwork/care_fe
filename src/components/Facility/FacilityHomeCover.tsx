@@ -71,7 +71,6 @@ export function FacilityHomeCover({
         {canUpdateFacility && (
           <Button
             variant="link"
-            className="decoration-white"
             onClick={onEditCoverImage}
             aria-label={t("edit_cover_photo")}
             size="sm"

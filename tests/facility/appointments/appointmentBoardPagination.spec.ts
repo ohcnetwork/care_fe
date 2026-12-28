@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "tests/test";
 
 import {
   appliedPatientChip,
@@ -125,7 +125,6 @@ test.beforeEach(async ({ page }) => {
       });
     },
   );
-  await page.goto(`/facility/${searchFacility.id}/appointments`);
 });
 
 /** The patient name of each booking listed on the board. */
@@ -146,6 +145,7 @@ async function loadEveryPage(page: Page) {
 test("a board column lists every booking of its pages once", async ({
   page,
 }) => {
+  await page.goto(`/facility/${searchFacility.id}/appointments`);
   await loadEveryPage(page);
   const listed = await listedPatients(page).allTextContents();
   expect([...listed].sort()).toEqual(
@@ -156,6 +156,7 @@ test("a board column lists every booking of its pages once", async ({
 test("filtering the board by a patient again shows only their bookings", async ({
   page,
 }) => {
+  await page.goto(`/facility/${searchFacility.id}/appointments`);
   const filterByPatient = async () => {
     await pickPatientByPhone(page);
     await expect(appliedPatientChip(page)).toContainText(fullPatient.name);
@@ -177,4 +178,68 @@ test("filtering the board by a patient again shows only their bookings", async (
   // The patient's bookings are cached now, so they replace the column's
   // bookings at once, without an empty column in between.
   await test.step("Filter by the same patient again", filterByPatient);
+});
+
+test("an unscheduled user sees a practitioner prompt without board or list requests", async ({
+  page,
+}) => {
+  await page.route("**/appointments/available_users/", (route) =>
+    route.fulfill({ json: { users: [] } }),
+  );
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === appointmentsApi)
+      requests.push(request.url());
+  });
+  await page.goto(`/facility/${searchFacility.id}/appointments`);
+  const prompt = page.getByText("Select a practitioner to view appointments.");
+  await expect(prompt).toBeVisible();
+  await page.getByRole("tab", { name: "List", exact: true }).click();
+  await expect(prompt).toBeVisible();
+  await expect(page.getByText("No appointments found")).toHaveCount(0);
+  expect(requests).toEqual([]);
+});
+
+test("a failed column offers a retry before showing an empty result", async ({
+  page,
+}) => {
+  let fail = true;
+  await page.route(
+    (url) =>
+      url.pathname === appointmentsApi &&
+      url.searchParams.get("status") === "booked",
+    (route) =>
+      fail
+        ? route.fulfill({
+            status: 400,
+            json: { detail: "No schedules found for this resource" },
+          })
+        : route.fallback(),
+  );
+  await page.goto(`/facility/${searchFacility.id}/appointments`);
+  const retry = page.getByRole("button", { name: "Try Again" });
+  await expect(retry).toBeVisible();
+  await expect(page.getByText("No appointments found")).toHaveCount(3);
+  fail = false;
+  await retry.click();
+  await expect(retry).toBeHidden();
+  await expect(page.getByText("No appointments found")).toHaveCount(4);
+});
+
+test("the view preference follows changes and removal in another tab", async ({
+  page,
+  context,
+}) => {
+  await page.goto(`/facility/${searchFacility.id}/appointments`);
+  const board = page.getByRole("tab", { name: "Board", exact: true });
+  const list = page.getByRole("tab", { name: "List", exact: true });
+  await expect(board).toHaveAttribute("aria-selected", "true");
+  const other = await context.newPage();
+  await mockPatientSearchApis(other);
+  await other.goto(`/facility/${searchFacility.id}/appointments`);
+  await other.getByRole("tab", { name: "List", exact: true }).click();
+  await expect(list).toHaveAttribute("aria-selected", "true");
+  await other.evaluate(() => localStorage.removeItem("appointments"));
+  await expect(board).toHaveAttribute("aria-selected", "true");
+  await other.close();
 });

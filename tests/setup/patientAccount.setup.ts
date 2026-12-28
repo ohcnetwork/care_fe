@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import fs from "fs";
 import path from "path";
 import { createAccount } from "tests/helper/billing";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -27,6 +27,9 @@ test("find or create the patient's open account and save its id", async ({
         status: "active",
         billing_status: "open",
         limit: 1,
+        // The oldest: a re-run (tests/support/accountId.ts) on a database
+        // other specs have used finds the same account, not one of theirs.
+        ordering: "created_date",
       },
     },
   );
