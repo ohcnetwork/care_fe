@@ -412,10 +412,18 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
               {lots === undefined ? (
                 <Skeleton className="my-2.5 h-5 w-40" />
               ) : lots.length === 1 ? (
-                // One lot: nothing to choose, so it's stated, not a picker.
-                <p className="flex min-h-10 items-center text-sm text-muted-foreground">
-                  <span className="sr-only">{t("lot")}: </span>
-                  {allocationSummary(row, t)}
+                // One lot here: the same field, read-only, saying why it can't change.
+                <p className="my-2 flex min-h-11 items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+                  <span className="shrink-0 text-muted-foreground">
+                    {t("lot")}
+                    <span className="sr-only">: </span>
+                  </span>
+                  <span className="min-w-0 flex-1 text-muted-foreground">
+                    {allocationSummary(row, t)}
+                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {t("dispense_only_lot")}
+                  </span>
                 </p>
               ) : (
                 hasStock && (

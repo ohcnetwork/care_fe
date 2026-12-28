@@ -650,6 +650,13 @@ test.describe("Dispense from an encounter", () => {
         .getByRole("listitem")
         .filter({ hasText: medicine.productKnowledge.name });
       await expect(card).toContainText(lotNumber);
+      // Its only lot: stated in a read-only field, with no picker to open.
+      await expect(card).toContainText("Only lot");
+      await expect(
+        card.getByRole("button", {
+          name: `Lot: ${medicine.productKnowledge.name}`,
+        }),
+      ).toHaveCount(0);
 
       // Nothing scrolls sideways: the card and its list fit the screen.
       const [cardBox, drawerBox] = await Promise.all([
@@ -703,6 +710,7 @@ test.describe("Dispense from an encounter", () => {
       });
       await expect(lotField).toBeVisible();
       await expect(lotField).toContainText("Lot");
+      await expect(lotField).not.toContainText("Only lot");
       expect(
         await lotField.evaluate((el) => getComputedStyle(el).borderTopWidth),
       ).toBe("1px");

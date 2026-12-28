@@ -1894,6 +1894,7 @@
   "dispense_not_completed": "Dispense not completed",
   "dispense_now": "Dispense Now",
   "dispense_only_available": "Only {{quantity}} available",
+  "dispense_only_lot": "Only lot",
   "dispense_order": "Dispense Order",
   "dispense_order_cannot_be_cancelled_due_to_invoice": "This dispense order cannot be cancelled because invoice {{invoiceNumber}} is in {{status}} state. Cancel or revert the invoice first to proceed.",
   "dispense_order_not_found": "Dispense Order Not Found",
