@@ -2129,8 +2129,15 @@ test.describe("Encounter list search", () => {
     await page.keyboard.press("Shift+Tab");
     await expect(field).toBeFocused();
     await page.keyboard.press("ArrowDown");
-    await expect(page.getByRole("option", { name: "Visit ID" })).toBeVisible();
+    const visitId = page.getByRole("option", { name: "Visit ID" });
+    await expect(visitId).toBeVisible();
+    // Typeahead works only once the list has highlighted an item; a key
+    // pressed while it opens is dropped, and Enter then picks "Auto".
+    await expect(page.locator('[role="option"][data-highlighted]')).toHaveCount(
+      1,
+    );
     await page.keyboard.press("v");
+    await expect(visitId).toHaveAttribute("data-highlighted", "");
     await page.keyboard.press("Enter");
     await expect(field).toHaveText(/visit id/i);
     await expect(searchBox(page)).toBeFocused();
