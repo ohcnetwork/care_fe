@@ -391,7 +391,7 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
               className={cn(
                 // Lot numbers can be long unbroken codes; they wrap anywhere
                 // so the card never grows wider than the screen.
-                "min-w-0 rounded-lg border bg-background p-3 wrap-anywhere",
+                "min-w-0 rounded-lg border bg-soft-background  p-3 wrap-anywhere",
                 error && "border-destructive",
                 item.key === highlightKey
                   ? "bg-primary-100 dark:bg-primary-400/15"
