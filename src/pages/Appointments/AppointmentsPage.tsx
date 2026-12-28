@@ -748,29 +748,18 @@ function AppointmentColumn(props: {
   );
 }
 
-function OfficialIdentifiers({
-  patient,
-  className,
-}: {
-  patient: PatientRead;
-  className?: string;
-}) {
-  const identifiers = getPatientIdentifiers(patient, {
+function OfficialIdentifiers({ patient }: { patient: PatientRead }) {
+  return getPatientIdentifiers(patient, {
     use: PatientIdentifierUse.official,
-  });
-
-  if (identifiers.length === 0) return null;
-
-  return (
-    <span className={cn("flex flex-col text-xs wrap-anywhere", className)}>
-      {identifiers.map(({ config, value }) => (
-        <span key={config.id} className="flex flex-wrap gap-x-1">
-          <span className="text-gray-500">{config.config.display}:</span>
-          <span className="font-medium text-gray-700">{value}</span>
-        </span>
-      ))}
+  }).map(({ config, value }) => (
+    <span
+      key={config.id}
+      className="flex flex-wrap gap-x-1 text-xs wrap-anywhere"
+    >
+      <span className="text-gray-500">{config.config.display}:</span>
+      <span className="font-medium text-gray-700">{value}</span>
     </span>
-  );
+  ));
 }
 
 function AppointmentCard({
@@ -787,19 +776,13 @@ function AppointmentCard({
 
   return (
     <div className="bg-white p-3 rounded shadow-sm group hover:ring-1 hover:ring-primary-700 hover:ring-offset-1 hover:ring-offset-white hover:shadow-md transition-all duration-100 ease-in-out">
-      <div className="flex justify-between items-start mb-2">
+      <div className="flex justify-between items-start mb-1">
         <div>
           <h3 className="font-semibold text-base group-hover:text-primary-700 transition-all duration-200 ease-in-out">
             {patient.name}
           </h3>
           <p className="text-sm text-gray-700">
             <PatientAge patient={patient} />, {t(`GENDER__${patient.gender}`)}
-          </p>
-          <p className="text-xs text-gray-500 mt-1">
-            {formatDateTime(
-              appointment.token_slot.start_datetime,
-              "ddd, DD MMM YYYY, HH:mm",
-            )}
           </p>
         </div>
         <div className="flex flex-col gap-2">
@@ -820,7 +803,13 @@ function AppointmentCard({
           )}
         </div>
       </div>
-      <OfficialIdentifiers patient={patient} className="mb-2" />
+      <OfficialIdentifiers patient={patient} />
+      <p className="text-xs text-gray-500 mt-1 mb-2">
+        {formatDateTime(
+          appointment.token_slot.start_datetime,
+          "ddd, DD MMM YYYY, HH:mm",
+        )}
+      </p>
       <div className="flex flex-wrap gap-1">
         {appointment.tags.map((tag) => (
           <TagBadge
