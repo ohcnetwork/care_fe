@@ -140,7 +140,7 @@ function AccountTagsTrigger({
         fieldTriggerLayout,
         fieldTriggerSurface,
         triggerFocus,
-        "w-full min-w-0 cursor-pointer justify-between overflow-hidden font-normal",
+        "w-full min-w-0 cursor-pointer justify-between overflow-hidden font-normal disabled:cursor-not-allowed disabled:opacity-50",
         tags.length > 0 && "h-auto min-h-12 py-1.5 md:h-auto md:min-h-10",
         className,
       )}

@@ -172,7 +172,11 @@ export function MultiFilterStyleTagSelector({
   };
 
   // Select/deselect tag
+  const isBusy = disabled || isTagMutationInProgress;
+
   const handleSelect = (tag: TagConfig) => {
+    // One tag change at a time: concurrent add/remove requests can race.
+    if (isBusy) return;
     if (isSelected(tag)) {
       onChange(selected.filter((t) => t.id !== tag.id));
     } else if (allowCustomExpiry && tag.expiry_metadata?.modification_allowed) {
@@ -187,6 +191,7 @@ export function MultiFilterStyleTagSelector({
   };
 
   const handleOpenChange = (isOpen: boolean) => {
+    if (isOpen && isBusy) return;
     if (!isOpen) setExpiryTag(null);
     if (isMobile) {
       setMobileDrawerOpen(isOpen);
@@ -324,7 +329,7 @@ export function MultiFilterStyleTagSelector({
           "border-blue-300 bg-blue-50 h-auto min-h-12 md:min-h-10 py-1",
         className,
       )}
-      disabled={disabled || isTagMutationInProgress}
+      disabled={isBusy}
     >
       <div className="flex items-center w-full min-w-0 gap-2">
         {isTagMutationInProgress ? (
@@ -366,7 +371,9 @@ export function MultiFilterStyleTagSelector({
       {isMobile ? (
         <>
           <Drawer open={mobileDrawerOpen} onOpenChange={handleOpenChange}>
-            <DrawerTrigger asChild>{triggerButton}</DrawerTrigger>
+            <DrawerTrigger asChild disabled={isBusy}>
+              {triggerButton}
+            </DrawerTrigger>
             <DrawerContent height="fixed">
               <DrawerHeader showCloseButton className={drawerListHeader}>
                 <DrawerTitle>{t("manage_tags")}</DrawerTitle>
@@ -474,7 +481,9 @@ export function MultiFilterStyleTagSelector({
         </>
       ) : (
         <DropdownMenu open={open} onOpenChange={handleOpenChange}>
-          <DropdownMenuTrigger asChild>{triggerButton}</DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild disabled={isBusy}>
+            {triggerButton}
+          </DropdownMenuTrigger>
           <DropdownMenuContent
             className="flex w-[calc(100vw)] max-w-[calc(100vw-3rem)] flex-col overflow-hidden p-0 sm:max-w-xs"
             align={align}
