@@ -954,7 +954,7 @@ const AdditionalDetailsContent = ({
             <Checkbox
               checked={form.watch("is_deceased")}
               onCheckedChange={(checked) => {
-                form.setValue("is_deceased", !!checked);
+                form.setValue("is_deceased", !!checked, { shouldDirty: true });
               }}
             />
             <div className="flex flex-col">
