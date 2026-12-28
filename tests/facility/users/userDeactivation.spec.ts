@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import {
   expectSignInRefused,
   expectSignInSucceeds,
@@ -16,6 +15,7 @@ import {
 import { setFacilityOrganizationRole } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 // The admin (a superuser) deletes disposable users only. The admin's own
 // account is opened read-only (the dialog is cancelled).

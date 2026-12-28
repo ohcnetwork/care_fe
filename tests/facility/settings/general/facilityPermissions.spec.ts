@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { createFacility } from "tests/helper/facilitySeed";
 import {
   ApiError,
@@ -10,6 +9,7 @@ import {
 } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 // Flows: "Update facility details" and "Delete a facility"
 // (flows/facility/facility/), against the real backend. The General page

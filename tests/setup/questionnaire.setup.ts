@@ -1,6 +1,6 @@
-import { test } from "@playwright/test";
 import { ensureQuestionnaireE2EFixtures } from "tests/support/questionnaireE2EFixtures";
 import { ensureEnableWhenQuestionnaire } from "tests/support/questionnaireId";
+import { test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

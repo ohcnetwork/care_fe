@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import {
   accountBillingActions,
   accountDate,
@@ -25,6 +24,7 @@ import { expectRowCells } from "tests/helper/chargeItems";
 import { createTestPatient } from "tests/helper/patient";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 /**
  * Settle & Close on the account page.

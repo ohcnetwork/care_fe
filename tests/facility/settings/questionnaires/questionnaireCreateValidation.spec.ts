@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   createFacilityQuestionnaireViaApi,
   isQuestionnaireCreateRequest,
@@ -10,6 +9,7 @@ import {
 import { apiRequest } from "tests/helper/roleUser";
 import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 // The backend's SlugType accepts 5–50 characters. Keep this contract
 // independent of the frontend schema so a changed bound cannot bless itself.

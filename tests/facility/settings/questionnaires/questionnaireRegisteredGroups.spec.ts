@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import {
   addTopLevelQuestion,
@@ -7,6 +6,7 @@ import {
 import { mockRegisteredGroupPlugin } from "tests/helper/testPlugin";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import type { Question } from "@/types/questionnaire/question";
 

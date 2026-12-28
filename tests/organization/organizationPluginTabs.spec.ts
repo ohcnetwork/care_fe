@@ -1,6 +1,6 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { testPluginRemoteEntryUrl } from "tests/helper/testPlugin";
+import { expect, test, type APIRequestContext } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
