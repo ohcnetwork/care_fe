@@ -51,7 +51,7 @@ import mutate from "@/Utils/request/mutate";
 import { generateAlternateIdentifier } from "@/Utils/utils";
 
 import { DispenseItemList, DispenseRow } from "./DispenseItemList";
-import { DispenseItemSearch, typingCollapse } from "./DispenseItemSearch";
+import { DispenseItemSearch } from "./DispenseItemSearch";
 import {
   DispenseLocationChip,
   DispenseLocationList,
@@ -314,7 +314,7 @@ export default function DispenseDrawer({
         // Mobile is a full-height work surface, as the condition card drawer.
         height={isMobile ? "full" : "fixed"}
         data-base-ui-swipe-ignore={items.length > 0 ? "" : undefined}
-        className="group/dispense p-0"
+        className="p-0"
       >
         <DispenseShortcutScope />
         <DrawerHeader
@@ -322,13 +322,17 @@ export default function DispenseDrawer({
           className={cn(
             "w-full py-3 md:py-3",
             // On a phone a search screen follows the title without a rule, as
-            // the medication search; the rule goes under the location row.
-            (!isMobile || !!summary) && "border-b",
+            // the medication search.
+            (!isMobile || !!summary || items.length > 0) && "border-b",
           )}
         >
+          {/* The location shares the title's row, so on a phone the results
+              keep the room above the keyboard and the location stays in view. */}
           <div className="flex min-w-0 items-center gap-3">
-            <DrawerTitle className="text-lg">{t("dispense")}</DrawerTitle>
-            {!isMobile && locationChip}
+            <DrawerTitle className="shrink-0 text-lg">
+              {t("dispense")}
+            </DrawerTitle>
+            {locationChip}
           </div>
           {!location && !auto.isResolving && (
             <DrawerDescription className="text-left">
@@ -336,20 +340,6 @@ export default function DispenseDrawer({
             </DrawerDescription>
           )}
         </DrawerHeader>
-        {/* On a phone the location takes its own full-width row. */}
-        {isMobile && locationChip && (
-          <div
-            className={cn(
-              "shrink-0",
-              typingCollapse,
-              items.length > 0 && "border-b",
-            )}
-          >
-            <div className="min-h-0 overflow-hidden">
-              <div className="px-2 pb-2">{locationChip}</div>
-            </div>
-          </div>
-        )}
 
         {summary ? (
           <DispenseSummary

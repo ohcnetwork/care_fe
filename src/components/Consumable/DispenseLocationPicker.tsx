@@ -395,11 +395,11 @@ export function DispenseLocationChip({
     variant: "outline",
     "aria-label": `${t("location")}: ${path}`,
     title: path,
-    // Full width on a phone, as a field: where the stock comes from is the
-    // first thing to check, and the whole row is one easy target. Flat, as
-    // the search fields below it.
+    // On a phone it fills the header beside the title, so where the stock
+    // comes from is always in view and one easy target. Flat, as the search
+    // field below it.
     className:
-      "w-full justify-start font-normal shadow-none md:w-auto md:max-w-sm",
+      "min-w-0 flex-1 justify-start font-normal shadow-none md:max-w-sm md:flex-initial",
     children: (
       <>
         <MapPin aria-hidden="true" className="text-muted-foreground" />

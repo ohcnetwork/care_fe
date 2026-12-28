@@ -84,16 +84,6 @@ import {
   summarizeStock,
 } from "./dispenseStock";
 
-/**
- * Phone: rows around the item search (the location, the active filter) fold
- * away while the search has focus, so the results get the room left above the
- * keyboard. The row comes back after a short delay, so a tap on a result lands
- * before the list moves. Needs a `group/dispense` ancestor; the element's only
- * child should be `min-h-0 overflow-hidden`.
- */
-export const typingCollapse =
-  "grid grid-rows-[1fr] transition-[grid-template-rows] delay-150 duration-200 ease-out motion-reduce:transition-none group-has-[[data-dispense-search]:focus]/dispense:grid-rows-[0fr] group-has-[[data-dispense-search]:focus]/dispense:delay-0";
-
 interface Props {
   facilityId: string;
   locationId: string;
@@ -151,7 +141,7 @@ function MobileSearch({ disabled, onAdd, ...props }: Props) {
         disabled={disabled}
         onClick={() => setOpen(true)}
       />
-      <DrawerContent height="fixed" className="group/dispense">
+      <DrawerContent height="fixed">
         <DrawerTitle className="sr-only">{t("add_item")}</DrawerTitle>
         <SearchContent
           {...props}
@@ -452,7 +442,6 @@ function SearchContent({
           >
             <InputGroupInput
               data-slot="command-input"
-              data-dispense-search=""
               type="search"
               enterKeyHint="search"
               placeholder={
@@ -465,30 +454,25 @@ function SearchContent({
           </CommandPrimitive.Input>
         </SearchFilterField>
       </div>
-      {/* While typing, the results' group heading names the category. */}
       {categoryTitle && (
-        <div className={cn("shrink-0", typingCollapse)}>
-          <div className="min-h-0 overflow-hidden">
-            <div className="flex items-center gap-2 ps-4 pe-2 pb-1">
-              <Badge variant="primary" size="lg" className="max-w-full min-w-0">
-                <ListFilter data-icon="inline-start" aria-hidden="true" />
-                <span className="truncate">
-                  <span className="sr-only">{t("filter_by_category")}: </span>
-                  {categoryTitle}
-                </span>
-              </Badge>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="ms-auto shrink-0"
-                aria-label={t("clear_filters")}
-                onClick={() => setCategory(undefined)}
-              >
-                {t("clear")}
-              </Button>
-            </div>
-          </div>
+        <div className="flex shrink-0 items-center gap-2 ps-4 pe-2 pb-1">
+          <Badge variant="primary" size="lg" className="max-w-full min-w-0">
+            <ListFilter data-icon="inline-start" aria-hidden="true" />
+            <span className="truncate">
+              <span className="sr-only">{t("filter_by_category")}: </span>
+              {categoryTitle}
+            </span>
+          </Badge>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ms-auto shrink-0"
+            aria-label={t("clear_filters")}
+            onClick={() => setCategory(undefined)}
+          >
+            {t("clear")}
+          </Button>
         </div>
       )}
       <Drawer open={filtersOpen} onOpenChange={setFiltersOpen}>

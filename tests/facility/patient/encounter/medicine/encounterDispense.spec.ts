@@ -672,20 +672,32 @@ test.describe("Dispense from an encounter", () => {
       });
       await expect(option).toContainText("2 available");
 
-      // While typing, the location and filter rows fold away so the results
-      // keep the room above the keyboard; they come back on leaving the field.
+      // The location shares the title's row instead of taking a row of its
+      // own, and nothing moves or hides while typing.
+      const title = drawer.getByRole("heading", { name: "Dispense" });
+      const location = drawer.getByRole("button", { name: /^Location: / });
+      const [titleBox, locationBox] = await Promise.all([
+        title.boundingBox(),
+        location.boundingBox(),
+      ]);
+      expect(
+        Math.abs(
+          titleBox!.y +
+            titleBox!.height / 2 -
+            (locationBox!.y + locationBox!.height / 2),
+        ),
+      ).toBeLessThan(4);
       const results = drawer.getByRole("listbox");
-      const resultsTop = async () =>
-        Math.round((await results.boundingBox())?.y ?? -1);
       await search.evaluate((input: HTMLElement) => input.blur());
-      const restingTop = await resultsTop();
+      const restingTop = (await results.boundingBox())!.y;
       await search.focus();
-      // Both rows: the location (~56px) and the filter (~44px).
-      await expect
-        .poll(async () => restingTop - (await resultsTop()))
-        .toBeGreaterThan(90);
-      await search.evaluate((input: HTMLElement) => input.blur());
-      await expect.poll(resultsTop).toBe(restingTop);
+      await search.pressSequentially("a");
+      await expect(location).toBeInViewport();
+      await expect(
+        drawer.getByRole("button", { name: "Clear filters" }),
+      ).toBeVisible();
+      expect((await results.boundingBox())!.y).toBe(restingTop);
+      await search.clear();
 
       await drawer.getByRole("button", { name: "Clear filters" }).click();
       await expect(drawer.getByRole("listbox")).not.toContainText(
