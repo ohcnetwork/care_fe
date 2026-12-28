@@ -1,10 +1,10 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator } from "@playwright/test";
 import {
   createExternalDeliveryDraft,
   responseData,
   type ProductFixture,
 } from "tests/helper/inventory";
+import { expect, test, type Locator } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

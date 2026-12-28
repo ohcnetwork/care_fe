@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import { completeOrder } from "tests/helper/pharmacy";
 import {
   printCalls,
   readPrintedText,
   stubWindowPrint,
 } from "tests/helper/printPdf";
+import { expect, test } from "tests/test";
 
 import {
   billPrescribedMedicine,

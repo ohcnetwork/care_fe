@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { createFacility } from "tests/helper/facilitySeed";
 import { expectToast } from "tests/helper/ui";
 import { expectedSlug } from "tests/helper/utils";
@@ -9,6 +8,7 @@ import {
   listFacilityValueSets,
 } from "tests/helper/valueSet";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 import {
   recordValueSetWrites,

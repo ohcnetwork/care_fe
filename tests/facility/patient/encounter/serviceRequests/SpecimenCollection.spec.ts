@@ -1,8 +1,8 @@
-import { expect, test } from "@playwright/test";
 import { printCalls, stubWindowPrint } from "tests/helper/printPdf";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   completeServiceRequestViaApi,

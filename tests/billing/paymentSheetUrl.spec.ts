@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { getAccountId } from "tests/support/accountId";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.describe("Payment Sheet URL Persistence", () => {
   let facilityId: string;

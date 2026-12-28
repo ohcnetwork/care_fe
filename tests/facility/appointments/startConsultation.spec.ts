@@ -1,9 +1,4 @@
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "tests/test";
 
 import type { ScheduleEncounterDefaultsRequest } from "@/types/scheduling/schedule";
 
