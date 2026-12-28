@@ -437,11 +437,18 @@ export default function DispenseDrawer({
                   )}
                   {items.length > 0 && (
                     <>
-                      <p className="flex items-baseline gap-1.5 text-sm text-muted-foreground md:me-auto">
+                      {/* Phone: a receipt line, the count and the total at
+                          either end; desktop: inline beside the button. */}
+                      <p className="flex items-baseline justify-between gap-1.5 text-sm text-muted-foreground md:me-auto md:justify-start">
                         <span>{itemCount}</span>
                         {total && (
                           <>
-                            <span aria-hidden="true">·</span>
+                            <span
+                              aria-hidden="true"
+                              className="hidden md:inline"
+                            >
+                              ·
+                            </span>
                             <span className="text-base font-semibold text-foreground tabular-nums">
                               <MonetaryDisplay amount={total} />
                             </span>

@@ -602,6 +602,16 @@ test.describe("Dispense from an encounter", () => {
       });
 
       await test.step("Dispense", async () => {
+        // A receipt line: the count and the total sit at the button's ends.
+        const button = (await dispenseButton(drawer).boundingBox())!;
+        const count = (await drawer
+          .getByText("1 item", { exact: true })
+          .boundingBox())!;
+        const total = (await drawer.getByText(/^₹/).last().boundingBox())!;
+        expect(Math.abs(count.x - button.x)).toBeLessThan(2);
+        expect(
+          Math.abs(total.x + total.width - (button.x + button.width)),
+        ).toBeLessThan(2);
         await dispenseButton(drawer).click();
         await expect(
           drawer.getByText("Items dispensed successfully"),
