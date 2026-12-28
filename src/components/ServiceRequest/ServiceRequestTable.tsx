@@ -17,6 +17,7 @@ import {
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import { TagBadges } from "@/components/Tags/TagBadges";
 
+import { EncounterClassLocation } from "@/components/Encounter/EncounterClassLocation";
 import { LocationNode } from "@/components/Location/LocationTree";
 import { navigate } from "@/lib/router/navigate";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ import {
   SERVICE_REQUEST_STATUS_COLORS,
   ServiceRequestReadSpec,
 } from "@/types/emr/serviceRequest/serviceRequest";
+import { formatDateTime, formatName } from "@/Utils/utils";
 
 interface ServiceRequestTableProps {
   requests: ServiceRequestReadSpec[];
@@ -73,10 +75,12 @@ export default function ServiceRequestTable({
             {showPatientInfo && <TableHead>{t("patient_name")}</TableHead>}
             <TableHead>{t("service_type")}</TableHead>
             <TableHead>
-              {t("status")}/{t("priority")}
+              {showPatientInfo
+                ? t("encounter_priority_location")
+                : `${t("status")}/${t("priority")}`}
             </TableHead>
             <TableHead>{t("tags", { count: 2 })}</TableHead>
-            <TableHead>{t("location")}</TableHead>
+            {!showPatientInfo && <TableHead>{t("location")}</TableHead>}
             {!readOnly && (
               <TableHead className="w-px whitespace-nowrap">
                 {t("actions")}
@@ -86,10 +90,7 @@ export default function ServiceRequestTable({
         </TableHeader>
         <TableBody className="bg-white">
           {requests.map((request) => (
-            <TableRow
-              key={request.id}
-              className="divide-x divide-gray-200 group"
-            >
+            <TableRow key={request.id} className="divide-x divide-gray-200">
               {showSelection && (
                 <TableCell>
                   {selection.canSelect(request) && (
@@ -105,17 +106,25 @@ export default function ServiceRequestTable({
               )}
               {showPatientInfo && (
                 <TableCell
-                  className={cn(
-                    "font-medium",
-                    onPatientClick && "group-hover:underline cursor-pointer",
-                  )}
+                  className={cn(onPatientClick && "cursor-pointer")}
                   onClick={() => onPatientClick?.(request)}
                 >
-                  <div className="font-semibold text-gray-900">
+                  <span
+                    className={cn(
+                      "font-semibold",
+                      onPatientClick &&
+                        "underline decoration-1 underline-offset-2",
+                    )}
+                  >
                     {request.encounter.patient.name}
-                  </div>
-                  <div className="text-xs text-gray-500">
-                    {request.encounter.patient.id}
+                  </span>
+                  <div className="text-sm font-medium text-gray-700 whitespace-pre-wrap">
+                    {[
+                      request.requester && formatName(request.requester),
+                      formatDateTime(request.created_date),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </div>
                 </TableCell>
               )}
@@ -129,19 +138,34 @@ export default function ServiceRequestTable({
                   )}
                 </div>
               </TableCell>
-              <TableCell>
-                <div className="flex gap-1">
-                  <Badge
-                    variant={SERVICE_REQUEST_STATUS_COLORS[request.status]}
-                  >
-                    {t(request.status)}
-                  </Badge>
-                  <Badge
-                    variant={SERVICE_REQUEST_PRIORITY_COLORS[request.priority]}
-                  >
-                    {t(request.priority)}
-                  </Badge>
-                </div>
+              <TableCell className="whitespace-normal">
+                {showPatientInfo ? (
+                  <EncounterClassLocation encounter={request.encounter}>
+                    <Badge
+                      size="sm"
+                      variant={
+                        SERVICE_REQUEST_PRIORITY_COLORS[request.priority]
+                      }
+                    >
+                      {t(request.priority)}
+                    </Badge>
+                  </EncounterClassLocation>
+                ) : (
+                  <div className="flex gap-1">
+                    <Badge
+                      variant={SERVICE_REQUEST_STATUS_COLORS[request.status]}
+                    >
+                      {t(request.status)}
+                    </Badge>
+                    <Badge
+                      variant={
+                        SERVICE_REQUEST_PRIORITY_COLORS[request.priority]
+                      }
+                    >
+                      {t(request.priority)}
+                    </Badge>
+                  </div>
+                )}
               </TableCell>
               <TableCell>
                 {readOnly ? (
@@ -161,16 +185,18 @@ export default function ServiceRequestTable({
                   />
                 )}
               </TableCell>
-              <TableCell>
-                <div className="text-xs text-gray-500">
-                  {request.encounter.current_location && (
-                    <LocationNode
-                      location={request.encounter.current_location}
-                      isLast={true}
-                    />
-                  )}
-                </div>
-              </TableCell>
+              {!showPatientInfo && (
+                <TableCell>
+                  <div className="text-xs text-gray-500">
+                    {request.encounter.current_location && (
+                      <LocationNode
+                        location={request.encounter.current_location}
+                        isLast={true}
+                      />
+                    )}
+                  </div>
+                </TableCell>
+              )}
               {!readOnly && (
                 <TableCell className="w-px text-left whitespace-nowrap">
                   <Button

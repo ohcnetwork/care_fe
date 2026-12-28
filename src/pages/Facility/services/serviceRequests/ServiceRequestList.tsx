@@ -27,6 +27,7 @@ import useFilters from "@/hooks/useFilters";
 import { serviceRequestListSearch } from "@/lib/router/search/services";
 
 import { ButtonLink } from "@/components/Common/ButtonLink";
+import { EncounterClassLocation } from "@/components/Encounter/EncounterClassLocation";
 import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import { ActivityDefinitionFilterValue } from "@/components/ui/multi-filter/activityDefinitionFilter";
@@ -54,7 +55,6 @@ import activityDefinitionApi from "@/types/emr/activityDefinition/activityDefini
 import {
   Priority,
   SERVICE_REQUEST_PRIORITY_COLORS,
-  SERVICE_REQUEST_STATUS_COLORS,
   type ServiceRequestReadSpec,
   Status,
 } from "@/types/emr/serviceRequest/serviceRequest";
@@ -64,7 +64,12 @@ import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
 import locationApi from "@/types/location/locationApi";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import query from "@/Utils/request/query";
-import { dateQueryString, dateTimeQueryString } from "@/Utils/utils";
+import {
+  dateQueryString,
+  dateTimeQueryString,
+  formatDateTime,
+  formatName,
+} from "@/Utils/utils";
 
 function EmptyState() {
   const { t } = useTranslation();
@@ -117,20 +122,25 @@ function ServiceRequestCard({
                 <div className="font-semibold text-gray-900">
                   {request.encounter.patient.name}
                 </div>
-                <div className="text-xs text-gray-500">
-                  {request.encounter.patient.id}
+                <div className="text-sm font-medium text-gray-700">
+                  {[
+                    request.requester && formatName(request.requester),
+                    formatDateTime(request.created_date),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </div>
               </div>
             </div>
-            <div className="mb-2 flex items-center gap-2">
-              <Badge variant={SERVICE_REQUEST_STATUS_COLORS[request.status]}>
-                {t(request.status)}
-              </Badge>
-              <Badge
-                variant={SERVICE_REQUEST_PRIORITY_COLORS[request.priority]}
-              >
-                {t(request.priority)}
-              </Badge>
+            <div className="mb-2 text-sm">
+              <EncounterClassLocation encounter={request.encounter}>
+                <Badge
+                  size="sm"
+                  variant={SERVICE_REQUEST_PRIORITY_COLORS[request.priority]}
+                >
+                  {t(request.priority)}
+                </Badge>
+              </EncounterClassLocation>
             </div>
             <div>
               <div className="text-lg">{request.title || "-"}</div>
