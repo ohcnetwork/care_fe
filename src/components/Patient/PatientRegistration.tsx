@@ -349,9 +349,8 @@ export const PatientRegistration = ({ patientId }: { patientId?: string }) => {
         : restValues.permanent_address,
       pincode: restValues.pincode,
 
-      deceased_datetime: restValues.is_deceased
-        ? restValues.deceased_datetime
-        : null,
+      deceased_datetime:
+        (restValues.is_deceased && restValues.deceased_datetime) || undefined,
 
       identifiers: getEditableIdentifiers(
         [
