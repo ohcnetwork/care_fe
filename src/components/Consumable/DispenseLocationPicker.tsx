@@ -19,7 +19,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import { Input } from "@/components/ui/input";
+import { InputGroupInput } from "@/components/ui/input-group";
 import {
   Popover,
   PopoverContent,
@@ -36,6 +36,8 @@ import {
   popoverListLabel,
 } from "@/components/ui/popover-list-styles";
 import { Spinner } from "@/components/ui/spinner";
+
+import { SearchFilterField } from "@/components/Common/SearchFilterField";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
 
@@ -227,23 +229,30 @@ export function DispenseLocationList({
       shouldFilter={false}
       className="min-h-0 flex-1 bg-transparent"
     >
-      <div className={cn(popoverListHeader, "flex flex-col gap-2")}>
-        <Input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Backspace" && !search && trail.length > 0) {
-              event.preventDefault();
-              setTrail(trail.slice(0, -1));
-            }
-          }}
-          placeholder={t("search_locations")}
-          aria-label={t("search_locations")}
-          enterKeyHint="search"
-          // The keyboard opens when the user taps the field, not before.
-          autoFocus={!isMobile}
-        />
+      <div
+        className={cn(
+          inDrawer ? "shrink-0 px-2 pt-1 pb-2" : popoverListHeader,
+          "flex flex-col gap-2",
+        )}
+      >
+        <SearchFilterField>
+          <InputGroupInput
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Backspace" && !search && trail.length > 0) {
+                event.preventDefault();
+                setTrail(trail.slice(0, -1));
+              }
+            }}
+            placeholder={t("search_locations")}
+            aria-label={t("search_locations")}
+            enterKeyHint="search"
+            // The keyboard opens when the user taps the field, not before.
+            autoFocus={!isMobile}
+          />
+        </SearchFilterField>
         {parent && !search && (
           <nav
             aria-label={t("location")}

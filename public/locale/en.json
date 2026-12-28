@@ -1874,6 +1874,7 @@
   "dispense_empty_hint": "Search for an item to add it. Each item starts at 1, from the lot that expires first.",
   "dispense_enter_quantity": "Enter a quantity of at least 1",
   "dispense_expiry_short": "Exp {{date}}",
+  "dispense_filter_by_category_description": "Pick a category to see only its items.",
   "dispense_for_patient": "Create dispense for {{patientName}}",
   "dispense_history": "Dispense History",
   "dispense_items_action_one": "Dispense {{count}} item",
@@ -1901,6 +1902,7 @@
   "dispense_order_status__entered_in_error": "Entered in Error",
   "dispense_order_status__in_progress": "In Progress",
   "dispense_orders": "Dispense Orders",
+  "dispense_search_items": "Search items",
   "dispense_status": "Dispense Status",
   "dispense_status_updated": "Medication dispense status updated",
   "dispense_updated_successfully": "Dispense updated successfully",
@@ -5329,6 +5331,7 @@
   "search_forms": "Search Forms",
   "search_healthcare_services": "Search healthcare services...",
   "search_icons": "Search icons...",
+  "search_in_category": "Search in {{category}}",
   "search_informational_codes": "Search informational codes",
   "search_invoices": "Search Invoices",
   "search_items": "Search Items",
@@ -6876,6 +6879,5 @@
   "you_cannot_change_once_submitted": "You cannot change once submitted.",
   "zoom_in": "Zoom In",
   "zoom_out": "Zoom Out",
-  "℞": "℞",
-  "dispense_search_items": "Search items"
+  "℞": "℞"
 }

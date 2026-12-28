@@ -3,6 +3,8 @@ import { CircleCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
+import { cn } from "@/lib/utils";
+
 import careConfig from "@careConfig";
 
 import { Button } from "@/components/ui/button";
@@ -304,7 +306,16 @@ export default function DispenseDrawer({
         className="p-0"
       >
         <DispenseShortcutScope />
-        <DrawerHeader showCloseButton className="w-full border-b py-3 md:py-3">
+        <DrawerHeader
+          showCloseButton
+          className={cn(
+            "w-full py-3 md:py-3",
+            // On a phone the search screen follows the title without a rule,
+            // as the medication search; the item list keeps it.
+            !(isMobile && location && !summary && items.length === 0) &&
+              "border-b",
+          )}
+        >
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <DrawerTitle className="text-lg">{t("dispense")}</DrawerTitle>
             {location && !summary && (

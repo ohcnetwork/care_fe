@@ -553,7 +553,7 @@ test.describe("Dispense from an encounter", () => {
 
       const panel = await openDispenseHistory(page);
       const drawer = await openDrawer(page, panel, dispensary);
-      const search = drawer.getByPlaceholder("Search items");
+      const search = drawer.getByRole("combobox", { name: "Add Item" });
       const filter = drawer.getByRole("button", { name: "Filter by category" });
       await expect(search).toBeVisible();
       // Full height: 1rem of the page shows above it, not the default 6rem.
@@ -563,7 +563,7 @@ test.describe("Dispense from an encounter", () => {
       await expect(
         drawer.getByRole("group", { name: "Filter by category" }),
       ).toHaveCount(0);
-      // One line: the filter sits beside the field, not under it.
+      // One line: the filter sits inside the field's end, not under it.
       const [field, button] = await Promise.all([
         search.boundingBox(),
         filter.boundingBox(),
@@ -574,21 +574,31 @@ test.describe("Dispense from an encounter", () => {
         ),
       ).toBeLessThan(4);
 
+      // The filter opens a drawer of categories; a pick closes it.
       await filter.click();
-      await page.getByRole("menuitemradio", { name: category.title }).click();
-      const chosen = drawer.getByRole("button", {
-        name: `Filter by category: ${category.title}`,
+      const categories = page.getByRole("dialog", {
+        name: "Filter by category",
       });
-      await expect(chosen).toContainText(category.title);
+      await categories.getByRole("button", { name: category.title }).click();
+      await expect(categories).toBeHidden();
+      await expect(
+        drawer.getByRole("button", {
+          name: `Filter by category: ${category.title}`,
+        }),
+      ).toBeVisible();
+      await expect(search).toHaveAttribute(
+        "placeholder",
+        `Search in ${category.title}`,
+      );
       const option = drawer.getByRole("option", {
         name: inCategory.productKnowledge.name,
       });
       await expect(option).toContainText("2 available");
 
-      await chosen.click();
-      await page.getByRole("menuitemradio", { name: "All" }).click();
+      await drawer.getByRole("button", { name: "Clear filters" }).click();
       await expect(option).toBeHidden();
       await expect(filter).toBeVisible();
+      await expect(search).toHaveAttribute("placeholder", "Search items");
     });
   });
 

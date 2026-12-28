@@ -25,14 +25,13 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Drawer,
+  DrawerBody,
+  DrawerContent,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import { InputGroupInput } from "@/components/ui/input-group";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import {
   Popover,
@@ -53,6 +52,9 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
+import { OptionList } from "@/components/Common/OptionList";
+import { PickerHeader } from "@/components/Common/PickerHeader";
+import { SearchFilterField } from "@/components/Common/SearchFilterField";
 import {
   AddConditionField,
   AddConditionTrigger,
@@ -274,6 +276,7 @@ function SearchContent({
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string>();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const searchLower = search.trim().toLowerCase();
 
@@ -407,43 +410,93 @@ function SearchContent({
     );
 
   const categoryTitle = categories.find(({ slug }) => slug === category)?.title;
-  // Mobile: a button on the search line, so the keyboard leaves room for results.
-  const categoryMenu = categories.length > 0 && (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant={category ? "secondary" : "outline"}
-          size={categoryTitle ? "lg" : "icon-lg"}
-          aria-label={
-            categoryTitle
-              ? `${t("filter_by_category")}: ${categoryTitle}`
-              : t("filter_by_category")
-          }
-          className="max-w-36 shrink-0"
-        >
-          <ListFilter />
-          {categoryTitle && <span className="truncate">{categoryTitle}</span>}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-w-72">
-        <DropdownMenuRadioGroup
-          value={category ?? ALL_CATEGORIES}
-          onValueChange={(value) =>
-            setCategory(value === ALL_CATEGORIES ? undefined : value)
+  const filterLabel = categoryTitle
+    ? `${t("filter_by_category")}: ${categoryTitle}`
+    : t("filter_by_category");
+  const pickCategory = (value: string) => {
+    setCategory(value === ALL_CATEGORIES ? undefined : value);
+    setFiltersOpen(false);
+  };
+  // Mobile, as the medication search: the filter is a button inside the
+  // field, so the keyboard leaves room for results, and it opens the
+  // categories in a drawer on top.
+  const mobileHeader = (
+    <>
+      <div className="shrink-0 px-2 pt-1 pb-2">
+        <SearchFilterField
+          filter={
+            categories.length > 0
+              ? {
+                  label: filterLabel,
+                  active: !!category,
+                  onOpen: () => setFiltersOpen(true),
+                }
+              : undefined
           }
         >
-          <DropdownMenuRadioItem value={ALL_CATEGORIES}>
-            {t("all")}
-          </DropdownMenuRadioItem>
-          {categories.map(({ slug, title }) => (
-            <DropdownMenuRadioItem key={slug} value={slug}>
-              {title}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <CommandPrimitive.Input
+            ref={inputRef}
+            value={search}
+            onValueChange={handleSearch}
+            asChild
+          >
+            <InputGroupInput
+              data-slot="command-input"
+              type="search"
+              enterKeyHint="search"
+              placeholder={
+                categoryTitle
+                  ? t("search_in_category", { category: categoryTitle })
+                  : t("dispense_search_items")
+              }
+              aria-label={t("dispense_search_items")}
+            />
+          </CommandPrimitive.Input>
+        </SearchFilterField>
+      </div>
+      {categoryTitle && (
+        <div className="flex shrink-0 items-center gap-2 ps-4 pe-2 pb-1">
+          <Badge variant="primary" size="lg" className="max-w-full min-w-0">
+            <ListFilter data-icon="inline-start" aria-hidden="true" />
+            <span className="truncate">
+              <span className="sr-only">{t("filter_by_category")}: </span>
+              {categoryTitle}
+            </span>
+          </Badge>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ms-auto shrink-0"
+            aria-label={t("clear_filters")}
+            onClick={() => setCategory(undefined)}
+          >
+            {t("clear")}
+          </Button>
+        </div>
+      )}
+      <Drawer open={filtersOpen} onOpenChange={setFiltersOpen}>
+        <DrawerContent height="child">
+          <PickerHeader
+            title={t("filter_by_category")}
+            description={t("dispense_filter_by_category_description")}
+          />
+          <DrawerBody className={drawerList}>
+            <OptionList
+              value={category ?? ALL_CATEGORIES}
+              options={[
+                { value: ALL_CATEGORIES, label: t("all_categories") },
+                ...categories.map(({ slug, title }) => ({
+                  value: slug,
+                  label: title,
+                })),
+              ]}
+              onPick={pickCategory}
+            />
+          </DrawerBody>
+        </DrawerContent>
+      </Drawer>
+    </>
   );
 
   const categoryFilter = !isMobile && categories.length > 0 && (
@@ -551,17 +604,20 @@ function SearchContent({
         </>
       ) : (
         <>
-          <div className={cn(popoverListHeader, "flex items-center gap-2")}>
-            <CommandInput
-              wrapperClassName="min-w-0 flex-1 p-0 md:p-0"
-              ref={inputRef}
-              placeholder={t("dispense_search_items")}
-              value={search}
-              onValueChange={handleSearch}
-              enterKeyHint="search"
-            />
-            {isMobile && categoryMenu}
-          </div>
+          {isMobile ? (
+            mobileHeader
+          ) : (
+            <div className={popoverListHeader}>
+              <CommandInput
+                wrapperClassName="p-0 md:p-0"
+                ref={inputRef}
+                placeholder={t("dispense_search_items")}
+                value={search}
+                onValueChange={handleSearch}
+                enterKeyHint="search"
+              />
+            </div>
+          )}
           {body}
         </>
       )}
