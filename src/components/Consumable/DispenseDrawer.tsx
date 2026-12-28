@@ -355,7 +355,7 @@ export default function DispenseDrawer({
         ) : isMobile && items.length === 0 ? (
           // Nothing added yet: the search is the screen, so the first item is one tap.
           <div className="flex min-h-0 w-full flex-1 flex-col">
-            <DrawerDescription className="px-4 pt-3 text-left">
+            <DrawerDescription className="sr-only">
               {t("dispense_empty_hint")}
             </DrawerDescription>
             <DispenseItemSearch

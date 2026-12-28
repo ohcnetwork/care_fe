@@ -471,7 +471,7 @@ test.describe("Dispense from an encounter", () => {
         );
 
       await test.step("With nothing added, the search is already on screen", async () => {
-        const search = drawer.getByPlaceholder("Search Product Knowledge");
+        const search = drawer.getByPlaceholder("Search items");
         await expect(search).toBeVisible();
         // It waits for a tap: no keyboard opens by itself.
         expect(await typing()).toBe(false);
@@ -489,7 +489,7 @@ test.describe("Dispense from an encounter", () => {
         await drawer.getByRole("combobox", { name: "Add Item" }).click();
         const search = page.getByRole("dialog", { name: "Add Item" });
         await search
-          .getByPlaceholder("Search Product Knowledge")
+          .getByPlaceholder("Search items")
           .fill(second.productKnowledge.name);
         await search
           .getByRole("option", { name: second.productKnowledge.name })
@@ -533,6 +533,58 @@ test.describe("Dispense from an encounter", () => {
         await expect(drawer).toBeHidden();
         expect(await stockOf(medicine)).toBe(2);
       });
+    });
+
+    test("the category filter shares the search line", async ({
+      page,
+      request,
+    }) => {
+      const dispensary = await createDispensary(request, facilityId);
+      const category = await createResourceCategory(facilityId, {
+        title: `E2E Category ${faker.string.alphanumeric(8)}`,
+        resourceType: "product_knowledge",
+      });
+      const inCategory = await seedStock({
+        locationId: dispensary.id,
+        productType: "medication",
+        quantity: 2,
+        category: category.slug,
+      });
+
+      const panel = await openDispenseHistory(page);
+      const drawer = await openDrawer(page, panel, dispensary);
+      const search = drawer.getByPlaceholder("Search items");
+      const filter = drawer.getByRole("button", { name: "Filter by category" });
+      await expect(search).toBeVisible();
+      await expect(
+        drawer.getByRole("group", { name: "Filter by category" }),
+      ).toHaveCount(0);
+      // One line: the filter sits beside the field, not under it.
+      const [field, button] = await Promise.all([
+        search.boundingBox(),
+        filter.boundingBox(),
+      ]);
+      expect(
+        Math.abs(
+          field!.y + field!.height / 2 - (button!.y + button!.height / 2),
+        ),
+      ).toBeLessThan(4);
+
+      await filter.click();
+      await page.getByRole("menuitemradio", { name: category.title }).click();
+      const chosen = drawer.getByRole("button", {
+        name: `Filter by category: ${category.title}`,
+      });
+      await expect(chosen).toContainText(category.title);
+      const option = drawer.getByRole("option", {
+        name: inCategory.productKnowledge.name,
+      });
+      await expect(option).toContainText("2 available");
+
+      await chosen.click();
+      await page.getByRole("menuitemradio", { name: "All" }).click();
+      await expect(option).toBeHidden();
+      await expect(filter).toBeVisible();
     });
   });
 

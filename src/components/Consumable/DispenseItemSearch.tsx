@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Command as CommandPrimitive } from "cmdk";
 import { formatDate } from "date-fns";
-import { Star } from "lucide-react";
+import { ListFilter, Star } from "lucide-react";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -26,6 +26,13 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import {
   Popover,
@@ -400,7 +407,46 @@ function SearchContent({
     );
 
   const categoryTitle = categories.find(({ slug }) => slug === category)?.title;
-  const categoryFilter = categories.length > 0 && (
+  // Mobile: a button on the search line, so the keyboard leaves room for results.
+  const categoryMenu = categories.length > 0 && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant={category ? "secondary" : "outline"}
+          size={categoryTitle ? "lg" : "icon-lg"}
+          aria-label={
+            categoryTitle
+              ? `${t("filter_by_category")}: ${categoryTitle}`
+              : t("filter_by_category")
+          }
+          className="max-w-36 shrink-0"
+        >
+          <ListFilter />
+          {categoryTitle && <span className="truncate">{categoryTitle}</span>}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-w-72">
+        <DropdownMenuRadioGroup
+          value={category ?? ALL_CATEGORIES}
+          onValueChange={(value) =>
+            setCategory(value === ALL_CATEGORIES ? undefined : value)
+          }
+        >
+          <DropdownMenuRadioItem value={ALL_CATEGORIES}>
+            {t("all")}
+          </DropdownMenuRadioItem>
+          {categories.map(({ slug, title }) => (
+            <DropdownMenuRadioItem key={slug} value={slug}>
+              {title}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  const categoryFilter = !isMobile && categories.length > 0 && (
     <div className="shrink-0 overflow-x-auto border-b px-3 py-2">
       <ToggleGroup
         variant="outline"
@@ -505,15 +551,16 @@ function SearchContent({
         </>
       ) : (
         <>
-          <div className={popoverListHeader}>
+          <div className={cn(popoverListHeader, "flex items-center gap-2")}>
             <CommandInput
-              wrapperClassName="p-0 md:p-0"
+              wrapperClassName="min-w-0 flex-1 p-0 md:p-0"
               ref={inputRef}
-              placeholder={t("search_product_knowledge")}
+              placeholder={t("dispense_search_items")}
               value={search}
               onValueChange={handleSearch}
               enterKeyHint="search"
             />
+            {isMobile && categoryMenu}
           </div>
           {body}
         </>
