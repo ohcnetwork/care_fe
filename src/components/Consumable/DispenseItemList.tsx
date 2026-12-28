@@ -8,9 +8,13 @@ import { cn } from "@/lib/utils";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
+import {
+  InputGroup,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
 import {
   Select,
@@ -444,15 +448,14 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
 
               <div className="flex items-center justify-between gap-2">
                 {hasStock ? (
-                  // One control: step by one, or type the count.
-                  <ButtonGroup
+                  // One control with one border: step by one, or type the count.
+                  <InputGroup
                     aria-label={`${t("quantity")}: ${item.productKnowledge.name}`}
+                    className="w-auto shadow-none [--input-group-height:--spacing(11)] md:[--input-group-height:--spacing(11)]"
                   >
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-lg"
-                      className="shadow-none"
+                    <InputGroupButton
+                      size="icon-sm"
+                      className="size-11 rounded-e-none md:size-11"
                       aria-label={t("decrease_quantity")}
                       disabled={
                         isValidDecimal(item.quantity) &&
@@ -465,8 +468,8 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
                       }
                     >
                       <Minus aria-hidden="true" />
-                    </Button>
-                    <Input
+                    </InputGroupButton>
+                    <InputGroupInput
                       type="number"
                       inputMode="numeric"
                       enterKeyHint="done"
@@ -479,21 +482,19 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
                         onChange(item.key, { quantity: event.target.value })
                       }
                       onFocus={(event) => event.target.select()}
-                      className="w-16 flex-none px-1 text-center tabular-nums shadow-none [appearance:textfield] [--input-height:--spacing(11)] md:[--input-height:--spacing(11)] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      className="h-full w-14 flex-none border-x border-input px-1 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-lg"
-                      className="shadow-none"
+                    <InputGroupButton
+                      size="icon-sm"
+                      className="size-11 rounded-s-none md:size-11"
                       aria-label={t("increase_quantity")}
                       onClick={() =>
                         onChange(item.key, { quantity: step(item.quantity, 1) })
                       }
                     >
                       <Plus aria-hidden="true" />
-                    </Button>
-                  </ButtonGroup>
+                    </InputGroupButton>
+                  </InputGroup>
                 ) : (
                   <span />
                 )}
