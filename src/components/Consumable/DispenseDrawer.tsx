@@ -316,7 +316,7 @@ export default function DispenseDrawer({
               "border-b",
           )}
         >
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="flex min-w-0 flex-col items-start gap-0.5">
             <DrawerTitle className="text-lg">{t("dispense")}</DrawerTitle>
             {location && !summary && (
               <DispenseLocationChip

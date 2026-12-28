@@ -373,7 +373,7 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
 
   return (
     <>
-      <ul className="flex flex-col gap-2">
+      <ul className="flex min-w-0 flex-col gap-2">
         {rows.map((row) => {
           const { item, lots, result } = row;
           const error = errorMessage(row, t);
@@ -384,7 +384,9 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
             <li
               key={item.key}
               className={cn(
-                "rounded-lg border bg-background p-3",
+                // Lot numbers can be long unbroken codes; they wrap anywhere
+                // so the card never grows wider than the screen.
+                "min-w-0 rounded-lg border bg-background p-3 wrap-anywhere",
                 error && "border-destructive",
                 item.key === highlightKey
                   ? "bg-primary-100 dark:bg-primary-400/15"

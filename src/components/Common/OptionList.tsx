@@ -77,7 +77,7 @@ export function OptionList<T extends string>({
               }
               onClick={() => onPick(option.value)}
             >
-              <ItemContent className="min-w-0 gap-0.5">
+              <ItemContent className="min-w-0 gap-0.5 wrap-anywhere">
                 <ItemTitle
                   id={`${id}-${option.value}-label`}
                   className={cn(

@@ -1,5 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -406,15 +412,20 @@ export function DispenseLocationChip({
 
   const chipProps = {
     type: "button",
-    variant: "outline",
+    variant: "ghost",
     size: "sm",
     "aria-label": `${t("location")}: ${path}`,
     title: path,
-    className: "max-w-full min-w-0 justify-start font-normal",
+    // A line under the title that says where the stock comes from; the
+    // chevron shows it can change. The negative margin lines the pin up
+    // with the title's first letter.
+    className:
+      "-ms-2 max-w-full min-w-0 justify-start px-2 font-normal text-muted-foreground has-data-[icon=inline-end]:pr-1.5",
     children: (
       <>
-        <MapPin aria-hidden="true" className="text-muted-foreground" />
-        <span className="truncate">{location.name}</span>
+        <MapPin aria-hidden="true" />
+        <span className="truncate text-foreground">{location.name}</span>
+        <ChevronDown aria-hidden="true" data-icon="inline-end" />
       </>
     ),
   } as const;

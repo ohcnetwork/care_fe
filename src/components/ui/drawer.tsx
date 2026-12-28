@@ -624,7 +624,9 @@ function DrawerHeader({
       )}
       {...props}
     >
-      <div>{children}</div>
+      {/* Takes the room beside the close button, so a long title or a
+          truncating control inside it uses that room before it cuts off. */}
+      <div className="min-w-0 flex-1">{children}</div>
       {showCloseButton && (
         <DrawerClose asChild>
           <Button variant="ghost" size="icon">

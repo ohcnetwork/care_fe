@@ -16,7 +16,9 @@ export function PickerHeader({
   return (
     <DrawerHeader showCloseButton className={drawerListHeader}>
       <DrawerTitle>{title}</DrawerTitle>
-      <DrawerDescription className="text-left">{description}</DrawerDescription>
+      <DrawerDescription className="text-left wrap-anywhere">
+        {description}
+      </DrawerDescription>
     </DrawerHeader>
   );
 }

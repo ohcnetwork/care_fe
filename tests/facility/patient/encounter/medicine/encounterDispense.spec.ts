@@ -600,6 +600,48 @@ test.describe("Dispense from an encounter", () => {
       await expect(filter).toBeVisible();
       await expect(search).toHaveAttribute("placeholder", "Search items");
     });
+
+    test("a long lot number wraps in its card instead of widening the drawer", async ({
+      page,
+      request,
+    }) => {
+      const dispensary = await createDispensary(request, facilityId);
+      const lotNumber = `LOT${faker.string.alphanumeric(60).toUpperCase()}`;
+      const medicine = await seedStock({
+        locationId: dispensary.id,
+        productType: "medication",
+        quantity: 3,
+        lotNumber,
+      });
+
+      const panel = await openDispenseHistory(page);
+      const drawer = await openDrawer(page, panel, dispensary);
+      await drawer
+        .getByPlaceholder("Search items")
+        .fill(medicine.productKnowledge.name);
+      await drawer
+        .getByRole("option", { name: medicine.productKnowledge.name })
+        .click();
+      const card = drawer
+        .getByRole("listitem")
+        .filter({ hasText: medicine.productKnowledge.name });
+      await expect(card).toContainText(lotNumber);
+
+      // Nothing scrolls sideways: the card and its list fit the screen.
+      const [cardBox, drawerBox] = await Promise.all([
+        card.boundingBox(),
+        drawer.boundingBox(),
+      ]);
+      expect(cardBox!.x + cardBox!.width).toBeLessThanOrEqual(
+        drawerBox!.x + drawerBox!.width,
+      );
+      const scroller = card.locator(
+        "xpath=ancestor::div[contains(@class, 'overflow-y-auto')][1]",
+      );
+      expect(
+        await scroller.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBe(0);
+    });
   });
 
   test("a completed encounter has no Dispense button", async ({ page }) => {
