@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import { permissions } from "tests/admin/roles/permissions";
 import { getFieldErrorMessage } from "tests/helper/error";
 import {
@@ -18,6 +17,7 @@ import {
 } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -602,8 +602,11 @@ test.describe("Custom and system roles", () => {
         );
       });
     try {
+      // Listen only once the reload has replaced the page: the list request of
+      // the page beforeEach opened can still be running, and its body is gone
+      // after the reload.
+      await page.reload({ waitUntil: "commit" });
       const response = rolePageResponse(0);
-      await page.reload();
       const { count, results } = (await (await response).json()) as RolePage;
       expect(results).toHaveLength(Math.min(15, count));
       await expect(page.getByRole("heading", { level: 3 })).toHaveText(

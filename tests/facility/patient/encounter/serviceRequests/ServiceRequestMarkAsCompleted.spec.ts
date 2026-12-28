@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { apiList } from "tests/helper/api";
 import {
   type ChargeItemRead,
@@ -11,6 +10,7 @@ import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { clickTabOrMenuItem, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   createReportViaApi,

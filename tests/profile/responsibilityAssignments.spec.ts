@@ -1,4 +1,3 @@
-import { type Locator, type Page, expect, test } from "@playwright/test";
 import {
   createUserViaApi,
   linkUserToOrganization,
@@ -13,6 +12,7 @@ import {
 } from "tests/helper/responsibility";
 import { type ApiUser, newSignedInPage } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
+import { type Locator, type Page, expect, test } from "tests/test";
 
 // Flow: "Add or remove a person's responsibilities from their profile".
 // "Health Department" manages "Nurse" and "Doctor"; its Admin and Manager

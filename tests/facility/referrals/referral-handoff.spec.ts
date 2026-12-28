@@ -2,14 +2,6 @@ import { writeFile } from "node:fs/promises";
 
 import { faker } from "@faker-js/faker";
 import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Browser,
-  type Page,
-  type TestInfo,
-} from "@playwright/test";
-import {
   departmentCards,
   selectDepartment,
 } from "tests/helper/departmentSelect";
@@ -26,6 +18,14 @@ import {
   signInOnPage,
 } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Browser,
+  type Page,
+  type TestInfo,
+} from "tests/test";
 
 interface Entity {
   id: string;

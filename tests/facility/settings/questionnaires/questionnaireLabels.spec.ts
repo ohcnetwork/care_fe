@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { createInstance } from "i18next";
+import { expect, test } from "tests/test";
 
 import { questionLabel } from "../../../../src/components/QuestionnaireV2/builder/actions/labels";
 import type { Question } from "../../../../src/types/questionnaire/question";

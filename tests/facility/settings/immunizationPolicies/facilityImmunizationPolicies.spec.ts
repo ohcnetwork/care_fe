@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import {
   createPolicy,
   policyDose,
@@ -8,6 +7,7 @@ import {
 import { pickCode, VACCINE_DISPLAY } from "tests/helper/immunizationUi";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 /**
  * Facility immunization policies against the real policy API: create, edit,
