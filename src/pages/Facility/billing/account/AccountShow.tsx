@@ -388,7 +388,7 @@ function AccountShow({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 pt-4">
       <BackButton size="xs">
         <CareIcon icon="l-arrow-left" className="size-4" />
         {t("back")}
