@@ -31,7 +31,7 @@ export const MedicationRequestEmptyState = ({
 
   return (
     <EmptyState
-      icon={<Pill className="text-primary size-6" />}
+      icon={<Pill className="size-6" />}
       title={
         message || (searching ? t("no_matches_found") : t("no_prescriptions"))
       }

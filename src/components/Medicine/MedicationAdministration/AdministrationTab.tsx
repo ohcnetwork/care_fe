@@ -524,9 +524,14 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
           (g) => showStopped || g.hasActiveRequests,
         ) && (
           <CardContent className="p-2">
-            <p className="text-gray-500 w-full flex justify-center mb-3">
-              {t("no_active_medication_recorded")}
-            </p>
+            <EmptyState
+              message={t("no_active_medication_recorded")}
+              description={
+                isMedication
+                  ? t("no_medications_to_administer")
+                  : t("no_nutritional_products_to_administer")
+              }
+            />
           </CardContent>
         )}
         <ScrollArea className="w-full whitespace-nowrap rounded-md">

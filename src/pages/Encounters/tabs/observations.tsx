@@ -1,7 +1,9 @@
 import { format } from "date-fns";
+import { Activity, ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 
 import { cn } from "@/lib/utils";
 
@@ -16,7 +18,6 @@ import { ObservationListRead } from "@/types/emr/observation/observation";
 import observationApi from "@/types/emr/observation/observationApi";
 import query from "@/Utils/request/query";
 import { formatName } from "@/Utils/utils";
-import { ArrowRight } from "lucide-react";
 
 interface GroupedObservations {
   [key: string]: ObservationListRead[];
@@ -111,11 +112,11 @@ export const EncounterObservationsTab = () => {
 
   if (observations.length === 0) {
     return (
-      <Card className="p-6">
-        <div className="text-lg font-medium text-gray-500">
-          {t("no_observations")}
-        </div>
-      </Card>
+      <EmptyState
+        icon={<Activity aria-hidden="true" />}
+        title={t("no_observations")}
+        description={t("no_observations_description")}
+      />
     );
   }
 

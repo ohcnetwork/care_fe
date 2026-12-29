@@ -207,9 +207,9 @@ export const EncounterConsentsTab = () => {
 
       {!filteredConsents || filteredConsents.length === 0 ? (
         <EmptyState
+          icon={<List aria-hidden="true" />}
           title={t("no_consent_found")}
           description={t("no_consent_description")}
-          className="h-full py-40"
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-6">

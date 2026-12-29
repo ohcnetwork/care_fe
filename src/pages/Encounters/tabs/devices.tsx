@@ -1,6 +1,7 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ExternalLink, Unlink } from "lucide-react";
+import { ExternalLink, Monitor, Unlink } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -155,9 +156,11 @@ export const EncounterDevicesTab = () => {
                   </TableBody>
                 </Table>
               ) : (
-                <div className="p-6 text-center text-gray-500">
-                  {t("no_devices_available")}
-                </div>
+                <EmptyState
+                  icon={<Monitor aria-hidden="true" />}
+                  title={t("no_devices_available")}
+                  description={t("no_devices_available_description")}
+                />
               )}
             </CardContent>
           </Card>
