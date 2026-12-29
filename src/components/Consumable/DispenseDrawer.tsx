@@ -311,8 +311,9 @@ export default function DispenseDrawer({
   return (
     <Drawer open={open} onOpenChange={handleOpenChange}>
       <DrawerContent
-        // Mobile is a full-height work surface, as the condition card drawer.
-        height={isMobile ? "full" : "fixed"}
+        // A full-height work surface on every screen: a dispense is a table
+        // of items, so on desktop it takes the room a page would.
+        height="full"
         data-base-ui-swipe-ignore={items.length > 0 ? "" : undefined}
         className="p-0"
       >
@@ -321,6 +322,12 @@ export default function DispenseDrawer({
           showCloseButton
           className={cn(
             "w-full py-3 md:py-3",
+            // On desktop the title and close button line up with the content
+            // column below (the location list, or the items), not the screen's
+            // edges. The rule under the header still spans the drawer.
+            !summary && !location
+              ? "md:px-[max(1rem,calc((100%_-_42rem)/2_+_0.5rem))]"
+              : "md:px-[max(1rem,calc((100%_-_80rem)/2_+_1rem))]",
             // On a phone a search screen follows the title without a rule, as
             // the medication search.
             (!isMobile || !!summary || items.length > 0) && "border-b",
@@ -386,7 +393,9 @@ export default function DispenseDrawer({
         ) : (
           <>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-              <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 p-3 md:p-4">
+              {/* The drawer spans the screen; the items take up to 80rem of it,
+                  room for every column without stretching a row past reading. */}
+              <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 p-3 md:p-4">
                 {items.length === 0 && (
                   <p className="text-sm text-muted-foreground">
                     {t("dispense_empty_hint")}
@@ -424,8 +433,10 @@ export default function DispenseDrawer({
               </div>
             </div>
             {items.length > 0 && (
-              <DrawerFooter className="max-w-none p-3 md:p-4">
-                <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 md:flex-row md:items-center">
+              <DrawerFooter className="max-w-none p-3 md:px-0 md:py-4">
+                {/* Padded inside the column, as the items above, so the total
+                    and the button line up with the table's edges. */}
+                <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 md:flex-row md:items-center md:px-4">
                   {isMobile && (
                     <DispenseItemSearch
                       facilityId={facilityId}
