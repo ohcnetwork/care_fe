@@ -169,7 +169,7 @@ export function AccountList({
   });
 
   const { data: response, isLoading } = useQuery({
-    queryKey: ["accounts", qParams],
+    queryKey: ["accounts", facilityId, patientId, qParams],
     queryFn: query.debounced(accountApi.listAccount, {
       pathParams: { facilityId },
       queryParams: {
@@ -338,7 +338,12 @@ export function AccountList({
                       currentTags={account.tags ?? []}
                       onUpdate={() => {
                         queryClient.invalidateQueries({
-                          queryKey: ["accounts", qParams],
+                          queryKey: [
+                            "accounts",
+                            facilityId,
+                            patientId,
+                            qParams,
+                          ],
                         });
                       }}
                       patientId={account.patient.id}
