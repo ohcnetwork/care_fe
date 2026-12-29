@@ -1,10 +1,10 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import { createTagConfig } from "tests/helper/billing";
 import { type OrderOptions, prescribeViaApi } from "tests/helper/medication";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   cardDate,

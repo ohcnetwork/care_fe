@@ -1,4 +1,3 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   createBillingSettingsFacility,
   discountCode,
@@ -8,6 +7,7 @@ import {
   setDiscountSettings,
 } from "tests/helper/billingSettings";
 import { expectToast } from "tests/helper/ui";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 /**
  * Editing and deleting facility discount codes. Each test uses a facility of

@@ -1,8 +1,8 @@
-import { expect, test } from "@playwright/test";
 import { getInvoice } from "tests/helper/billing";
 import { selectPaymentLocation } from "tests/helper/payments";
 import { getDispenseOrder, listOrderDispenses } from "tests/helper/pharmacy";
 import { expectToast } from "tests/helper/ui";
+import { expect, test } from "tests/test";
 
 import {
   billPrescribedMedicine,

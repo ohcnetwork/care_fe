@@ -349,9 +349,8 @@ export const PatientRegistration = ({ patientId }: { patientId?: string }) => {
         : restValues.permanent_address,
       pincode: restValues.pincode,
 
-      deceased_datetime: restValues.is_deceased
-        ? restValues.deceased_datetime
-        : null,
+      deceased_datetime:
+        (restValues.is_deceased && restValues.deceased_datetime) || undefined,
 
       identifiers: getEditableIdentifiers(
         [
@@ -955,7 +954,7 @@ const AdditionalDetailsContent = ({
             <Checkbox
               checked={form.watch("is_deceased")}
               onCheckedChange={(checked) => {
-                form.setValue("is_deceased", !!checked);
+                form.setValue("is_deceased", !!checked, { shouldDirty: true });
               }}
             />
             <div className="flex flex-col">
@@ -1167,6 +1166,13 @@ const getFormSchema = (
       }
 
       // Validate deceased datetime.
+      if (data.is_deceased && !data.deceased_datetime) {
+        ctx.addIssue({
+          code: "custom",
+          message: t("field_required"),
+          path: ["deceased_datetime"],
+        });
+      }
       if (data.deceased_datetime && (data.date_of_birth || data.age)) {
         if (
           isBefore(

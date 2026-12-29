@@ -1,5 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
 import { format, parse, parseISO } from "date-fns";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * The schedule page (`ScheduleHome`) of a practitioner (the user's

@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page } from "@playwright/test";
 import { apiList, apiRequest } from "tests/helper/api";
 import { expectToast } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Lab orders and specimens for the service request specs, against the real

@@ -13,8 +13,9 @@ import { QuestionHeaderAction } from "@/components/Questionnaire/QuestionHeaderA
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
+import { useUncodedEntries } from "@/hooks/useUncodedEntries";
 
-import type { Code } from "@/types/base/code/code";
+import { type Code, isOtherCode } from "@/types/base/code/code";
 
 import { AddConditionField } from "./AddConditionTrigger";
 import { ConditionQuestionMobile } from "./ConditionQuestionMobile";
@@ -24,6 +25,7 @@ import {
   type ConditionKind,
   type ConditionRequest,
   type ConditionUpdate,
+  conditionKey,
   newConditionKey,
 } from "./conditionDisplay";
 
@@ -33,7 +35,8 @@ interface ConditionQuestionLayoutProps {
   conditions: ConditionRequest[];
   /** The encounter's saved records, once loaded (never in preview). */
   saved:
-    readonly Pick<ConditionRequest, "id" | "verification_status">[] | undefined;
+    | readonly Pick<ConditionRequest, "id" | "verification_status" | "code">[]
+    | undefined;
   disabled?: boolean;
   isPreview: boolean;
   /**
@@ -51,6 +54,9 @@ interface ConditionQuestionLayoutProps {
   onAdd: (code: Code) => boolean;
   onUpdate: (index: number, updates: ConditionUpdate) => void;
   onRemove: (index: number) => void;
+  /** Swaps a typed-in term for the code the clinician picks. Returns false
+   *  when it wasn't swapped, e.g. a duplicate. */
+  onReplaceCode: (index: number, code: Code) => boolean;
 }
 
 /** Focus in a field, or in an open dialog or popup: someone is busy there. */
@@ -84,8 +90,10 @@ export function ConditionQuestionLayout({
   onAdd,
   onUpdate,
   onRemove,
+  onReplaceCode,
 }: ConditionQuestionLayoutProps) {
   const isMobile = useBreakpoints({ default: true, md: false });
+  const uncodedEntriesEnabled = useUncodedEntries();
   // On desktop, a row just added: the table makes it the active row while
   // focus stays in the add field, ready for the next one.
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
@@ -131,6 +139,37 @@ export function ConditionQuestionLayout({
     return () => cancelAnimationFrame(frame);
   }, [saved]);
 
+  // Unsaved rows whose typed-in term was given a code. A saved row needs
+  // no record: its saved code is still the typed one until it is saved.
+  const [assignedKeys, setAssignedKeys] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const forgetAssigned = (key: string) =>
+    setAssignedKeys((keys) => {
+      if (!keys.has(key)) return keys;
+      const next = new Set(keys);
+      next.delete(key);
+      return next;
+    });
+  const handleReplaceCode = (index: number, code: Code) => {
+    if (!onReplaceCode(index, code)) return false;
+    if (!conditions[index].id) {
+      setAssignedKeys((keys) => new Set(keys).add(newConditionKey(code)));
+    }
+    return true;
+  };
+  const handleRemove = (index: number) => {
+    const condition = conditions[index];
+    if (condition && !condition.id) forgetAssigned(conditionKey(condition));
+    onRemove(index);
+  };
+  const isAssigned = (condition: ConditionRequest) => {
+    if (condition.verification_status === "entered_in_error") return false;
+    if (!condition.id) return assignedKeys.has(conditionKey(condition));
+    const savedCode = saved?.find((record) => record.id === condition.id)?.code;
+    return isOtherCode(savedCode) && !isOtherCode(condition.code);
+  };
+
   const handleAdd = (code: Code) => {
     if (!onAdd(code)) return;
     // Mobile opens the new row's card; desktop highlights its row.
@@ -168,7 +207,9 @@ export function ConditionQuestionLayout({
           openKey={cardKey}
           onOpenKeyChange={setCardKey}
           onUpdate={onUpdate}
-          onRemove={onRemove}
+          onRemove={handleRemove}
+          onReplaceCode={handleReplaceCode}
+          isAssigned={isAssigned}
           addPlaceholder={addPlaceholder}
           addAction={history(true)}
           addedCodes={addedCodes}
@@ -184,7 +225,9 @@ export function ConditionQuestionLayout({
               highlightKey={highlightKey}
               onHighlightHandled={clearHighlight}
               onUpdate={onUpdate}
-              onRemove={onRemove}
+              onRemove={handleRemove}
+              onReplaceCode={handleReplaceCode}
+              isAssigned={isAssigned}
               onLeave={() =>
                 document
                   .getElementById(addSearchId)
@@ -197,6 +240,7 @@ export function ConditionQuestionLayout({
             system={CONDITION_KINDS[kind].system}
             placeholder={addPlaceholder}
             onSelect={handleAdd}
+            allowOther={uncodedEntriesEnabled}
             open={addOpen}
             onOpenChange={setAddOpen}
             disabled={disabled}

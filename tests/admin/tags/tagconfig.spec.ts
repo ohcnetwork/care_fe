@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { getFieldErrorMessage } from "tests/helper/error";
 import { archiveTagConfig } from "tests/helper/patientSeed";
 import { apiRequest } from "tests/helper/roleUser";
 import { expectToast, getCardByTitle } from "tests/helper/ui";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 /**
  * Admin Dashboard > Tag Config: deployment-wide tags (no facility). They are
