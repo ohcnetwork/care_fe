@@ -285,10 +285,14 @@ test.describe("Patient Service Request Tab", () => {
       await page.goto(
         `/facility/${facilityId}/locations/${locationId}/service_requests?patient=${patientId}`,
       );
-      const row = page.getByRole("row").filter({ hasText: patientId });
-      await expect(row).toContainText("Urinalysis");
-      await expect(row).toContainText("Active");
-      await row.getByRole("button", { name: "See Details" }).click();
+      await expect(
+        page.getByRole("tab", { name: "Active", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
+      await page
+        .getByRole("row")
+        .filter({ hasText: "Urinalysis" })
+        .getByRole("button", { name: "See Details" })
+        .click();
       await expect(page).toHaveURL(
         `/facility/${facilityId}/locations/${locationId}/service_requests/${serviceRequestId}`,
       );
