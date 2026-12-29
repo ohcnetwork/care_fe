@@ -21,3 +21,8 @@ export interface UserPreferenceRequest {
   version?: string;
   value: Record<string, unknown>;
 }
+
+export interface UncodedEntriesPreferences {
+  /** Offer to save a symptom or diagnosis as typed; off until turned on. */
+  enabled?: boolean;
+}
