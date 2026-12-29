@@ -1,11 +1,4 @@
 import { faker } from "@faker-js/faker";
-import {
-  expect,
-  type Locator,
-  type Page,
-  type Response,
-  test,
-} from "@playwright/test";
 import { ENCOUNTER_CLASSES } from "tests/facility/patient/encounter/encounterClasses";
 import { getEncounterCreateDialog } from "tests/facility/patient/encounter/encounterFormHelpers";
 import {
@@ -21,6 +14,13 @@ import { openPatientHome } from "tests/helper/patientHome";
 import { apiRequest } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Response,
+  test,
+} from "tests/test";
 
 import type { EncounterRead } from "@/types/emr/encounter/encounter";
 

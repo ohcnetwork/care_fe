@@ -243,6 +243,14 @@ export function EncounterList({
   const cardsOnly = isMobile || frameTooNarrowForTable;
   const view: EncounterListView = cardsOnly ? "cards" : preferredView;
 
+  // A patient or a visit searched for is found whatever its date: these skip
+  // the default date range.
+  const searchesAnyDate = !!(
+    patient_filter ||
+    qParams.name ||
+    qParams.external_identifier
+  );
+
   const getDefaultDateRange = () => {
     const today = new Date();
     const defaultDays = careConfig.encounterDateFilter;
@@ -270,7 +278,7 @@ export function EncounterList({
       organization ||
       care_team_user ||
       qParams.tags ||
-      patient_filter;
+      searchesAnyDate;
 
     if (!hasUrlFilters) {
       try {
@@ -313,7 +321,12 @@ export function EncounterList({
       restoredParams.created_date_before;
     const hasPatientFilter = urlParams.get("patient_filter");
 
-    if (!hasAnyDates && !hasPatientFilter && encounterClass !== "imp") {
+    if (
+      !hasAnyDates &&
+      !hasPatientFilter &&
+      !searchesAnyDate &&
+      encounterClass !== "imp"
+    ) {
       Object.assign(restoredParams, getDefaultDateRange());
     }
 
@@ -530,11 +543,18 @@ export function EncounterList({
     handleClearFilters,
     handleClearFilter,
   } = useMultiFilterState(filters, onFilterUpdate, {
+    // A filter the URL doesn't apply is passed empty, which clears it in the
+    // toolbar; undefined (a record still loading) keeps it. A visit search
+    // from the global search opens this list with only its term.
     ...qParams,
-    status: status ? status.split(",") : undefined,
-    tags: selectedTags,
-    organization: selectedOrg ? [selectedOrg] : undefined,
-    care_team: selectedCareTeamUser ? [selectedCareTeamUser] : undefined,
+    status: status ? status.split(",") : [],
+    priority: priority || [],
+    encounter_class: qParams.encounter_class || [],
+    tags: qParams.tags ? selectedTags : [],
+    organization: organization ? selectedOrg && [selectedOrg] : [],
+    care_team: care_team_user
+      ? selectedCareTeamUser && [selectedCareTeamUser]
+      : [],
     created_date:
       created_date_after || created_date_before
         ? {
@@ -545,7 +565,7 @@ export function EncounterList({
               ? parseDateFilterValue(created_date_before)
               : undefined,
           }
-        : undefined,
+        : [],
   });
 
   useEffect(() => {
@@ -564,7 +584,7 @@ export function EncounterList({
 
   useEffect(() => {
     if (!hasRestoredFilters.current) return;
-    if (created_date_after || created_date_before || patient_filter) return;
+    if (created_date_after || created_date_before || searchesAnyDate) return;
     if (encounterClass === "imp") return;
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -579,7 +599,7 @@ export function EncounterList({
   }, [
     created_date_after,
     created_date_before,
-    patient_filter,
+    searchesAnyDate,
     encounterClass,
     updateQuery,
   ]);

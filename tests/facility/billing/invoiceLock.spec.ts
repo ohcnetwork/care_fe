@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { getInvoice, lockInvoice, unlockInvoice } from "tests/helper/billing";
 import {
   addDefinitionChargeItems,
@@ -16,6 +15,7 @@ import {
 } from "tests/helper/invoices";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 // Lock or unlock an invoice (flows/billing/invoice/lock-or-unlock-invoice.mdx)
 // and the locked case of view-invoice.mdx and print-invoice.mdx. Facility

@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import { issueInvoice } from "tests/helper/billing";
 import {
   addDefinitionChargeItems,
@@ -7,6 +6,7 @@ import {
   createDraftInvoice,
   openInvoice,
 } from "tests/helper/invoices";
+import { expect, test, type Page } from "tests/test";
 
 import { getFacilityId } from "tests/support/facilityId";
 

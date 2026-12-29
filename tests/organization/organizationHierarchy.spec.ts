@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import {
   createUserViaApi,
   linkUserToOrganization,
@@ -20,6 +19,7 @@ import {
   newSignedInPage,
 } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
+import { expect, type Page, test } from "tests/test";
 
 // Flow: "Open a government organization (hierarchy)", as members with
 // different roles and as a person who is not a member. The organizations are

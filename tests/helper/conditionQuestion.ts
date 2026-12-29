@@ -1,6 +1,6 @@
-import { type Locator, type Page, expect } from "@playwright/test";
 import { questionBlock } from "tests/helper/questionnaireV2";
 import { valueSetColumn } from "tests/helper/ui";
+import { type Locator, type Page, expect } from "tests/test";
 
 /**
  * Helpers for the Diagnosis and Symptom questions, which share one layout:

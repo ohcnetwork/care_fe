@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page } from "tests/test";
 
 import type { PlugConfig } from "../../src/types/plugConfig";
 

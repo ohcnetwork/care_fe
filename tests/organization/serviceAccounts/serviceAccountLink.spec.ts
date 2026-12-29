@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { type Locator, type Page, expect, test } from "@playwright/test";
 import { createServiceAccount } from "tests/helper/governanceApi";
 import {
   createArea,
@@ -13,6 +12,7 @@ import {
   newSignedInPage,
 } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
+import { type Locator, type Page, expect, test } from "tests/test";
 
 // Flow: "Add a service account to an organization or department", in a
 // government organization. Each test uses its own organization.

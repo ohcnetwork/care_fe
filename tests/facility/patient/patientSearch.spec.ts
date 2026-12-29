@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createFacility } from "tests/helper/facilitySeed";
 import { scanCode } from "tests/helper/patientSearch";
@@ -14,6 +13,7 @@ import {
 } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -493,8 +493,11 @@ test.describe("Search by another identifier", () => {
       });
       await expect(field).toHaveText("Auto");
       await field.click();
+      // The visit search's fields come first, then the identifiers.
       await expect(page.getByRole("option")).toHaveText([
         "Auto",
+        "Name",
+        "Visit ID",
         ...deploymentWide,
         display,
       ]);
