@@ -65,11 +65,8 @@ export function reportImageBlocks(markdown: string | Token[]) {
       if (!layout) return [];
       images.push({
         layout,
-        caption: richTextMarkdown.renderer.renderInlineAsText(
-          image.children ?? [],
-          richTextMarkdown.options,
-          {},
-        ),
+        // Captions are plain text. Decode Markdown escapes without applying formatting.
+        caption: richTextMarkdown.utils.unescapeAll(image.content),
       });
     }
     return [
