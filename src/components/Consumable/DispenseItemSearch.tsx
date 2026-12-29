@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Command as CommandPrimitive } from "cmdk";
 import { formatDate } from "date-fns";
-import { ListFilter, Star } from "lucide-react";
+import { Check, ListFilter, Star } from "lucide-react";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -499,28 +499,36 @@ function SearchContent({
     </>
   );
 
+  // Desktop: filter chips, as on the bed board. The chosen one is tinted and
+  // shows a check, so the selection doesn't rely on colour alone. The chips
+  // scroll sideways once there are too many to fit.
+  const selectedCategory = category ?? ALL_CATEGORIES;
   const categoryFilter = !isMobile && categories.length > 0 && (
-    <div className="shrink-0 overflow-x-auto border-b px-3 py-2">
+    <div className="shrink-0 overflow-x-auto border-b px-3 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <ToggleGroup
-        variant="outline"
-        size={isMobile ? "lg" : "sm"}
-        spacing={1}
+        spacing={2}
         aria-label={t("filter_by_category")}
-        value={[category ?? ALL_CATEGORIES]}
+        value={[selectedCategory]}
         onValueChange={(values) =>
           setCategory(
             values[0] && values[0] !== ALL_CATEGORIES ? values[0] : undefined,
           )
         }
-        // Keep focus in the search field on desktop, so arrows and Enter still work.
-        onMouseDown={(event) => !isMobile && event.preventDefault()}
+        // Keep focus in the search field, so arrows and Enter still work.
+        onMouseDown={(event) => event.preventDefault()}
       >
-        <ToggleGroupItem value={ALL_CATEGORIES}>{t("all")}</ToggleGroupItem>
-        {categories.map(({ slug, title }) => (
-          <ToggleGroupItem key={slug} value={slug}>
-            {title}
-          </ToggleGroupItem>
-        ))}
+        {[{ slug: ALL_CATEGORIES, title: t("all") }, ...categories].map(
+          ({ slug, title }) => (
+            <ToggleGroupItem
+              key={slug}
+              value={slug}
+              className="h-9 shrink-0 cursor-pointer gap-1.5 rounded-full border border-border px-3.5 text-sm text-muted-foreground aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:pl-2.5 aria-pressed:text-primary data-pressed:bg-primary/10"
+            >
+              {selectedCategory === slug && <Check aria-hidden="true" />}
+              {title}
+            </ToggleGroupItem>
+          ),
+        )}
       </ToggleGroup>
     </div>
   );
