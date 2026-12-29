@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import {
   createObservationDefinition,
   type SeededObservationDefinition,
@@ -8,6 +7,7 @@ import { apiRequest } from "tests/helper/api";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 import {
   createReportViaApi,

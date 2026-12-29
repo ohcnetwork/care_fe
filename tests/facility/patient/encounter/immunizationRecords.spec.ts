@@ -1,4 +1,3 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { format, subDays } from "date-fns";
 import {
   createTestEncounter,
@@ -33,6 +32,7 @@ import {
 } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, type Page, test } from "tests/test";
 
 import type { ImmunizationRead } from "../../../../src/types/emr/immunization/immunization";
 import type { ImmunizationRecommendationRead } from "../../../../src/types/emr/immunizationRecommendation/immunizationRecommendation";

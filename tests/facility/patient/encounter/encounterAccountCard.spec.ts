@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { accountField, gotoWithFormsReady } from "tests/helper/accounts";
 import { apiList } from "tests/helper/api";
 import {
@@ -12,6 +11,7 @@ import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 /**
  * The Account card of the encounter overview: making the encounter the

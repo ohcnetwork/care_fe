@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page } from "@playwright/test";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import {
   createStudioQuestionnaire,
@@ -9,6 +8,7 @@ import {
 import { questionBlock } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page } from "tests/test";
 
 /**
  * Helpers for specs that save a questionnaire, fill it on a real encounter

@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { type Browser, expect, type Page } from "@playwright/test";
 import {
   apiRequest,
   type ApiSession,
@@ -7,6 +6,7 @@ import {
 } from "tests/helper/roleUser";
 import { freshTotp, totp } from "tests/helper/totp";
 import { expectToast } from "tests/helper/ui";
+import { type Browser, expect, type Page } from "tests/test";
 
 /**
  * Sign-in, password and two-factor helpers for specs that act on their own

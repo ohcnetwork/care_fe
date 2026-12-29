@@ -43,6 +43,7 @@ import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { chargeItemListSearch } from "@/lib/router/search/billing";
 
 import { HrefLink } from "@/lib/router/HrefLink";
+import { getChargeItemResourceUrl } from "@/pages/Facility/billing/account/utils";
 import {
   MonetaryComponent,
   MonetaryComponentType,
@@ -50,7 +51,6 @@ import {
 import {
   CHARGE_ITEM_STATUS_COLORS,
   ChargeItemRead,
-  ChargeItemServiceResource,
   ChargeItemStatus,
   MRP_CODE,
 } from "@/types/billing/chargeItem/chargeItem";
@@ -323,20 +323,6 @@ function ChargeItemsTable({
     );
   };
 
-  const getLinkedResource = (item: ChargeItemRead) => {
-    if (!item.service_resource || !item.service_resource_id) return "";
-    switch (item.service_resource) {
-      case ChargeItemServiceResource.service_request:
-        return `/facility/${facilityId}/service_requests/${item.service_resource_id}`;
-      case ChargeItemServiceResource.appointment:
-        return `/facility/${facilityId}/patient/${patientId}/appointments/${item.service_resource_id}`;
-      case ChargeItemServiceResource.medication_dispense:
-        return `/facility/${facilityId}/medication_dispense/redirect/${item.service_resource_id}`;
-      default:
-        return "";
-    }
-  };
-
   return (
     <div>
       <div className="mb-4 space-y-2">
@@ -502,7 +488,11 @@ function ChargeItemsTable({
             <TableBody className="bg-white">
               {chargeItems.flatMap((item) => {
                 const isExpanded = expandedItems[item.id] || false;
-                const linkedResource = getLinkedResource(item);
+                const linkedResource = getChargeItemResourceUrl(
+                  item,
+                  facilityId,
+                  patientId,
+                );
 
                 const mrpAmount = item.unit_price_components.find(
                   (c) =>

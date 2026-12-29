@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import type { APIRequestContext } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import { createFacility } from "tests/helper/facilitySeed";
+import type { APIRequestContext } from "tests/test";
 
 /**
  * Seeding for the facility billing settings specs
