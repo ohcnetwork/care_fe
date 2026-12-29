@@ -1,7 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Command as CommandPrimitive } from "cmdk";
 import { formatDate } from "date-fns";
-import { Check, ListFilter, Star } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  Folder,
+  ListFilter,
+  Search,
+  Star,
+  X,
+} from "lucide-react";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -31,7 +39,7 @@ import {
   DrawerContent,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import { InputGroupInput } from "@/components/ui/input-group";
+import { InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import {
   Popover,
@@ -50,7 +58,11 @@ import {
   popoverListLabel,
 } from "@/components/ui/popover-list-styles";
 import { Spinner } from "@/components/ui/spinner";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 import { OptionList } from "@/components/Common/OptionList";
 import { PickerHeader } from "@/components/Common/PickerHeader";
@@ -213,9 +225,13 @@ function InlineSearch({ autoOpen = false, disabled, onAdd, ...props }: Props) {
               if (!within(event.relatedTarget)) setOpen(false);
             },
           },
-          renderInput: (input) => (
+          renderInput: (input, { filtered, start, end }) => (
             <PopoverAnchor ref={fieldRef}>
-              <AddConditionField>{input}</AddConditionField>
+              <AddConditionField icon={filtered ? Search : undefined}>
+                {start}
+                {input}
+                {end}
+              </AddConditionField>
             </PopoverAnchor>
           ),
           renderBody: (body) => (
@@ -264,11 +280,14 @@ function SearchContent({
   isMobile = false,
 }: Omit<Props, "autoOpen" | "inline" | "disabled"> & {
   onSearchChange?: (search: string) => void;
-  inputRef?: React.Ref<HTMLInputElement>;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
   isMobile?: boolean;
   split?: {
     inputProps: React.ComponentProps<typeof CommandPrimitive.Input>;
-    renderInput: (input: ReactNode) => ReactNode;
+    renderInput: (
+      input: ReactNode,
+      field: { filtered: boolean; start: ReactNode; end: ReactNode },
+    ) => ReactNode;
     renderBody: (body: ReactNode) => ReactNode;
   };
 }) {
@@ -277,6 +296,9 @@ function SearchContent({
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string>();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Desktop, as the medication search: "/" (or the filter button) lists the
+  // categories in the popup instead of the items.
+  const [browsing, setBrowsing] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const searchLower = search.trim().toLowerCase();
 
@@ -322,7 +344,7 @@ function SearchContent({
         limit: 20,
       },
     }),
-    enabled: !!searchLower || !!category,
+    enabled: !browsing && (!!searchLower || !!category),
   });
 
   const favouriteMutation = useMutation({
@@ -383,6 +405,69 @@ function SearchContent({
   const handleSearch = (value: string) => {
     setSearch(value);
     onSearchChange?.(value);
+    if (isMobile) return;
+    // "/" on its own lists the categories; inside a name it's just a "/".
+    if (value === "/" && !browsing) setBrowsing(true);
+    if (browsing && !value.startsWith("/")) setBrowsing(false);
+  };
+
+  const focusInput = () =>
+    requestAnimationFrame(() =>
+      inputRef?.current?.focus({ preventScroll: true }),
+    );
+  const openFilters = () => {
+    setBrowsing(true);
+    setSearch("/");
+    onSearchChange?.("/");
+    focusInput();
+  };
+  const closeFilters = () => {
+    setBrowsing(false);
+    handleSearch("");
+  };
+  const pickFilter = (slug: string) => {
+    setCategory(slug);
+    setBrowsing(false);
+    handleSearch("");
+  };
+  const removeFilter = () => {
+    setCategory(undefined);
+    handleSearch("");
+    focusInput();
+  };
+  const clearAll = () => {
+    setCategory(undefined);
+    setBrowsing(false);
+    handleSearch("");
+    focusInput();
+  };
+  const filterSearch = search.replace(/^\/+/, "").trim().toLowerCase();
+  const browsedCategories = categories.filter(
+    ({ title }) => !filterSearch || title.toLowerCase().includes(filterSearch),
+  );
+
+  const onFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    const value = event.currentTarget.value;
+    // Escape while choosing a category goes back to the items.
+    if (event.key === "Escape" && browsing) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeFilters();
+      return;
+    }
+    // Backspace on an empty field (or the "/") takes the filter off.
+    if (
+      (event.key === "Backspace" || event.key === "Delete") &&
+      (value === "" || value === "/")
+    ) {
+      if (browsing) {
+        event.preventDefault();
+        closeFilters();
+      } else if (category) {
+        event.preventDefault();
+        removeFilter();
+      }
+    }
   };
 
   const groupClassName = isMobile ? drawerListGroup : popoverListGroup;
@@ -499,72 +584,160 @@ function SearchContent({
     </>
   );
 
-  // Desktop: the categories as the medication search's source pills. One at a
-  // time, the picked one ticked, and pressing it again keeps it. A press
-  // leaves the focus in the search field, so arrows and Enter still work.
-  const selectedCategory = category ?? ALL_CATEGORIES;
-  const categoryFilter = !isMobile && categories.length > 0 && (
-    <div className="shrink-0 border-b p-2">
-      <ToggleGroup
-        aria-label={t("filter_by_category")}
-        variant="outline"
-        spacing={2}
-        value={[selectedCategory]}
-        onValueChange={(next) =>
-          next[0] &&
-          setCategory(next[0] === ALL_CATEGORIES ? undefined : next[0])
+  // Desktop, as the medication search: the picked category is a chip in the
+  // field, and the field's end clears it or lists the categories.
+  const keepFocus = (event: React.PointerEvent) => event.preventDefault();
+  const fieldStart = categoryTitle && (
+    <Badge
+      variant="success"
+      className="max-w-40 shrink-0"
+      onKeyDown={(event) => {
+        if (
+          (event.key === "Backspace" || event.key === "Delete") &&
+          event.target instanceof HTMLButtonElement
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          removeFilter();
         }
-        className="flex-wrap"
-      >
-        {[{ slug: ALL_CATEGORIES, title: t("all") }, ...categories].map(
-          ({ slug, title }) => (
-            <ToggleGroupItem
-              key={slug}
-              value={slug}
-              className="gap-2 px-4"
-              onPointerDown={(event) => event.preventDefault()}
+      }}
+      onClose={(event) => {
+        event.stopPropagation();
+        removeFilter();
+      }}
+    >
+      <span className="truncate">
+        <span className="sr-only">{t("filter_by_category")}: </span>
+        {categoryTitle}
+      </span>
+    </Badge>
+  );
+  const fieldEnd = (
+    <span className="-me-1 flex shrink-0 items-center gap-0.5">
+      {(!!search || !!category) && (
+        <InputGroupButton
+          variant="ghost"
+          size="xs"
+          aria-label={t("clear_all_filters")}
+          onPointerDown={keepFocus}
+          onClick={(event) => {
+            event.stopPropagation();
+            clearAll();
+          }}
+        >
+          <X aria-hidden="true" />
+          {t("clear")}
+        </InputGroupButton>
+      )}
+      {categories.length > 0 && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <InputGroupButton
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t("filter_by_category")}
+              aria-expanded={browsing}
+              onPointerDown={keepFocus}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (browsing) closeFilters();
+                else openFilters();
+              }}
             >
-              {selectedCategory === slug && <Check aria-hidden="true" />}
-              {title}
-            </ToggleGroupItem>
-          ),
-        )}
-      </ToggleGroup>
+              <ListFilter aria-hidden="true" />
+            </InputGroupButton>
+          </TooltipTrigger>
+          <TooltipContent>{t("filter_by_category")}</TooltipContent>
+        </Tooltip>
+      )}
+    </span>
+  );
+
+  /** The popup's header while filtering: a back button and where it leads. */
+  const backHeader = (label: string, title: string, onBack: () => void) => (
+    <div className="flex shrink-0 items-center gap-1.5 border-b p-1 text-sm font-medium">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={label}
+        onPointerDown={keepFocus}
+        onClick={(event) => {
+          event.stopPropagation();
+          onBack();
+          focusInput();
+        }}
+      >
+        <ChevronLeft aria-hidden="true" />
+      </Button>
+      <span className="truncate">{title}</span>
     </div>
+  );
+  const categoryFilter =
+    !isMobile &&
+    (browsing
+      ? backHeader(t("back"), t("filter_by_category"), closeFilters)
+      : categoryTitle && backHeader(t("back"), categoryTitle, removeFilter));
+
+  const categoryList = (
+    <CommandList ref={listRef} className={cn(popoverList, "max-h-96 min-h-0")}>
+      <CommandEmpty>
+        <p className="p-4 text-sm text-muted-foreground">
+          {t("no_categories_found_for", { term: filterSearch })}
+        </p>
+      </CommandEmpty>
+      <CommandGroup className={popoverListGroup}>
+        {browsedCategories.map(({ slug, title }) => (
+          <CommandItem
+            key={slug}
+            value={`category:${slug}`}
+            onSelect={() => pickFilter(slug)}
+            className={cn(popoverListItem, "cursor-pointer gap-3")}
+          >
+            <Folder aria-hidden="true" className="text-muted-foreground" />
+            <span className="min-w-0 flex-1 wrap-anywhere">{title}</span>
+            {category === slug && <Check aria-hidden="true" />}
+          </CommandItem>
+        ))}
+      </CommandGroup>
+    </CommandList>
   );
 
   const body = (
     <>
       {categoryFilter}
-      <CommandList
-        ref={listRef}
-        className={cn(
-          popoverList,
-          isMobile ? cn(drawerList, "min-h-0 flex-1") : "max-h-96 min-h-0",
-        )}
-      >
-        {searchQuery.isFetching ? (
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground"
-          >
-            <Spinner className="size-4" />
-            {t("searching")}
-          </div>
-        ) : (
-          <CommandEmpty>
-            <p className="p-4 text-sm text-muted-foreground">
-              {searchLower || category
-                ? t("no_results_found")
-                : t("type_to_search")}
-            </p>
-          </CommandEmpty>
-        )}
-        {group(t("starred"), starredItems)}
-        {group(t("recently_used"), recentItems)}
-        {group(categoryTitle ?? t("results"), results)}
-      </CommandList>
-      {!isMobile && (
+      {browsing && categoryList}
+      {!browsing && (
+        <CommandList
+          ref={listRef}
+          className={cn(
+            popoverList,
+            isMobile ? cn(drawerList, "min-h-0 flex-1") : "max-h-96 min-h-0",
+          )}
+        >
+          {searchQuery.isFetching ? (
+            <div
+              role="status"
+              className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground"
+            >
+              <Spinner className="size-4" />
+              {t("searching")}
+            </div>
+          ) : (
+            <CommandEmpty>
+              <p className="p-4 text-sm text-muted-foreground">
+                {searchLower || category
+                  ? t("no_results_found")
+                  : t("type_to_search")}
+              </p>
+            </CommandEmpty>
+          )}
+          {group(t("starred"), starredItems)}
+          {group(t("recently_used"), recentItems)}
+          {group((isMobile && categoryTitle) || t("results"), results)}
+        </CommandList>
+      )}
+      {!isMobile && !browsing && (
         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
           <Trans
             i18nKey="condition_add_enter_hint"
@@ -600,13 +773,26 @@ function SearchContent({
           {split.renderInput(
             <CommandPrimitive.Input
               ref={inputRef}
-              placeholder={t("add_item")}
+              placeholder={
+                browsing
+                  ? t("search_categories")
+                  : categoryTitle
+                    ? t("search_in_category", { category: categoryTitle })
+                    : t("dispense_search_or_filter")
+              }
               value={search}
               onValueChange={handleSearch}
               aria-keyshortcuts={STAR_SHORTCUT_ARIA}
               {...split.inputProps}
+              onKeyDown={(event) => {
+                onFieldKeyDown(event);
+                if (!event.defaultPrevented) {
+                  split.inputProps.onKeyDown?.(event);
+                }
+              }}
               className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm shadow-none ring-0 outline-none placeholder:text-placeholder-foreground focus:border-0 focus:shadow-none focus:ring-0 disabled:cursor-not-allowed pointer-coarse:text-base"
             />,
+            { filtered: !!category, start: fieldStart, end: fieldEnd },
           )}
           {split.renderBody(body)}
         </>
