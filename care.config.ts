@@ -58,13 +58,26 @@ const logo = (value?: string, fallback?: ILogo) => {
 const apiUrlMap: Record<string, string> =
   parseJson(env.REACT_CARE_URL_MAP) ?? {};
 
+// window.location.origin has no trailing slash, default port or capital letters,
+// but a REACT_CARE_URL_MAP key may be written with them.
+const toOrigin = (url: string) => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * Resolve API URL based on current origin.
  * Priority: mapped URL for current origin > REACT_CARE_API_URL fallback
  */
 const resolveApiUrl = (): string => {
   if (typeof window !== "undefined") {
-    const mappedUrl = apiUrlMap[window.location.origin];
+    const { origin } = window.location;
+    const mappedUrl =
+      apiUrlMap[origin] ||
+      Object.entries(apiUrlMap).find(([key]) => toOrigin(key) === origin)?.[1];
     if (mappedUrl) return mappedUrl;
   }
   return env.REACT_CARE_API_URL ?? "";
