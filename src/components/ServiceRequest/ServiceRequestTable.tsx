@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
+import { createElement } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
@@ -17,16 +18,20 @@ import {
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import { TagBadges } from "@/components/Tags/TagBadges";
 
-import { EncounterClassLocation } from "@/components/Encounter/EncounterClassLocation";
 import { LocationNode } from "@/components/Location/LocationTree";
 import { navigate } from "@/lib/router/navigate";
 import { cn } from "@/lib/utils";
 import { type ServiceRequestSelection } from "@/pages/Facility/services/serviceRequests/components/useServiceRequestSelection";
 import {
+  ENCOUNTER_CLASS_ICONS,
+  ENCOUNTER_CLASSES_COLORS,
+} from "@/types/emr/encounter/encounter";
+import {
   SERVICE_REQUEST_PRIORITY_COLORS,
   SERVICE_REQUEST_STATUS_COLORS,
   ServiceRequestReadSpec,
 } from "@/types/emr/serviceRequest/serviceRequest";
+import { getLocationPath } from "@/types/location/utils";
 import { formatDateTime, formatName } from "@/Utils/utils";
 
 interface ServiceRequestTableProps {
@@ -140,16 +145,41 @@ export default function ServiceRequestTable({
               </TableCell>
               <TableCell className="whitespace-normal">
                 {showPatientInfo ? (
-                  <EncounterClassLocation encounter={request.encounter}>
-                    <Badge
-                      size="sm"
-                      variant={
-                        SERVICE_REQUEST_PRIORITY_COLORS[request.priority]
-                      }
-                    >
-                      {t(request.priority)}
-                    </Badge>
-                  </EncounterClassLocation>
+                  <div className="flex flex-col gap-2">
+                    <div className="flex gap-1">
+                      <Badge
+                        size="sm"
+                        variant={
+                          ENCOUNTER_CLASSES_COLORS[
+                            request.encounter.encounter_class
+                          ]
+                        }
+                      >
+                        {createElement(
+                          ENCOUNTER_CLASS_ICONS[
+                            request.encounter.encounter_class
+                          ],
+                          { className: "size-3" },
+                        )}
+                        {t(
+                          `encounter_class__${request.encounter.encounter_class}`,
+                        )}
+                      </Badge>
+                      <Badge
+                        size="sm"
+                        variant={
+                          SERVICE_REQUEST_PRIORITY_COLORS[request.priority]
+                        }
+                      >
+                        {t(request.priority)}
+                      </Badge>
+                    </div>
+                    {request.encounter.current_location && (
+                      <div className="bg-gray-100 py-1 px-3 text-gray-800">
+                        {getLocationPath(request.encounter.current_location)}
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <div className="flex gap-1">
                     <Badge

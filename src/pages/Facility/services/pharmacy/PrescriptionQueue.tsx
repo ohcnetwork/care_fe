@@ -41,7 +41,6 @@ import { prescriptionQueueSearch } from "@/lib/router/search/pharmacy";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import { ButtonLink } from "@/components/Common/ButtonLink";
-import { EncounterClassLocation } from "@/components/Encounter/EncounterClassLocation";
 import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import {
@@ -57,6 +56,8 @@ import {
 import { cn } from "@/lib/utils";
 import { CreateDispenseSheet } from "@/pages/Facility/services/pharmacy/CreateDispenseSheet";
 import {
+  ENCOUNTER_CLASS_ICONS,
+  ENCOUNTER_CLASSES_COLORS,
   ENCOUNTER_STATUS_COLORS,
   ENCOUNTER_STATUS_ICONS,
 } from "@/types/emr/encounter/encounter";
@@ -67,6 +68,7 @@ import {
 import prescriptionApi from "@/types/emr/prescription/prescriptionApi";
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
+import { getLocationPath } from "@/types/location/utils";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { PaginatedResponse } from "@/Utils/request/types";
@@ -470,18 +472,47 @@ export default function PrescriptionQueue({
                   </TableCell>
 
                   <TableCell className="text-sm">
-                    <EncounterClassLocation encounter={item.encounter}>
-                      <Badge
-                        size="sm"
-                        variant={ENCOUNTER_STATUS_COLORS[item.encounter.status]}
-                      >
-                        {React.createElement(
-                          ENCOUNTER_STATUS_ICONS[item.encounter.status],
-                          { className: "size-3" },
-                        )}
-                        {t(`encounter_status__${item.encounter.status}`)}
-                      </Badge>
-                    </EncounterClassLocation>
+                    <div className="flex flex-col gap-2">
+                      <div className="space-x-1">
+                        <Badge
+                          size="sm"
+                          variant={
+                            ENCOUNTER_CLASSES_COLORS[
+                              item.encounter.encounter_class
+                            ]
+                          }
+                        >
+                          {React.createElement(
+                            ENCOUNTER_CLASS_ICONS[
+                              item.encounter.encounter_class
+                            ],
+                            { className: "size-3" },
+                          )}
+                          {t(
+                            `encounter_class__${item.encounter.encounter_class}`,
+                          )}
+                        </Badge>
+                        <Badge
+                          size="sm"
+                          variant={
+                            ENCOUNTER_STATUS_COLORS[item.encounter.status]
+                          }
+                        >
+                          {React.createElement(
+                            ENCOUNTER_STATUS_ICONS[item.encounter.status],
+                            { className: "size-3" },
+                          )}
+                          {t(`encounter_status__${item.encounter.status}`)}
+                        </Badge>
+                      </div>
+                      {item.encounter.current_location && (
+                        <div className="bg-gray-100 py-1 px-3">
+                          <span className="text-gray-800">
+                            {getLocationPath(item.encounter.current_location)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </TableCell>
 
                   <TableCell>
