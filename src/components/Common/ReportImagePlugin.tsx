@@ -244,7 +244,7 @@ export function $insertReportImage(
     const heading = nodes.findIndex(
       (n) =>
         n.getType() === "heading" &&
-        n.getTextContent().trim().toLowerCase() ===
+        n.getTextContent().trim().replace(/:$/, "").toLowerCase() ===
           target.heading?.trim().toLowerCase(),
     );
     const boundary =

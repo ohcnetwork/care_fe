@@ -118,7 +118,42 @@ export type ServiceRequestComponentType = React.FC<{
   serviceRequestId: string;
 }>;
 
+/** The plugin owns study access, model routing and source image attachment. */
+export interface ReportSuggestion {
+  /** A captioned view of a field or specimen without slice coordinates. */
+  illustration?: { caption: string; technique: string };
+  /** Optional plain text for a new impression. Existing conclusions take priority. */
+  impression?: string;
+  /** A source slice in an ordered series. Only the target carries the finding. */
+  keyImage?: {
+    number: number;
+    offsetMm: number;
+    spacingMm: number;
+    total: number;
+  };
+  findings: string[];
+  fileId: string;
+}
+
+export interface ReportAssistant {
+  id: string;
+  provider: string;
+  model: string;
+  /** The selected model processes the CT volume locally in one operation. */
+  volume?: boolean;
+  total: number;
+  reviewed: number;
+  requested: boolean;
+  acknowledge: () => void;
+  analyze?: (
+    reportId: string,
+    signal: AbortSignal,
+  ) => Promise<ReportSuggestion[]>;
+  draft?: (notes: string, signal: AbortSignal) => Promise<string>;
+}
+
 export interface ReportPanelControls {
+  assistant?: ReportAssistant;
   reportId?: string;
   selectReport: (id: string) => void;
   sourceIds?: string[];
@@ -133,6 +168,7 @@ export type ServiceRequestActionsComponentType = React.FC<{
   facilityId: string;
   patientId: string;
   readOnly: boolean;
+  supportsReportAssistant?: boolean;
   renderReport?: (controls: ReportPanelControls) => React.ReactNode;
 }>;
 
