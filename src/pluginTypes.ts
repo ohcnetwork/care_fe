@@ -125,6 +125,8 @@ export interface ReportPanelControls {
   openSource?: (id: string) => void;
   incoming?: ReportImageInsertion;
   acknowledge?: () => void;
+  /** Supply an existing plugin action to open the report in a sheet. Omit to embed it inline. */
+  sheetTrigger?: React.ReactElement;
 }
 
 /** Order-level actions, mounted once even before a diagnostic report exists. */

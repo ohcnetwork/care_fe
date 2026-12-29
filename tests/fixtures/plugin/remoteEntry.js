@@ -101,8 +101,14 @@ export const get = (name) => {
         },
         extends: [],
         components: {
-          ServiceRequestActions: ({ serviceRequestId, patientId, readOnly }) =>
-            React.createElement(
+          ServiceRequestActions: function OrderAction({
+            serviceRequestId,
+            patientId,
+            readOnly,
+            renderReport,
+          }) {
+            const [reportId, selectReport] = React.useState();
+            const action = React.createElement(
               "button",
               {
                 type: "button",
@@ -110,7 +116,11 @@ export const get = (name) => {
                 "data-patient": patientId,
               },
               "Order action " + serviceRequestId,
-            ),
+            );
+            return renderReport
+              ? renderReport({ reportId, selectReport, sheetTrigger: action })
+              : action;
+          },
         },
       },
     };

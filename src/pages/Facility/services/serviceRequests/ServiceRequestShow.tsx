@@ -156,24 +156,36 @@ function OrderContent({
   const { patient } = request.encounter;
   const renderReport =
     hasResultsSection || diagnosticReports.length > 0
-      ? (controls: ReportPanelControls) => (
-          <ReportWorkspace
-            controls={controls}
-            patientId={patient.id}
-            facilityId={facilityId}
-            serviceRequestId={serviceRequestId}
-            diagnosticReports={diagnosticReports}
-            disableEdit={disableEdit}
-            activityDefinition={activityDefinition}
-            specimens={request.specimens ?? []}
-            observationDefinitions={
-              activityDefinition.observation_result_requirements ?? []
-            }
-            serviceRequestStatus={request.status}
-            serviceRequestCategory={request.category}
-            onReportSaved={() => {}}
-          />
-        )
+      ? (controls: ReportPanelControls) => {
+          const workspace = (
+            <ReportWorkspace
+              controls={controls}
+              patientId={patient.id}
+              facilityId={facilityId}
+              serviceRequestId={serviceRequestId}
+              diagnosticReports={diagnosticReports}
+              disableEdit={disableEdit}
+              activityDefinition={activityDefinition}
+              specimens={request.specimens ?? []}
+              observationDefinitions={
+                activityDefinition.observation_result_requirements ?? []
+              }
+              serviceRequestStatus={request.status}
+              serviceRequestCategory={request.category}
+              onReportSaved={() => {}}
+            />
+          );
+          if (!controls.sheetTrigger) return workspace;
+          return (
+            <ReportWorkspaceSheet
+              patientName={patient.name}
+              title={request.title}
+              trigger={controls.sheetTrigger}
+            >
+              {workspace}
+            </ReportWorkspaceSheet>
+          );
+        }
       : undefined;
 
   return (
@@ -244,13 +256,6 @@ function OrderContent({
                 locationId={locationId}
                 disableEdit={disableEdit}
               />
-              {renderReport && (
-                <ReportWorkspaceSheet
-                  patientName={patient.name}
-                  title={request.title}
-                  renderReport={renderReport}
-                />
-              )}
               <PLUGIN_Component
                 __name="ServiceRequestActions"
                 renderReport={renderReport}

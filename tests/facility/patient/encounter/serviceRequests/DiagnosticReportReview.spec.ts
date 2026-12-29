@@ -1,4 +1,5 @@
 import { faker } from "@faker-js/faker";
+import { mockTestPlugin } from "tests/helper/testPlugin";
 import { openOverlayFromMenu } from "tests/helper/ui";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
@@ -711,6 +712,7 @@ test.describe("Diagnostic report review", () => {
   test("locks Results and the report panel while approval is in progress", async ({
     page,
   }) => {
+    await mockTestPlugin(page);
     const report = createReport();
     report.conclusion = "Saved conclusion";
     const fixture = await mockReviewPage(page, report);
@@ -763,7 +765,7 @@ test.describe("Diagnostic report review", () => {
         ).toBeDisabled();
         await expect(conclusion).not.toBeEditable();
         await expect(conclusion).toHaveText(report.conclusion);
-        await page.getByRole("button", { name: "Open report panel" }).click();
+        await reportAction(page, report).click();
         const panel = page.getByRole("dialog", {
           name: report.encounter.patient.name,
         });
@@ -1171,27 +1173,36 @@ test("report authors can pair and separate ordinary report attachments", async (
   });
 });
 
-test("opens the native report panel and saves a preliminary draft without an extension", async ({
+test("keeps Results and Review inline without a plugin action", async ({
   page,
 }) => {
-  const { dialog, fixture, report } =
-    await test.step("Open the native panel without extensions", async () => {
-      const report = createReport();
-      const fixture = await mockReviewPage(page, report);
-      await page.route("**/api/v1/files/?*", (route) =>
-        route.fulfill({ json: { count: 0, results: [] } }),
-      );
-      await page.route("**/api/v1/plug_config/", (route) =>
-        route.fulfill({ json: { configs: [] } }),
-      );
-      await page.goto(fixture.url);
-      await page.getByRole("button", { name: "Open report panel" }).click();
-      const dialog = page.getByRole("dialog", {
-        name: report.encounter.patient.name,
-      });
-      await expect(dialog).toBeVisible();
-      return { dialog, fixture, report };
-    });
+  const report = createReport();
+  const fixture = await mockReviewPage(page, report);
+  await page.route("**/api/v1/plug_config/", (route) =>
+    route.fulfill({ json: { configs: [] } }),
+  );
+  await page.route("**/api/v1/files/?*", (route) =>
+    route.fulfill({ json: { count: 0, results: [] } }),
+  );
+  await page.goto(fixture.url);
+  await expect(
+    fixture.entry.getByRole("textbox", { name: "Conclusion", exact: true }),
+  ).toBeEditable();
+  await expect(fixture.review).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Open report panel" }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a plugin action opens the report sheet and saves a preliminary draft", async ({
+  page,
+}) => {
+  const report = createReport();
+
+  const { panel: dialog, fixture } =
+    await test.step("Open the report from the plugin's own action", () =>
+      openReportPanel(page, report));
 
   await test.step("Save the draft and verify it in Results", async () => {
     const text = faker.lorem.sentence();
@@ -1283,17 +1294,25 @@ async function chooseReport(
     .click();
 }
 
+function reportAction(page: Page, report: ReturnType<typeof createReport>) {
+  return page.getByRole("button", {
+    name: "Order action " + report.service_request.id,
+    exact: true,
+  });
+}
+
 async function openReportPanel(
   page: Page,
   report: ReturnType<typeof createReport>,
   otherReports: ReturnType<typeof createReport>[] = [],
 ) {
+  await mockTestPlugin(page);
   const fixture = await mockReviewPage(page, report, report, otherReports);
   await page.route("**/api/v1/files/?*", (route) =>
     route.fulfill({ json: { count: 0, results: [] } }),
   );
   await page.goto(fixture.url);
-  const open = page.getByRole("button", { name: "Open report panel" });
+  const open = reportAction(page, report);
   await open.click();
   const panel = page.getByRole("dialog", {
     name: report.encounter.patient.name,
@@ -1310,6 +1329,7 @@ async function openReportPanel(
 test("a finalized order summary prevents editing cached preliminary details", async ({
   page,
 }) => {
+  await mockTestPlugin(page);
   const report = createReport();
   const fixture = await mockReviewPage(page, report, {
     ...report,
@@ -1319,7 +1339,7 @@ test("a finalized order summary prevents editing cached preliminary details", as
     route.fulfill({ json: { count: 0, results: [] } }),
   );
   await page.goto(fixture.url);
-  await page.getByRole("button", { name: "Open report panel" }).click();
+  await reportAction(page, report).click();
   const panel = page.getByRole("dialog", {
     name: report.encounter.patient.name,
   });
@@ -1683,6 +1703,7 @@ test("releases an undo during a failed save only after the server confirms the t
 });
 
 test("retries the panel attachment list", async ({ page }) => {
+  await mockTestPlugin(page);
   const report = createReport();
   report.conclusion = "Saved conclusion";
   const fixture = await mockReviewPage(page, report);
@@ -1707,7 +1728,7 @@ test("retries the panel attachment list", async ({ page }) => {
 
   await test.step("Allow editing but block preview and saving on a failed check", async () => {
     await page.goto(fixture.url);
-    await page.getByRole("button", { name: "Open report panel" }).click();
+    await reportAction(page, report).click();
     await expect(retry).toBeVisible();
     await expect(preview).toBeDisabled();
     await editor.fill(text);
