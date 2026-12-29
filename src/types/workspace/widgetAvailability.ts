@@ -6,7 +6,6 @@ import {
 import type { EncounterWorkspaceWidget } from "./encounterWorkspace";
 import {
   encounterSummaryConfigSchema,
-  observationChartConfigSchema,
   responsesConfigSchema,
   type CoreWidgetConfigType,
 } from "./widgetConfigSchemas";
@@ -147,14 +146,6 @@ export function widgetInstanceRequirements(
       ?.include_other_encounters
   ) {
     return patientResponses;
-  }
-  // Charting other encounters needs the patient-level clinical grant.
-  if (
-    widget.type === "observation_chart" &&
-    observationChartConfigSchema.safeParse(widget.config).data
-      ?.include_other_encounters
-  ) {
-    return history;
   }
   return getWidgetRequirements(widget.type, capabilities);
 }

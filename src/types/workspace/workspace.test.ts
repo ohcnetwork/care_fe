@@ -606,13 +606,9 @@ test("questionnaire-response access admits only the history widgets that show re
   );
 });
 
-test("sections that include other encounters need the patient-level grant", () => {
+test("response sections that include other encounters need the patient's response grant", () => {
   const widget = {
     type: "questionnaire_responses",
-    config: { include_other_encounters: true },
-  };
-  const chart = {
-    type: "observation_chart",
     config: { include_other_encounters: true },
   };
   const encounterOnly = {
@@ -628,28 +624,11 @@ test("sections that include other encounters need the patient-level grant", () =
     }).state,
     "visible",
   );
-  // Charts read observations, which need the clinical grant, not responses.
   assert.equal(
-    getWidgetAvailability(chart, {
-      ...encounterOnly,
-      canReadPatientResponses: true,
-    }).state,
-    "denied",
-  );
-  assert.equal(
-    getWidgetAvailability(chart, {
-      ...encounterOnly,
-      canReadPatientHistory: true,
-    }).state,
+    getWidgetAvailability({ type: "questionnaire_responses" }, encounterOnly)
+      .state,
     "visible",
   );
-  for (const type of ["questionnaire_responses", "observation_chart"]) {
-    assert.equal(
-      getWidgetAvailability({ type }, encounterOnly).state,
-      "visible",
-      type,
-    );
-  }
 });
 
 test("the extension slot hides and collapses when no installed app adds encounter content", () => {

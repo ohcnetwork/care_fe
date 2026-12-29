@@ -3183,44 +3183,7 @@ test.describe("Encounter workspace rendering", () => {
     const fixture = await mockEncounterWorkspaceApi(page, {
       includeSectionData: true,
     });
-    // Pulse above 70 /min is out of range in an ambulatory encounter.
-    const pulseChart = {
-      charts: [
-        {
-          title: "Pulse",
-          unit: {
-            system: "http://unitsofmeasure.org",
-            code: "/min",
-            display: "/min",
-          },
-          series: [
-            {
-              codes: [
-                {
-                  system: "http://loinc.org",
-                  code: "8867-4",
-                  display: "Pulse",
-                },
-              ],
-              qualified_ranges: [
-                {
-                  conditions: [
-                    {
-                      metric: "encounter_class",
-                      operation: "equality",
-                      value: "amb",
-                    },
-                  ],
-                  ranges: [
-                    { min: 50, max: 70, interpretation: { display: "Normal" } },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    };
+    const pulseChart = { plot: "primary-parameters", groups: ["Pulse"] };
     fixture.workspace.template = {
       schema_version: 1,
       pages: [
@@ -3289,26 +3252,45 @@ test.describe("Encounter workspace rendering", () => {
       true,
     );
 
-    // A chart that includes other encounters has no window for this one
-    // alone, and this encounter's ranges still flag its own reading.
-    const pulse = (title: string) =>
-      page
-        .getByRole("region", { name: title, exact: true })
-        .getByRole("group", { name: /^Pulse: / });
-    const thisEncounter = (title: string) =>
-      page
-        .getByRole("region", { name: title, exact: true })
-        .getByRole("tab", { name: "This encounter", exact: true });
-    for (const title of ["Pulse every visit", "Pulse this visit"]) {
-      await expect(pulse(title)).toHaveAccessibleName(
-        /^Pulse: 2 readings, latest 82\b.*, 1 outside the normal range/,
-      );
-    }
-    await expect(thisEncounter("Pulse every visit")).toHaveCount(0);
-    await thisEncounter("Pulse this visit").click();
-    await expect(pulse("Pulse this visit")).toHaveAccessibleName(
-      /^Pulse: 1 readings, latest 82\b/,
+    // A chart and its reading history stay on this encounter unless the
+    // section includes the others.
+    const chart = (title: string) =>
+      page.getByRole("region", { name: title, exact: true });
+    const windowTab = (title: string, name: string) =>
+      chart(title).getByRole("tab", { name, exact: true });
+    await expect(
+      windowTab("Pulse this visit", "This encounter"),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(windowTab("Pulse this visit", "All")).toHaveCount(0);
+    await expect(
+      chart("Pulse this visit").getByRole("group", { name: /^Pulse: / }),
+    ).toHaveAccessibleName(/^Pulse: 1 readings, latest 82\b/);
+    await expect(windowTab("Pulse every visit", "All")).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
+    await expect(
+      chart("Pulse every visit").getByRole("group", { name: /^Pulse: / }),
+    ).toHaveAccessibleName(/^Pulse: 2 readings, latest 82\b/);
+
+    const history = page.getByRole("dialog", { name: "Pulse", exact: true });
+    for (const [title, scope, count, toggles] of [
+      ["Pulse this visit", "Current Encounter", "1 recording", 0],
+      ["Pulse every visit", "All Encounters", "2 recordings", 1],
+    ] as const) {
+      await chart(title)
+        .getByRole("button", { name: "Pulse", exact: true })
+        .click();
+      await expect(history).toContainText(scope);
+      await expect(history).toContainText(count);
+      await expect(
+        history.getByRole("checkbox", {
+          name: "Show current encounter recordings",
+        }),
+      ).toHaveCount(toggles);
+      await page.keyboard.press("Escape");
+      await expect(history).toHaveCount(0);
+    }
 
     // Like Clinical history: read-only, and prints are not tied to this visit.
     const prior = fixture.questionnaireResponses.find(
@@ -5141,6 +5123,7 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
                 config: {
                   plot: "primary-parameters",
                   groups: ["Pulse"],
+                  include_other_encounters: true,
                   height: 160,
                 },
               },
@@ -5710,6 +5693,7 @@ test("vitals rows and charts defined in a widget name, flag and draw their readi
                 type: "observation_chart",
                 title: "Heart rate trend",
                 config: {
+                  include_other_encounters: true,
                   charts: [
                     {
                       title: "Heart rate",

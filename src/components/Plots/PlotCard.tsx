@@ -86,6 +86,8 @@ interface PlotCardProps {
   timeTicks: number[];
   patientId: string;
   encounterId?: string;
+  /** Keeps the readings' history to the encounter too. */
+  encounterOnly?: boolean;
   height?: number;
   markers?: PlotMarker[];
   /** When the readings were loaded: a period that ends after it is under way. */
@@ -112,6 +114,7 @@ export function PlotCard({
   timeTicks,
   patientId,
   encounterId,
+  encounterOnly,
   height = 220,
   markers,
   now,
@@ -319,6 +322,7 @@ export function PlotCard({
               title={group.title}
               patientId={patientId}
               encounterId={encounterId}
+              encounterOnly={encounterOnly}
               trigger={
                 <Button
                   variant="tertiary"

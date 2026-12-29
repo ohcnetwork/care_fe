@@ -365,6 +365,7 @@ export function PlotsBoard({
                     timeTicks={axis.ticks}
                     patientId={patientId}
                     encounterId={encounterId}
+                    encounterOnly={!canReadPatientHistory}
                     height={height}
                     markers={markers}
                     now={Math.max(anchor, dataUpdatedAt)}
@@ -386,6 +387,7 @@ export function PlotsBoard({
                     title={group.title}
                     patientId={patientId}
                     encounterId={encounterId}
+                    encounterOnly={!canReadPatientHistory}
                     trigger={
                       <Button
                         variant="ghost"
