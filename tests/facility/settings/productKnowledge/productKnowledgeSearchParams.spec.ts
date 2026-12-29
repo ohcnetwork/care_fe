@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { createProductKnowledgeCategory } from "tests/helper/productKnowledge";
+import { expect, test } from "tests/test";
 
 import {
   filterSelectButton,

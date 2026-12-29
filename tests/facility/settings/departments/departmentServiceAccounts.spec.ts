@@ -1,4 +1,3 @@
-import { type Page, expect, test } from "@playwright/test";
 import { createDepartment } from "tests/helper/facilitySeed";
 import { createServiceAccount } from "tests/helper/governanceApi";
 import { pickRole } from "tests/helper/responsibility";
@@ -9,6 +8,7 @@ import {
 } from "tests/helper/serviceAccounts";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { type Page, expect, test } from "tests/test";
 
 // Flows: "Create a service account", "Add a service account to an
 // organization or department" and "Change a service account's role or

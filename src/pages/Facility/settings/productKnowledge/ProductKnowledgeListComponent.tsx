@@ -277,7 +277,7 @@ export function ProductKnowledgeListContent({
           />
         </div>
 
-        <div className="flex flex-row gap-4 flex-wrap overflow-x-auto">
+        <div className="flex flex-row gap-4 flex-wrap">
           {/* Status Filter */}
           <FilterSelect
             value={qParams.status || ""}

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowLeft,
   BanIcon,
   ChevronDown,
   ExternalLinkIcon,
@@ -13,6 +14,7 @@ import { toast } from "sonner";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
+import BackButton from "@/components/Common/BackButton";
 import Page from "@/components/Common/Page";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 import ErrorPage from "@/components/ErrorPages/DefaultErrorPage";
@@ -416,6 +418,10 @@ export function DispenseOrderView({
       {/* Top header bar: title + status pill | metadata columns */}
       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-3">
         <div className="flex items-center gap-3 flex-wrap">
+          <BackButton>
+            <ArrowLeft />
+            {t("back")}
+          </BackButton>
           <h1 className="text-xl font-semibold text-gray-900">
             {t("dispense_medicines")}
           </h1>

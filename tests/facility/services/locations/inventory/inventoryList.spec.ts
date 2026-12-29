@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { applyDateFilterPreset } from "tests/helper/multiFilter";
 import { getPharmacyLocation } from "tests/helper/pharmacy";
 import {
@@ -9,6 +8,7 @@ import {
   receiveBatch,
 } from "tests/helper/supply";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

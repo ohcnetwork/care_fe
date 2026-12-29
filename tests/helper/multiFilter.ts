@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * The row of a selected filter. Compact toolbars list these rows only in the

@@ -1,5 +1,5 @@
-import { expect, type Page } from "@playwright/test";
 import { ApiError, apiRequest, type Credentials } from "tests/helper/roleUser";
+import { expect, type Page } from "tests/test";
 
 /**
  * Helpers for responsibility (role organization) tests.

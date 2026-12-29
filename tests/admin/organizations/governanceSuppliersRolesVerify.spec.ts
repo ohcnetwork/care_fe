@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { deleteOrganizationIfPresent } from "tests/helper/governmentOrganization";
 import { apiRequest } from "tests/helper/roleUser";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

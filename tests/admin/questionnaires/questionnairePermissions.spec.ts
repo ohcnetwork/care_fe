@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { getQuestionnaireIdBySlug } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/nurse.json" });
 

@@ -1,4 +1,3 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   endOfDay,
   format,
@@ -24,6 +23,7 @@ import {
   fillCustomDateFilterRange,
 } from "tests/helper/multiFilter";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

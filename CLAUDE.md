@@ -95,7 +95,7 @@ npm run playwright:test:ui                              # Interactive Playwright
 
 **Running tests efficiently:**
 
-- CI runs 16 Playwright shards on `ubuntu-latest`, with 6 Chromium workers per shard by default (see `docs/testing.md`).
+- CI runs 16 Playwright shards on `ubuntu-latest`, with 4 Chromium workers per shard by default (see `docs/testing.md`).
 - Use `--shard=N/TOTAL` to split across multiple processes
 - Run specific test directories to iterate faster: `npx playwright test tests/auth/`
 - The `setup-*` projects run first to authenticate test users and save storage state, parallelizing independent setup tasks while preserving data dependencies.
@@ -145,7 +145,7 @@ npm run playwright:test           # Tests run against clean DB, auto-restores on
 - **Imports**: Order by 3rd-party → library → CAREUI → UI → components → hooks → utils → relative. Prettier plugin auto-sorts on format.
 - **Types**: Use `interface` for objects, avoid `any`, prefer maps over enums
 - **Naming**: PascalCase for component files (`AuthWizard.tsx`), camelCase for hooks/utils (`useAuth.ts`), kebab-case for directories
-- **Components**: Functional components only, named exports preferred, one component per file
+- **Components**: Functional components only, named exports preferred. Give each exported component its own file. A small helper component that only its parent uses stays in the parent's file, so don't make a new file for it. Move a component to its own file only when another file uses it, or when the component is large enough to be a feature of its own.
 - **i18n**: All user-facing strings must use i18next. English translations go in `public/locale/en.json`. Non-English managed via Crowdin — do not edit directly.
 
 ## Architecture

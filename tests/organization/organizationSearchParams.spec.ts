@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
 import { expectSelectedMultiFilter } from "tests/helper/multiFilter";
 import { openFixtureGovernmentOrganization } from "tests/helper/organization";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
