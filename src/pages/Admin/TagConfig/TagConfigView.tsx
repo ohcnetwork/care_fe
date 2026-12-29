@@ -361,7 +361,6 @@ export default function TagConfigView({
                   }
                 }}
                 onSuccess={handleEditChildSuccess}
-                trigger={<Button type="button" className="hidden" />}
               />
 
               <TagConfigTable

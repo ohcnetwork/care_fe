@@ -85,7 +85,7 @@ import query from "@/Utils/request/query";
 
 interface TagConfigFormProps {
   title: string;
-  trigger: ReactNode;
+  trigger?: ReactNode;
   configId?: string;
   parentId?: string;
   facilityId?: string;
@@ -323,7 +323,7 @@ export default function TagConfigForm({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetTrigger asChild>{trigger}</SheetTrigger>
+      {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
       <SheetContent className="overflow-hidden">
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
