@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import { setEncounterStatus } from "tests/helper/encounter";
 import {
@@ -13,6 +12,7 @@ import {
 } from "tests/helper/ui";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 import {
   ACTIVITY_DEFINITIONS,
   categoryDefinition,
@@ -285,10 +285,14 @@ test.describe("Patient Service Request Tab", () => {
       await page.goto(
         `/facility/${facilityId}/locations/${locationId}/service_requests?patient=${patientId}`,
       );
-      const row = page.getByRole("row").filter({ hasText: patientId });
-      await expect(row).toContainText("Urinalysis");
-      await expect(row).toContainText("Active");
-      await row.getByRole("button", { name: "See Details" }).click();
+      await expect(
+        page.getByRole("tab", { name: "Active", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
+      await page
+        .getByRole("row")
+        .filter({ hasText: "Urinalysis" })
+        .getByRole("button", { name: "See Details" })
+        .click();
       await expect(page).toHaveURL(
         `/facility/${facilityId}/locations/${locationId}/service_requests/${serviceRequestId}`,
       );

@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page } from "tests/test";
 
 /**
  * A facility, its identifier configs and the patients the patient search

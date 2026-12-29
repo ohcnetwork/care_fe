@@ -88,7 +88,6 @@ export function ReportImagePicker({ compact = false }: ReportImagePickerProps) {
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        finalFocus={false}
         className="w-96 max-w-(--available-width) p-3"
       >
         <h4 className="mb-2 text-sm font-semibold">
@@ -101,14 +100,11 @@ export function ReportImagePicker({ compact = false }: ReportImagePickerProps) {
         ) : (
           <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto">
             {files.map((file) => (
-              <button
+              <ReportPicture
                 key={file.id}
-                type="button"
-                disabled={!editor}
-                aria-label={file.name}
-                title={file.name}
-                className="min-w-0 rounded-md border border-border p-1 text-left hover:border-primary-500 focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() => {
+                fileId={file.id}
+                caption={file.name}
+                onPick={() => {
                   if (!editor || !editor.isEditable()) return;
                   const range = caret.current;
                   handleOpenChange(false);
@@ -130,12 +126,7 @@ export function ReportImagePicker({ compact = false }: ReportImagePickerProps) {
                     },
                   );
                 }}
-              >
-                <ReportPicture fileId={file.id} caption={file.name} thumbnail />
-                <span className="mt-1 block truncate px-1 text-xs font-medium">
-                  {file.name}
-                </span>
-              </button>
+              />
             ))}
           </div>
         )}

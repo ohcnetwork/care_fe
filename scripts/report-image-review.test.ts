@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { prepareReportImages } from "../src/print/reportImages";
-import type { FileReadMinimal } from "../src/types/files/file";
+import { type FileReadMinimal, FileType } from "../src/types/files/file";
 import {
+  activeReportFile,
+  belongsToReport,
   inspectReportImages,
   referencedReportImages,
 } from "../src/Utils/reportImage";
@@ -24,6 +26,31 @@ test("an unfinished draft still protects figures in the saved report", () => {
   const draft = image.replace(file.id, otherId) + "\n\n~~~";
   assert.deepEqual(referencedReportImages(draft, image), [otherId, file.id]);
   assert.deepEqual(referencedReportImages(image, image), [file.id]);
+});
+
+test("protects attachments in unsupported layouts in either version", () => {
+  for (const markdown of [
+    "Text next to " + image,
+    "> " + image,
+    "- " + image,
+    image + image + image,
+    image.replace("/100/center", "/33/right"),
+  ]) {
+    assert.deepEqual(referencedReportImages(markdown), [file.id], markdown);
+    assert.deepEqual(referencedReportImages("~~~", markdown), [file.id]);
+    assert.equal(inspectReportImages(markdown, reportId, [file]).missing, true);
+  }
+});
+
+test("attachment protection ignores prose, links, code and external images", () => {
+  const markdown = [
+    destination,
+    `[Link](${destination})`,
+    "`" + image + "`",
+    `![${destination}](https://example.org/image.png)`,
+    "~~~\n" + image + "\n~~~",
+  ].join("\n\n");
+  assert.deepEqual(referencedReportImages(markdown), []);
 });
 
 test("unsupported images block approval and printing without resolving remote URLs", () => {
@@ -72,5 +99,24 @@ test("requires a completed, active attachment on this report", () => {
     [{ ...file, associating_id: "other" }],
   ]) {
     assert.equal(inspectReportImages(image, reportId, files).missing, true);
+  }
+});
+
+test("only this report's active files count as attachment-only results", () => {
+  const pdf = { ...file, extension: "pdf" };
+  assert.equal(activeReportFile(pdf, reportId), true);
+  for (const mismatch of [
+    { ...pdf, associating_id: "another-report" },
+    { ...pdf, file_type: FileType.PATIENT },
+  ]) {
+    assert.equal(belongsToReport(mismatch, reportId), false);
+    assert.equal(activeReportFile(mismatch, reportId), false);
+  }
+  for (const inactive of [
+    { ...pdf, is_archived: true },
+    { ...pdf, upload_completed: false },
+  ]) {
+    assert.equal(belongsToReport(inactive, reportId), true);
+    assert.equal(activeReportFile(inactive, reportId), false);
   }
 });

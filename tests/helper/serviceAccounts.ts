@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
-import { type APIRequestContext, type Locator, expect } from "@playwright/test";
 import { apiBaseUrl } from "tests/helper/questionnaireV2";
+import { type APIRequestContext, type Locator, expect } from "tests/test";
 
 /**
  * Helpers for service account tests. Accounts made through the API come
