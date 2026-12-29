@@ -110,6 +110,59 @@ This keeps dynamic plugin loading safe: overrides can arrive after the app has
 started, and mounted registered components can re-render against the updated
 override registry.
 
+## Several Overrides of One Component
+
+More than one Care App can override the same component. The matching override
+with the highest `priority` is the one rendered; among equal priorities, the
+one registered first. `priority` defaults to `0`.
+
+Every override receives a `__base` prop: the component it replaces. Rendering
+it is how an override adds to a component instead of replacing it outright.
+
+```tsx
+function PluginSheet({ __base: Base, ...props }) {
+  return (
+    <>
+      <Base {...props} />
+      <PluginExtras />
+    </>
+  );
+}
+```
+
+`__base` is the next matching override in priority order, and the core
+component only when there is none. Overrides therefore compose, the highest
+priority outermost:
+
+| Registered for `Sheet` | Renders                   |
+| ---------------------- | ------------------------- |
+| `A` (priority 10)      | `A`, with `__base` = `B`  |
+| `B` (priority 0)       | `B`, with `__base` = core |
+
+An override that never renders `__base` ends the chain: nothing below it is
+rendered. So an override that only adds to a component should take a higher
+priority than one that replaces it, or the replacement hides it.
+
+`__base` is a component to render, the same one on every render. It can be
+another app's override, so its output is not always the core component's.
+
+When it is another app's override, `__base` is a link that carries two
+properties for an override that has to look at what is under it:
+
+- `__override_component__`: the other app's override component.
+- `__base_component__`: the `__base` that component is rendered with.
+
+Rendering `__override_component__` with `__base_component__` as its `__base`
+is the same as rendering `__base`. The core component has neither property.
+
+Hosts older than this behavior always pass the core component as `__base`, and
+there a higher priority hides every other override. A Care App can tell the two
+apart before choosing a priority:
+
+```ts
+const composes = window.__careOverrides?.chaining === true;
+```
+
 ## Stack-Aware Overrides
 
 Overrides may use `condition.stackPath` when the same component should be

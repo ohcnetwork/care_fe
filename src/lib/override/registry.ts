@@ -222,6 +222,29 @@ export function resolveWithStack(
 }
 
 /**
+ * The overrides of a component that apply now, highest priority first.
+ *
+ * The first is the one rendered. The rest are what it falls through to: an
+ * override's `__base` is the next one here, and the last one's is the
+ * registered component.
+ */
+export function matchingOverrides(
+  key: string,
+  context: OverrideContextType,
+  stack: RenderStackNode | null,
+): Override[] {
+  const entry = registry.get(key);
+  if (!entry) return [];
+
+  return entry.overrides.filter(
+    (override) =>
+      matchCondition(override.condition, context) &&
+      (!override.condition?.stackPath ||
+        matchStackPath(stack, override.condition.stackPath)),
+  );
+}
+
+/**
  * Compute the resolution map for fast lookups (without stack conditions)
  */
 export function computeResolutionMap(
