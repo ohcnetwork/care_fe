@@ -1873,6 +1873,7 @@
   "dispense_discard_title": "Discard this dispense?",
   "dispense_empty_hint": "Search for an item to add it. Each item starts at 1, from the lot that expires first.",
   "dispense_enter_quantity": "Enter a quantity of at least 1",
+  "dispense_expires_soon": "Expires soon",
   "dispense_expiry_short": "Exp {{date}}",
   "dispense_filter_by_category_description": "Pick a category to see only its items.",
   "dispense_for_patient": "Create dispense for {{patientName}}",
@@ -1885,7 +1886,9 @@
   "dispense_location_inside": "Inside {{name}}",
   "dispense_location_within": "in {{name}}",
   "dispense_lot_auto": "Auto (earliest expiry first)",
-  "dispense_lot_auto_description": "Recommended. Uses the lot that expires first, then the next.",
+  "dispense_lot_auto_uses": "Uses {{lots}}",
+  "dispense_lot_expired": "Expired · {{date}}",
+  "dispense_lot_expiring_soon": "Expires soon · {{date}}",
   "dispense_medicine": "Dispense Medicine",
   "dispense_medicines": "Dispense Medicines",
   "dispense_n_items_one": "{{count}} item",
@@ -1906,7 +1909,10 @@
   "dispense_order_status__entered_in_error": "Entered in Error",
   "dispense_order_status__in_progress": "In Progress",
   "dispense_orders": "Dispense Orders",
+  "dispense_per_unit": "per unit",
+  "dispense_price_varies": "Varies by lot",
   "dispense_search_items": "Search items",
+  "dispense_search_or_filter": "Add an item, or type / to filter",
   "dispense_select_location": "Select {{name}}",
   "dispense_status": "Dispense Status",
   "dispense_status_updated": "Medication dispense status updated",
@@ -6885,6 +6891,5 @@
   "you_cannot_change_once_submitted": "You cannot change once submitted.",
   "zoom_in": "Zoom In",
   "zoom_out": "Zoom Out",
-  "℞": "℞",
-  "dispense_search_or_filter": "Add an item, or type / to filter"
+  "℞": "℞"
 }

@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -50,7 +50,11 @@ import { BatchRequestObject, useBatchRequest } from "@/Utils/request/batch";
 import mutate from "@/Utils/request/mutate";
 import { generateAlternateIdentifier } from "@/Utils/utils";
 
-import { DispenseItemList, DispenseRow } from "./DispenseItemList";
+import {
+  DispenseItemList,
+  DispenseRow,
+  useDispenseTable,
+} from "./DispenseItemList";
 import { DispenseItemSearch } from "./DispenseItemSearch";
 import {
   DispenseLocationChip,
@@ -109,6 +113,11 @@ export default function DispenseDrawer({
   const [chosenLocation, setChosenLocation] = useState(initialLocation);
   const [items, setItems] = useState<DispenseItem[]>([]);
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
+  // Desktop: the row whose quantity takes focus once added.
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const clearFocusKey = useCallback(() => setFocusKey(null), []);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const isTable = useDispenseTable();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
   const [switchWarningOpen, setSwitchWarningOpen] = useState(false);
@@ -178,6 +187,7 @@ export default function DispenseDrawer({
     );
     if (existing) {
       setHighlightKey(existing.key);
+      if (isTable) setFocusKey(existing.key);
       return;
     }
     const key = crypto.randomUUID();
@@ -186,6 +196,7 @@ export default function DispenseDrawer({
       { key, productKnowledge, lot: "auto", quantity: "1" },
     ]);
     setHighlightKey(key);
+    if (isTable) setFocusKey(key);
   };
 
   const selectLocation = (next: LocationRead) => {
@@ -405,6 +416,11 @@ export default function DispenseDrawer({
                   <DispenseItemList
                     rows={rows}
                     highlightKey={highlightKey}
+                    focusKey={focusKey}
+                    onFocused={clearFocusKey}
+                    onQuantityEnter={() =>
+                      searchRef.current?.focus({ preventScroll: true })
+                    }
                     onChange={(key, patch) =>
                       setItems((current) =>
                         current.map((item) =>
@@ -428,6 +444,7 @@ export default function DispenseDrawer({
                     onAdd={addItem}
                     autoOpen={items.length === 0}
                     disabled={isPending}
+                    searchRef={searchRef}
                   />
                 )}
               </div>
@@ -531,6 +548,13 @@ function DispenseShortcutScope() {
   return null;
 }
 
+// A location's pharmacy pages, where a dispense order opens, are blocked when
+// it uses no inventory (src/routes/_app/facility.$facilityId.locations.$locationId.tsx).
+// Stock can still be dispensed from it, so this only decides the link.
+function hasPharmacyPages(location: LocationRead) {
+  return (location.inventory_usage ?? "none") !== "none";
+}
+
 function DispenseSummary({
   summary,
   facilityId,
@@ -545,62 +569,68 @@ function DispenseSummary({
   onDone: () => void;
 }) {
   const { t } = useTranslation();
+  const isMobile = useBreakpoints({ default: true, md: false });
+  const actions = (
+    <div className="mx-auto flex w-full max-w-md flex-col gap-2 md:flex-row-reverse">
+      <Button type="button" onClick={onDone} className="md:flex-1">
+        {t("done")}
+      </Button>
+      {onCreateInvoice && summary.chargeItems.length > 0 && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isCreatingInvoice}
+          onClick={() => onCreateInvoice(summary.chargeItems)}
+          className="md:flex-1"
+        >
+          {isCreatingInvoice && <Spinner className="size-4" />}
+          {t("create_invoice")}
+        </Button>
+      )}
+      {summary.dispenseOrderId && hasPharmacyPages(summary.location) && (
+        <ButtonLink
+          variant="outline"
+          to="/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId"
+          params={{
+            facilityId,
+            locationId: summary.location.id,
+            dispenseOrderId: summary.dispenseOrderId,
+          }}
+          className="md:flex-1"
+        >
+          {t("view_order")}
+        </ButtonLink>
+      )}
+    </div>
+  );
   return (
     <>
-      <div
-        role="status"
-        className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-2 p-6 text-center"
-      >
-        <CircleCheck aria-hidden="true" className="size-10 text-primary" />
-        <p className="text-lg font-semibold">
-          {t("items_dispensed_successfully")}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {[
-            t("dispense_n_items", { count: summary.count }),
-            summary.location.name,
-          ].join(" · ")}
-          {summary.total && (
-            <>
-              {" · "}
-              <MonetaryDisplay amount={summary.total} />
-            </>
-          )}
-        </p>
-      </div>
-      <DrawerFooter className="max-w-none p-3 md:p-4">
-        <div className="mx-auto flex w-full max-w-md flex-col gap-2 md:flex-row-reverse">
-          <Button type="button" onClick={onDone} className="md:flex-1">
-            {t("done")}
-          </Button>
-          {onCreateInvoice && summary.chargeItems.length > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isCreatingInvoice}
-              onClick={() => onCreateInvoice(summary.chargeItems)}
-              className="md:flex-1"
-            >
-              {isCreatingInvoice && <Spinner className="size-4" />}
-              {t("create_invoice")}
-            </Button>
-          )}
-          {summary.dispenseOrderId && (
-            <ButtonLink
-              variant="outline"
-              to="/facility/$facilityId/locations/$locationId/medication_dispense/order/$dispenseOrderId"
-              params={{
-                facilityId,
-                locationId: summary.location.id,
-                dispenseOrderId: summary.dispenseOrderId,
-              }}
-              className="md:flex-1"
-            >
-              {t("view_order")}
-            </ButtonLink>
-          )}
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
+        <div role="status" className="flex flex-col items-center gap-2">
+          <CircleCheck aria-hidden="true" className="size-10 text-primary" />
+          <p className="text-lg font-semibold">
+            {t("items_dispensed_successfully")}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {[
+              t("dispense_n_items", { count: summary.count }),
+              summary.location.name,
+            ].join(" · ")}
+            {summary.total && (
+              <>
+                {" · "}
+                <MonetaryDisplay amount={summary.total} />
+              </>
+            )}
+          </p>
         </div>
-      </DrawerFooter>
+        {/* Desktop: the next steps sit right under the result. Mobile keeps
+            them in the footer, within thumb reach. */}
+        {!isMobile && actions}
+      </div>
+      {isMobile && (
+        <DrawerFooter className="max-w-none p-3">{actions}</DrawerFooter>
+      )}
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { type ComponentProps, useId } from "react";
+import { type ComponentProps, type ReactNode, useId } from "react";
 
 import { Indicator } from "@/components/ui/indicator";
 import {
@@ -17,7 +17,7 @@ export interface Option<T extends string> {
   value: T;
   label: string;
   /** A line under the label, saying what the option means. */
-  description?: string;
+  description?: ReactNode;
   /** Shown on the right, e.g. the date a quick pick stands for. */
   detail?: string;
   indicator?: ComponentProps<typeof Indicator>["tone"];

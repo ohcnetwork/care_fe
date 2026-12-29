@@ -107,6 +107,8 @@ interface Props {
   /** Mobile: show the search in place instead of an add button that opens it. */
   inline?: boolean;
   disabled?: boolean;
+  /** Desktop: the field, for the drawer to return focus to it. */
+  searchRef?: React.RefObject<HTMLInputElement | null>;
 }
 
 /**
@@ -170,9 +172,16 @@ function MobileSearch({ disabled, onAdd, ...props }: Props) {
 
 /** As ValueSetSelect's InlineSearch: the field is the search, the list a
  *  popover under it, and focus stays in the field. */
-function InlineSearch({ autoOpen = false, disabled, onAdd, ...props }: Props) {
+function InlineSearch({
+  autoOpen = false,
+  disabled,
+  onAdd,
+  searchRef,
+  ...props
+}: Props) {
   const [open, setOpen] = useState(autoOpen && !disabled);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const ownRef = useRef<HTMLInputElement>(null);
+  const inputRef = searchRef ?? ownRef;
   const fieldRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
 

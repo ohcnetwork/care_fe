@@ -1,7 +1,14 @@
-import { formatDate } from "date-fns";
+import { addMonths, endOfMonth, formatDate, isAfter } from "date-fns";
 import type { TFunction } from "i18next";
-import { ChevronDown, Minus, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import {
+  CalendarClock,
+  ChevronDown,
+  CircleAlert,
+  Minus,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -37,6 +44,7 @@ import { PickerHeader } from "@/components/Common/PickerHeader";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
 
+import { getExpirationDateThresholdForDispensing } from "@/pages/Facility/services/inventory/utils";
 import { InventoryRead } from "@/types/inventory/product/inventory";
 import {
   add,
@@ -45,15 +53,17 @@ import {
   subtract,
   toString,
 } from "@/Utils/decimal";
-import { getExpiryBadgeVariant } from "@/Utils/inventory";
+import { getExpiryStatus } from "@/Utils/inventory";
 
 import {
   AllocationResult,
   DispenseItem,
   DispenseLotChoice,
+  allocate,
   basePrice,
   formatQuantity,
   lineTotal,
+  summarizeStock,
 } from "./dispenseStock";
 
 export interface DispenseRow {
@@ -68,12 +78,27 @@ interface Props {
   highlightKey: string | null;
   onChange: (key: string, patch: Partial<DispenseItem>) => void;
   onRemove: (key: string) => void;
+  /** Desktop: the row whose quantity takes focus once it can be typed in. */
+  focusKey?: string | null;
+  onFocused?: () => void;
+  /** Desktop: Enter in a quantity, done with that row. */
+  onQuantityEnter?: () => void;
 }
 
-/** The items to dispense: a table on desktop, cards on mobile. */
+/** The items to dispense: a table from 768px, the touch cards below it. */
 export function DispenseItemList(props: Props) {
-  const isMobile = useBreakpoints({ default: true, md: false });
-  return isMobile ? <ItemCards {...props} /> : <ItemTable {...props} />;
+  const isTable = useDispenseTable();
+  return isTable ? <ItemTable {...props} /> : <ItemCards {...props} />;
+}
+
+/** Whether the items show as a table: from 768px. Under 1024px it folds
+ *  expiry into the lot column and the unit price under the total. */
+export function useDispenseTable() {
+  return useBreakpoints({ default: false, md: true });
+}
+
+function quantityId(key: string) {
+  return `dispense-${key}-quantity`;
 }
 
 function lotLabel(inventory: InventoryRead, t: TFunction) {
@@ -134,24 +159,157 @@ function stockLabel(inventory: InventoryRead, t: TFunction) {
   }`;
 }
 
-/** A lot's stock, expiry and unit price, as the stock lot selector shows them. */
-function LotBadges({ inventory }: { inventory: InventoryRead }) {
+/** Months past the dispensing cutoff in which a lot counts as short-dated:
+ *  it can still go out, but may run out of date before a course ends. */
+const SHORT_EXPIRY_MONTHS = 3;
+
+function expiryTone(expiry: string): "expired" | "short" | "valid" {
+  if (getExpiryStatus(expiry) === "expired") return "expired";
+  const shortUntil = endOfMonth(
+    addMonths(getExpirationDateThresholdForDispensing(), SHORT_EXPIRY_MONTHS),
+  );
+  return isAfter(new Date(expiry), shortUntil) ? "valid" : "short";
+}
+
+/**
+ * A lot's expiry as a badge. Its colour says how near it is: green when well
+ * within date, yellow when short-dated, red when expired, each with words
+ * (and an icon), not colour alone.
+ */
+function ExpiryBadge({
+  expiry,
+  bare,
+}: {
+  expiry: string;
+  /** Just the date, under a column that already says "Expiry". */
+  bare?: boolean;
+}) {
+  const { t } = useTranslation();
+  const date = formatDate(expiry, "MM/yyyy");
+  const tone = expiryTone(expiry);
+  if (tone === "valid") {
+    return (
+      <Badge variant="green" className="tabular-nums">
+        {bare ? date : t("dispense_expiry_short", { date })}
+      </Badge>
+    );
+  }
+  const Icon = tone === "expired" ? CircleAlert : CalendarClock;
+  if (bare) {
+    // The date in its colour, why under it: a column only as wide as a date.
+    return (
+      <span className="flex flex-col items-start gap-0.5">
+        <Badge
+          variant={tone === "expired" ? "destructive" : "yellow"}
+          className="tabular-nums"
+        >
+          <Icon
+            data-icon="inline-start"
+            aria-hidden="true"
+            className="size-3"
+          />
+          {date}
+        </Badge>
+        <span
+          className={cn(
+            "text-xs font-medium",
+            tone === "expired"
+              ? "text-red-700 dark:text-red-300"
+              : "text-yellow-800 dark:text-yellow-300",
+          )}
+        >
+          {t(tone === "expired" ? "expired" : "dispense_expires_soon")}
+        </span>
+      </span>
+    );
+  }
+  return (
+    <Badge
+      variant={tone === "expired" ? "destructive" : "yellow"}
+      className="tabular-nums"
+    >
+      <Icon data-icon="inline-start" aria-hidden="true" className="size-3" />
+      {t(
+        tone === "expired"
+          ? "dispense_lot_expired"
+          : "dispense_lot_expiring_soon",
+        { date },
+      )}
+    </Badge>
+  );
+}
+
+/** A lot option's badges: its stock, expiry and price per unit. */
+function LotMeta({ inventory }: { inventory: InventoryRead }) {
   const { t } = useTranslation();
   const expiry = inventory.product.expiration_date;
   const price = basePrice(inventory)?.amount;
   return (
-    <span className="flex flex-wrap items-center gap-1">
-      <Badge variant="primary">{stockLabel(inventory, t)}</Badge>
-      {expiry && (
-        <Badge variant={getExpiryBadgeVariant(expiry)}>
-          {t("expiry_short")}: {formatDate(expiry, "MM/yyyy")}
-        </Badge>
-      )}
+    <span className="flex flex-wrap items-center gap-1.5">
+      <Badge variant="primary" className="tabular-nums">
+        {stockLabel(inventory, t)}
+      </Badge>
+      {expiry && <ExpiryBadge expiry={expiry} />}
       {price != null && (
-        <Badge variant="secondary">
-          <MonetaryDisplay amount={price} />
+        <Badge variant="secondary" className="tabular-nums">
+          <MonetaryDisplay amount={price} /> {t("dispense_per_unit")}
         </Badge>
       )}
+    </span>
+  );
+}
+
+/** What auto takes the row's quantity from, earliest expiry first; the first
+ *  lot alone while the quantity can't be filled. */
+function autoAllocations(row: DispenseRow) {
+  const lots = row.lots ?? [];
+  const { allocations } = allocate(lots, "auto", row.item.quantity);
+  return allocations.length
+    ? allocations
+    : lots.slice(0, 1).map((inventory) => ({ inventory, quantity: "" }));
+}
+
+/** The auto option's details: the total stock, the earliest expiry it
+ *  reaches, and the lots it will use, so it's clear which stock goes out. */
+function AutoLotMeta({ row }: { row: DispenseRow }) {
+  const { t } = useTranslation();
+  const allocations = autoAllocations(row);
+  if (!allocations.length) return null;
+  const expiry = allocations[0].inventory.product.expiration_date;
+  const lots = allocations
+    .map(({ inventory, quantity }) =>
+      allocations.length > 1 && quantity
+        ? `${lotLabel(inventory, t)} × ${formatQuantity(quantity)}`
+        : lotLabel(inventory, t),
+    )
+    .join(", ");
+  return (
+    <span className="flex flex-col gap-1">
+      <span className="flex flex-wrap items-center gap-1.5">
+        <Badge variant="primary" className="tabular-nums">
+          {totalStockLabel(row.lots ?? [], t)}
+        </Badge>
+        {expiry && <ExpiryBadge expiry={expiry} />}
+      </span>
+      <span className="text-sm text-muted-foreground">
+        {t("dispense_lot_auto_uses", { lots })}
+      </span>
+    </span>
+  );
+}
+
+/** "157 tablets": what a set of lots holds together. */
+function totalStockLabel(lots: InventoryRead[], t: TFunction) {
+  return `${formatQuantity(summarizeStock(lots).available)} ${
+    lots[0]?.product.product_knowledge.base_unit.display || t("units")
+  }`;
+}
+
+/** A batch number, in a fixed-width face that keeps 0 and O, 1 and I apart. */
+function LotName({ name }: { name: string }) {
+  return (
+    <span className="min-w-0 font-mono font-medium tracking-tight break-all">
+      {name}
     </span>
   );
 }
@@ -167,6 +325,25 @@ function rowLots(row: DispenseRow): InventoryRead[] {
   return allocated?.length ? allocated : (row.lots?.slice(0, 1) ?? []);
 }
 
+/** The base price the lots drawn share; "varies" when auto draws from lots
+ *  priced differently, so no one figure is passed off as the unit price. */
+function unitPrice(lots: InventoryRead[]): string | "varies" | undefined {
+  const [first, ...rest] = lots.map(
+    (inventory) => basePrice(inventory)?.amount ?? undefined,
+  );
+  const same = (amount: string | undefined) =>
+    amount === undefined || first === undefined
+      ? amount === first
+      : !isGreaterThan(amount, first) && !isGreaterThan(first, amount);
+  return rest.every(same) ? first : "varies";
+}
+
+function UnitPrice({ price }: { price: string | "varies" | undefined }) {
+  const { t } = useTranslation();
+  if (price === "varies") return <>{t("dispense_price_varies")}</>;
+  return price != null ? <MonetaryDisplay amount={price} /> : <>—</>;
+}
+
 /** The lot select's trigger: the lot in use, and how much it holds. */
 function LotTriggerContent({ row }: { row: DispenseRow }) {
   const { t } = useTranslation();
@@ -175,9 +352,11 @@ function LotTriggerContent({ row }: { row: DispenseRow }) {
     lots.length > 1
       ? t("dispense_n_lots", { count: lots.length })
       : lots[0] && lotLabel(lots[0], t);
+  // contain-inline-size: a long batch number truncates here instead of
+  // widening the table's Lot column.
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-2">
-      <span className="truncate">
+    <span className="flex min-w-0 flex-1 items-center gap-2 contain-inline-size">
+      <span className="truncate" title={name}>
         {row.item.lot === "auto" && (
           <span className="text-muted-foreground">{t("auto")} · </span>
         )}
@@ -194,18 +373,46 @@ function LotTriggerContent({ row }: { row: DispenseRow }) {
   );
 }
 
-function ItemTable({ rows, highlightKey, onChange, onRemove }: Props) {
+function ItemTable({
+  rows,
+  highlightKey,
+  onChange,
+  onRemove,
+  focusKey,
+  onFocused,
+  onQuantityEnter,
+}: Props) {
   const { t } = useTranslation();
+  // A new row's quantity is disabled until its lots load, so it takes focus
+  // then: pick, type the quantity, Enter, search again. Not if the user has
+  // moved on, typing the next search or using another control.
+  const focusRow = rows.find(({ item }) => item.key === focusKey);
+  const focusLots = focusRow?.lots;
+  useEffect(() => {
+    if (!focusKey || focusLots === undefined) return;
+    onFocused?.();
+    const input = document.getElementById(quantityId(focusKey));
+    const active = document.activeElement;
+    const free =
+      !active ||
+      active === document.body ||
+      (active instanceof HTMLInputElement && active.value === "");
+    if (focusLots.length && free && input instanceof HTMLInputElement) {
+      input.focus();
+      input.select();
+    }
+  }, [focusKey, focusLots, onFocused]);
   return (
     <Table>
       <TableHeader>
-        <TableRow>
+        <TableRow className="divide-x">
           <TableHead>{t("item")}</TableHead>
-          <TableHead className="w-72">{t("lot")}</TableHead>
-          <TableHead className="w-28">{t("expiry")}</TableHead>
+          <TableHead className="w-60 lg:w-72">{t("lot")}</TableHead>
+          <TableHead className="hidden w-32 lg:table-cell">
+            {t("expiry")}
+          </TableHead>
           <TableHead className="w-28">{t("quantity")}</TableHead>
-          <TableHead className="w-28 text-right">{t("unit_price")}</TableHead>
-          <TableHead className="w-28 text-right">{t("total")}</TableHead>
+          <TableHead className="w-32 text-right">{t("total")}</TableHead>
           <TableHead className="w-12">
             <span className="sr-only">{t("actions")}</span>
           </TableHead>
@@ -218,12 +425,15 @@ function ItemTable({ rows, highlightKey, onChange, onRemove }: Props) {
           const errorId = `dispense-${item.key}-error`;
           const total = result ? lineTotal(result.allocations) : undefined;
           const drawn = rowLots(row);
-          const unitPrice = drawn[0] && basePrice(drawn[0])?.amount;
+          const price = unitPrice(drawn);
+          const expiries = drawn.filter(
+            (inventory) => inventory.product.expiration_date,
+          );
           return (
             <TableRow
               key={item.key}
               className={cn(
-                "align-top",
+                "divide-x align-top",
                 item.key === highlightKey
                   ? "bg-primary-100 dark:bg-primary-400/15"
                   : "transition-colors duration-1000 motion-reduce:transition-none",
@@ -244,9 +454,11 @@ function ItemTable({ rows, highlightKey, onChange, onRemove }: Props) {
                   <Skeleton className="h-9 w-full" />
                 ) : lots.length === 1 ? (
                   // One lot: nothing to choose, so it's stated, not a select.
-                  <div className="flex h-9 items-center gap-2 text-sm">
+                  // Long batch numbers wrap rather than widen the column or
+                  // lose characters: they're matched against the pack.
+                  <div className="flex min-h-9 items-center gap-2 text-sm">
                     <span className="sr-only">{t("lot")}: </span>
-                    <span className="truncate font-medium">
+                    <span className="min-w-0 font-medium break-all">
                       {lotLabel(lots[0], t)}
                     </span>
                     <Badge variant="primary" className="shrink-0">
@@ -268,24 +480,24 @@ function ItemTable({ rows, highlightKey, onChange, onRemove }: Props) {
                     >
                       <LotTriggerContent row={row} />
                     </SelectTrigger>
-                    <SelectContent className="min-w-80">
+                    <SelectContent className="max-w-md min-w-80">
                       <SelectItem
                         value="auto"
                         textValue={t("dispense_lot_auto")}
-                        description={t("dispense_lot_auto_description")}
+                        description={<AutoLotMeta row={row} />}
                       >
-                        {t("dispense_lot_auto")}
+                        <span className="font-medium">
+                          {t("dispense_lot_auto")}
+                        </span>
                       </SelectItem>
                       {lots.map((inventory) => (
                         <SelectItem
                           key={inventory.id}
                           value={inventory.id}
                           textValue={lotLabel(inventory, t)}
-                          description={<LotBadges inventory={inventory} />}
+                          description={<LotMeta inventory={inventory} />}
                         >
-                          <span className="font-medium">
-                            {lotLabel(inventory, t)}
-                          </span>
+                          <LotName name={lotLabel(inventory, t)} />
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -293,24 +505,29 @@ function ItemTable({ rows, highlightKey, onChange, onRemove }: Props) {
                 ) : (
                   <Badge variant="destructive">{t("out_of_stock_here")}</Badge>
                 )}
+                {/* Under 1024px the expiry column folds in here. */}
+                {expiries.length > 0 && (
+                  <span className="mt-1.5 flex flex-wrap gap-1 lg:hidden">
+                    {expiries.map((inventory) => (
+                      <ExpiryBadge
+                        key={inventory.id}
+                        expiry={inventory.product.expiration_date!}
+                      />
+                    ))}
+                  </span>
+                )}
               </TableCell>
-              <TableCell className="py-3">
+              <TableCell className="hidden py-3 lg:table-cell">
                 {drawn.length ? (
                   <span className="flex flex-col items-start gap-1">
                     {drawn.map(
                       (inventory) =>
                         inventory.product.expiration_date && (
-                          <Badge
+                          <ExpiryBadge
                             key={inventory.id}
-                            variant={getExpiryBadgeVariant(
-                              inventory.product.expiration_date,
-                            )}
-                          >
-                            {formatDate(
-                              inventory.product.expiration_date,
-                              "MM/yyyy",
-                            )}
-                          </Badge>
+                            expiry={inventory.product.expiration_date}
+                            bare
+                          />
                         ),
                     )}
                   </span>
@@ -320,6 +537,7 @@ function ItemTable({ rows, highlightKey, onChange, onRemove }: Props) {
               </TableCell>
               <TableCell className="py-2">
                 <Input
+                  id={quantityId(item.key)}
                   type="number"
                   inputMode="numeric"
                   min={1}
@@ -331,21 +549,26 @@ function ItemTable({ rows, highlightKey, onChange, onRemove }: Props) {
                   onChange={(event) =>
                     onChange(item.key, { quantity: event.target.value })
                   }
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" || !onQuantityEnter) return;
+                    event.preventDefault();
+                    onQuantityEnter();
+                  }}
                   className="w-24"
                 />
               </TableCell>
-              <TableCell className="py-3 text-right text-muted-foreground tabular-nums">
-                {unitPrice != null ? (
-                  <MonetaryDisplay amount={unitPrice} />
-                ) : (
-                  "—"
-                )}
-              </TableCell>
-              <TableCell className="py-3 text-right text-base font-medium tabular-nums">
+              <TableCell className="py-3 text-right text-base font-medium whitespace-normal tabular-nums">
                 {total ? (
                   <MonetaryDisplay amount={total} />
                 ) : (
                   <span className="text-muted-foreground">—</span>
+                )}
+                {/* The unit price, under the total it makes. */}
+                {price != null && (
+                  <p className="mt-0.5 text-xs font-normal text-muted-foreground">
+                    <UnitPrice price={price} />
+                    {price !== "varies" && ` ${t("dispense_per_unit")}`}
+                  </p>
                 )}
               </TableCell>
               <TableCell className="py-2">
@@ -565,19 +788,12 @@ function LotPicker({
     {
       value: "auto",
       label: t("dispense_lot_auto"),
-      description: t("dispense_lot_auto_description"),
+      description: <AutoLotMeta row={row} />,
     },
     ...(row.lots ?? []).map((inventory) => ({
       value: inventory.id,
       label: lotLabel(inventory, t),
-      description: [
-        expiryLabel(inventory, t),
-        t("dispense_available_quantity", {
-          quantity: formatQuantity(inventory.net_content),
-        }),
-      ]
-        .filter(Boolean)
-        .join(" · "),
+      description: <LotMeta inventory={inventory} />,
     })),
   ];
   return (
