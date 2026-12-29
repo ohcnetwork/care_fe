@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { addDays } from "date-fns";
 import { createLifecycleEncounter } from "tests/facility/patient/encounter/encounterLifecycle";
 import {
@@ -8,6 +7,7 @@ import {
 } from "tests/helper/locations";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   bedGridTile,

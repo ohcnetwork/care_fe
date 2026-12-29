@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
+import { addDays, format } from "date-fns";
 import {
   expect,
   type APIRequestContext,
   type APIResponse,
   type Page,
-} from "@playwright/test";
-import { addDays, format } from "date-fns";
+} from "tests/test";
 
 import type { TagConfig } from "@/types/emr/tagConfig/tagConfig";
 import type {

@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import { completeOrder } from "tests/helper/pharmacy";
 import {
   printCalls,
   readPrintedText,
   stubWindowPrint,
 } from "tests/helper/printPdf";
+import { expect, test } from "tests/test";
 
 import {
   billPrescribedMedicine,
@@ -55,6 +55,12 @@ test.describe("Find and print a dispense order", () => {
       await expect(
         page.getByRole("heading", { name: patient.name }),
       ).toBeVisible();
+    });
+
+    await test.step("Back returns to the list", async () => {
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await expect(page).toHaveURL(dispenseOrdersPath(patient, "pending"));
+      await expect(row).toHaveCount(1);
     });
   });
 

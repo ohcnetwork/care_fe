@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, test } from "@playwright/test";
 import { format, parse } from "date-fns";
 import {
   encounterAction,
@@ -27,6 +26,7 @@ import {
   valueSetColumn,
 } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import {
   dateCell,

@@ -1,5 +1,3 @@
-import type { Page } from "@playwright/test";
-import { devices, expect, test } from "@playwright/test";
 import {
   createFacility,
   createHealthcareService,
@@ -13,6 +11,8 @@ import {
 } from "tests/helper/questionnaireV2";
 import { facilityRootOrganizationId } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import type { Page } from "tests/test";
+import { devices, expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -114,7 +114,7 @@ test.describe("Shared workspace navigation", () => {
       ).toHaveAttribute("aria-current", "page");
     });
 
-    await test.step("the header facility selector keeps every available facility and dashboard link", async () => {
+    await test.step("the header names the facility and the logo links to the dashboard", async () => {
       const response = await request.get(
         `${apiBaseUrl()}/api/v1/users/getcurrentuser/`,
         {
@@ -129,30 +129,15 @@ test.describe("Shared workspace navigation", () => {
         (facility) => facilityPath === `/facility/${facility.id}`,
       )!;
       const header = page.locator("[data-cui-app-header]");
-      const selector = header.getByRole("button", {
-        name: selectedFacility.name,
-        exact: true,
-      });
-      await expect(selector).toBeVisible();
       await expect(
-        navigation.getByRole("button", {
-          name: selectedFacility.name,
-          exact: true,
-        }),
+        header.getByText(selectedFacility.name, { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: selectedFacility.name, exact: true }),
       ).toHaveCount(0);
-      await selector.click();
-      const menu = page.getByRole("menu");
       await expect(
-        menu.getByRole("menuitem", { name: "View Dashboard", exact: true }),
+        page.getByRole("link", { name: "View Dashboard", exact: true }),
       ).toHaveAttribute("href", "/");
-      for (const facility of facilities) {
-        await expect(
-          menu.getByRole("menuitem", { name: facility.name, exact: true }),
-        ).toHaveAttribute("href", `/facility/${facility.id}/overview`);
-      }
-      await page.keyboard.press("Escape");
-      await expect(menu).toBeHidden();
-      await expect(selector).toBeFocused();
     });
 
     await test.step("billing selection and direct navigation expand the current section", async () => {
