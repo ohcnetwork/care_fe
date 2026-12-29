@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -36,7 +36,7 @@ test.describe("Back button should not appear when page is opened in a new tab wi
     await page.goto(`/facility/${facilityId}/billing/account`);
 
     // Click on the first "Go to account" button
-    await page.getByRole("button", { name: "Go to account" }).first().click();
+    await page.getByRole("link", { name: "Go to account" }).first().click();
 
     // Verify back button IS visible (has history)
     const backButtonOriginal = page.getByRole("button", { name: /back/i });

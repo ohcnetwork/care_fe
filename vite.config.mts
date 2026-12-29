@@ -17,12 +17,14 @@ import { JSDOM } from "jsdom";
 import { marked } from "marked";
 import path from "path";
 import { VitePWA } from "vite-plugin-pwa";
-import { autoRegisterComponents } from "./plugins/autoRegisterComponents";
-import { careConsoleArt } from "./plugins/careConsoleArt";
-import { fixSonnerPackageJson } from "./plugins/fixSonnerPackageJson";
-import { treeShakeCareIcons } from "./plugins/treeShakeCareIcons";
-import { typstCompilerWasm } from "./plugins/typstCompilerWasm";
-import validateEnv from "./scripts/validate-env";
+import { autoRegisterComponents } from "./plugins/autoRegisterComponents.ts";
+import { careConsoleArt } from "./plugins/careConsoleArt.ts";
+import { dedupeSharedImports } from "./plugins/dedupeSharedImports.ts";
+import { fixSonnerPackageJson } from "./plugins/fixSonnerPackageJson.ts";
+import { istanbulCoverage } from "./plugins/istanbulCoverage.ts";
+import { treeShakeCareIcons } from "./plugins/treeShakeCareIcons.ts";
+import { typstCompilerWasm } from "./plugins/typstCompilerWasm.ts";
+import validateEnv from "./scripts/validate-env.ts";
 
 const LOCAL_PLUGIN_MODULE_ID = "virtual:care-local-plugins";
 const RESOLVED_LOCAL_PLUGIN_MODULE_ID = `\0${LOCAL_PLUGIN_MODULE_ID}`;
@@ -408,10 +410,25 @@ function getDescriptionHtml(description: string) {
   return JSON.stringify(sanitizedHtml);
 }
 
+const federationShared = [
+  "react",
+  "react-dom",
+  "react-i18next",
+  "@tanstack/react-query",
+  // One router instance: plugins read the host router's context.
+  "@tanstack/react-router",
+  "sonner",
+  "decimal.js",
+];
+
 export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   const env = loadEnv(mode, process.cwd(), "");
 
   await validateEnv(env);
+
+  // `COVERAGE=true npm run build` instruments src/ with Istanbul so the
+  // Playwright runs can collect code coverage (see tests/test.ts).
+  const coverage = env.COVERAGE === "true";
 
   const cdnUrls =
     env.REACT_CDN_URLS ||
@@ -454,22 +471,15 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         remotes: {
           dummy: "",
         },
-        shared: [
-          "react",
-          "react-dom",
-          "react-i18next",
-          "@tanstack/react-query",
-          // One router instance: plugins read the host router's context.
-          "@tanstack/react-router",
-          "sonner",
-          "decimal.js",
-        ],
+        shared: federationShared,
       }),
+      dedupeSharedImports(federationShared),
       react(),
       treeShakeCareIcons({
         iconWhitelist: ["default"],
       }),
       typstCompilerWasm(),
+      coverage && istanbulCoverage(),
       VitePWA({
         strategies: "injectManifest",
         srcDir: "src",
@@ -480,7 +490,8 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
           type: "module",
         },
         injectManifest: {
-          maximumFileSizeToCacheInBytes: 8000000,
+          // Instrumented for coverage, the main chunk is about 18 MB.
+          maximumFileSizeToCacheInBytes: coverage ? 100_000_000 : 8000000,
           // Replaced per deployment, so it must always come from the network.
           globIgnores: ["**/node_modules/**/*", "runtime-env.js"],
         },
@@ -519,9 +530,9 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     ],
     resolve: {
       alias: {
-        "@": path.resolve(__dirname, "./src"),
-        "@careConfig": path.resolve(__dirname, "./care.config.ts"),
-        "@core": path.resolve(__dirname, "src/"),
+        "@": path.resolve(import.meta.dirname, "./src"),
+        "@careConfig": path.resolve(import.meta.dirname, "./care.config.ts"),
+        "@core": path.resolve(import.meta.dirname, "src/"),
       },
       // Dedupe shared packages so locally-served plugin source (apps/*) resolves
       // these from the main app's node_modules instead of the plugin's own copy.
@@ -552,10 +563,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     build: {
       target: "es2022",
       outDir: "build",
-      sourcemap: mode !== "production",
-    },
-    esbuild: {
-      target: "es2022",
+      sourcemap: coverage || mode !== "production",
     },
     server: {
       port: Number(process.env.PORT) || 4000,

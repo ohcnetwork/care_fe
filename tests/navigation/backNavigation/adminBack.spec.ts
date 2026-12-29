@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
 import { atPath, expectHistoryIndex } from "tests/helper/history";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -27,7 +27,7 @@ const CASES: AdminFormCase[] = [
     formPath: "/admin/actions/new",
     openForm: (page) =>
       page
-        .getByRole("button", { name: "New action configuration", exact: true })
+        .getByRole("link", { name: "New action configuration", exact: true })
         .click(),
     backLink: "Back",
   },

@@ -131,7 +131,7 @@ function DestinationCombobox<T extends DestinationOption>({
       <span
         className={cn(
           "w-0 min-w-0 flex-1 truncate text-left",
-          !selected && "text-muted-foreground",
+          !selected && "text-placeholder-foreground",
         )}
       >
         {selected?.name ?? placeholder}

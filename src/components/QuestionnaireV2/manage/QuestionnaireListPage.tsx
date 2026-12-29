@@ -35,7 +35,6 @@ import { useCanWriteQuestionnaire } from "@/components/QuestionnaireV2/useCanWri
 import useFilters from "@/hooks/useFilters";
 import { questionnaireListSearch } from "@/lib/router/search/admin";
 
-import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
 import { cn } from "@/lib/utils";
 import {
@@ -47,6 +46,7 @@ import {
 import questionnaireApi from "@/types/questionnaire/questionnaireApi";
 import query from "@/Utils/request/query";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { ImportQuestionnaireDialog } from "./ImportQuestionnaireDialog";
 
 const STATUS_TAB_ICONS: Record<QuestionStatus, React.ReactNode> = {
@@ -155,10 +155,10 @@ export function QuestionnaireListPage({
               <Upload className="size-4" />
               {t("import_questionnaire")}
             </Button>
-            <Button onClick={() => navigate({ href: `${scope.basePath}/new` })}>
+            <ButtonHrefLink href={`${scope.basePath}/new`}>
               <Plus className="mr-2 size-4" />
               {t("create_questionnaire")}
-            </Button>
+            </ButtonHrefLink>
           </div>
         )}
       </div>
@@ -172,12 +172,10 @@ export function QuestionnaireListPage({
           description={t("adjust_questionnaire_filters")}
           action={
             canWriteQuestionnaire ? (
-              <Button
-                onClick={() => navigate({ href: `${scope.basePath}/new` })}
-              >
+              <ButtonHrefLink href={`${scope.basePath}/new`}>
                 <Plus className="mr-2 size-4" />
                 {t("create_questionnaire")}
-              </Button>
+              </ButtonHrefLink>
             ) : undefined
           }
         />
@@ -256,22 +254,20 @@ export function QuestionnaireListPage({
       {!isLoading && !isPermissionLoading && questionnaires.length > 0 && (
         <div className="grid gap-3 md:hidden">
           {questionnaires.map((questionnaire) => (
-            <Button
+            <ButtonHrefLink
               key={questionnaire.id}
               variant="outline"
-              asChild
               className="h-auto block rounded-lg p-4 text-left whitespace-normal"
+              href={`${scope.basePath}/${questionnaire.id}`}
             >
-              <HrefLink href={`${scope.basePath}/${questionnaire.id}`}>
-                <p className="font-medium">{questionnaire.title}</p>
-                <p className="mt-1 line-clamp-2 text-sm text-gray-500">
-                  {questionnaire.description}
-                </p>
-                <Badge variant="secondary" className="mt-2 font-normal">
-                  {t(questionnaire.subject_type)}
-                </Badge>
-              </HrefLink>
-            </Button>
+              <p className="font-medium">{questionnaire.title}</p>
+              <p className="mt-1 line-clamp-2 text-sm text-gray-500">
+                {questionnaire.description}
+              </p>
+              <Badge variant="secondary" className="mt-2 font-normal">
+                {t(questionnaire.subject_type)}
+              </Badge>
+            </ButtonHrefLink>
           ))}
         </div>
       )}

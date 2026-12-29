@@ -3,7 +3,6 @@ import { useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getInventoryBasePath } from "@/pages/Facility/services/inventory/externalSupply/utils/inventoryUtils";
 
@@ -20,6 +19,7 @@ import {
 import query from "@/Utils/request/query";
 import { dateQueryString, dateTimeQueryString } from "@/Utils/utils";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import {
   dateFilter,
   inventoryPriorityFilter,
@@ -385,25 +385,21 @@ function OutgoingDeliveriesTab({
           />
         </div>
         <div className="flex items-center gap-2">
-          <Button
+          <ButtonHrefLink
             variant="primary"
-            onClick={() =>
-              navigate({
-                href: getInventoryBasePath(
-                  facilityId,
-                  locationId,
-                  internal,
-                  false,
-                  false,
-                  "new",
-                ),
-              })
-            }
+            href={getInventoryBasePath(
+              facilityId,
+              locationId,
+              internal,
+              false,
+              false,
+              "new",
+            )}
           >
             <CareIcon icon="l-plus" />
             {t("create_delivery")}
             <ShortcutBadge actionId="create-order" />
-          </Button>
+          </ButtonHrefLink>
         </div>
       </div>
       <DeliveryOrderTable

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, GitPullRequestArrow } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import {
   Item,
@@ -21,7 +21,7 @@ import {
   useAppointmentReferral,
 } from "./useAppointmentReferral";
 
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 
 export function ReferralAppointmentContext({
   appointment,
@@ -119,14 +119,15 @@ export function ReferralAppointmentContext({
             </Button>
           )}
           {context.returnUrl && (
-            <HrefLink
+            <ButtonHrefLink
               href={context.returnUrl}
               back={context.returnToReferral}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
+              variant="outline"
+              size="sm"
             >
               <ArrowLeft className="size-4" />
               {t("referral_return_to_referral")}
-            </HrefLink>
+            </ButtonHrefLink>
           )}
         </ItemActions>
       </Item>

@@ -147,7 +147,7 @@ export const Comment = ({ comment, created_by, created_date }: CommentRead) => (
           <Avatar
             name={formatName(created_by, true)}
             imageUrl={created_by?.profile_picture_url}
-            className="size-8 rounded-full object-cover"
+            className="size-8 object-cover"
           />
         </div>
       </TooltipComponent>

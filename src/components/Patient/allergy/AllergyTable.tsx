@@ -132,7 +132,7 @@ const AllergyCard = ({
             onClick={() => setShowNote(false)}
           >
             <X />
-            <span className="underline">{t("hide_note")}</span>
+            {t("hide_note")}
           </Button>
 
           <p className="text-sm text-gray-700 whitespace-pre-wrap pr-8 max-w-full break-words mt-2">

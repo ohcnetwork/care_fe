@@ -11,6 +11,7 @@
 )
 
 #let plain(body) = text(weight: "regular", body)
+#let status-label(body) = text(weight: "bold", fill: palette("red", 700), body)
 
 // A medication spans one row per instruction, plus one for a shared note.
 #let medication-cells(med) = {
@@ -21,7 +22,10 @@
     if i == 0 {
       cells += (
         spanned(text(fill: gray(600), weight: "regular", med.index)),
-        spanned(text(weight: "medium", med.name)),
+        spanned({
+          text(weight: "medium", med.name)
+          if med.status != none { [ ] + status-label(upper("(" + med.status + ")")) }
+        }),
       )
     }
     cells += (
@@ -79,6 +83,10 @@
       text(size: text-size.base, weight: "medium", fill: gray(950), rx.symbol)
       h(px(8))
       text(weight: "semibold", fill: gray(950), upper(rx.title))
+      if rx.status != none {
+        h(px(8))
+        status-label(upper("(" + rx.status + ")"))
+      }
       if rx.progress != none {
         h(px(8))
         text(weight: "medium", fill: gray(700), rx.progress)
@@ -93,12 +101,12 @@
       text(weight: "semibold", fill: gray(950), rx.prescribed_by)
       if rx.note != none {
         linebreak()
-        text(size: text-size.xs, fill: gray(700), l.note + ": " + rx.note)
+        text(size: text-size.xs, fill: gray(700), [#l.note: #rich-text(rx.note)])
       }
     })
     if rx.medications.len() > 0 {
       data-table(
-        columns: (auto, auto, auto, auto, auto, 1fr),
+        columns: (auto, 3fr, 1.75fr, 2.25fr, 1.5fr, 3.25fr),
         align: (center, left, left, left, left, left),
         header-align: (center, left, left, left, left, left),
         header: c.table_header,

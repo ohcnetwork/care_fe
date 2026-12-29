@@ -9,6 +9,7 @@ import encounterApi from "@/types/emr/encounter/encounterApi";
 import patientApi from "@/types/emr/patient/patientApi";
 import formSubmissionApi from "@/types/questionnaire/formSubmissionApi";
 import questionnaireApi from "@/types/questionnaire/questionnaireApi";
+import questionnaireResponseApi from "@/types/questionnaire/questionnaireResponseApi";
 import query from "@/Utils/request/query";
 
 import { isPatientBound, subjectKeyOf, type FillSubject } from "./subject";
@@ -17,6 +18,8 @@ interface FillPageQueriesOptions {
   subject: FillSubject;
   questionnaireId?: string;
   continueDraftId?: string;
+  /** A submitted response to edit (patient-bound subjects only). */
+  editResponseId?: string;
 }
 
 /** Route data only. The loaded session keeps its own creation-time form seeds. */
@@ -24,6 +27,7 @@ export function useFillPageQueries({
   subject,
   questionnaireId,
   continueDraftId,
+  editResponseId,
 }: FillPageQueriesOptions) {
   const patientBound = isPatientBound(subject) ? subject : undefined;
   const fixedQuestionnaire = questionnaireId
@@ -87,6 +91,23 @@ export function useFillPageQueries({
     enabled: !!continueDraftId && !!patientBound,
   });
 
+  // The patient-scoped route 404s for another patient's response.
+  const editResponseQuery = useQuery({
+    queryKey: [
+      "questionnaireResponses",
+      patientBound?.patientId,
+      "detail",
+      editResponseId,
+    ],
+    queryFn: query(questionnaireResponseApi.get, {
+      pathParams: {
+        patientId: patientBound?.patientId ?? "",
+        responseId: editResponseId ?? "",
+      },
+    }),
+    enabled: !!editResponseId && !!patientBound,
+  });
+
   const questionnaire = fixedQuestionnaire ?? questionnaireQuery.data;
   const encounter = encounterQuery.data;
   const patient = encounter?.patient ?? patientQuery.data;
@@ -96,6 +117,7 @@ export function useFillPageQueries({
     subject.type === "patient" ? patientQuery : undefined,
     continueDraftId ? serverDraftQuery : undefined,
     continueDraftId ? subjectDraftsQuery : undefined,
+    editResponseId ? editResponseQuery : undefined,
   ].filter((result) => result?.isError);
 
   // A refetch error retains same-key cached data. Keep the session mounted
@@ -111,6 +133,9 @@ export function useFillPageQueries({
     encounterId,
     patient,
     serverDraft: serverDraftQuery.data,
+    editResponse: editResponseQuery.data,
+    isEditResponseLoading: editResponseQuery.isLoading,
+    isEditResponseError: editResponseQuery.isError && !editResponseQuery.data,
     // Initial loading/failure may replace the page; a refresh may not.
     isQuestionnaireLoading: questionnaireQuery.isLoading,
     isQuestionnaireError:

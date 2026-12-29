@@ -1,10 +1,12 @@
-import { PaymentReconciliationPaymentMethod } from "../src/types/billing/paymentReconciliation/paymentReconciliation";
+// The Vite config loads this file in Node, which can't run the app's type
+// modules (enums, `@/` imports). Import only from import-free modules here.
+import { PaymentReconciliationPaymentMethod } from "../src/types/billing/paymentReconciliation/paymentMethod.ts";
+import type { EncounterDischargeDisposition } from "../src/types/emr/encounter/encounter.ts";
 import {
   ENCOUNTER_CLASS,
   ENCOUNTER_DISCHARGE_DISPOSITION,
-  EncounterDischargeDisposition,
-} from "../src/types/emr/encounter/encounter";
-import { parseCareApp } from "../src/Utils/careApps";
+} from "../src/types/emr/encounter/encounterCodes.ts";
+import { parseCareApp } from "../src/Utils/careApps.ts";
 
 import { z } from "zod";
 
@@ -165,6 +167,8 @@ export const envSchema = z
     REACT_APP_RESEND_OTP_TIMEOUT: positiveNumberAsString.optional(),
     REACT_APP_MAX_IMAGE_UPLOAD_SIZE_MB: positiveNumberAsString.optional(),
     REACT_APP_MAX_FILE_UPLOAD_SIZE_MB: positiveNumberAsString.optional(),
+    REACT_QUESTIONNAIRE_RESPONSE_EDIT_WINDOW_MINUTES:
+      positiveNumberAsString.optional(),
     REACT_PAGINATION_LIMIT_OFFSET_MAX_LIMIT: positiveNumberAsString.optional(),
     REACT_JWT_TOKEN_REFRESH_INTERVAL: positiveNumberAsString.optional(),
     REACT_DISABLE_PATIENT_LOGIN: booleanAsStringSchema.optional(),

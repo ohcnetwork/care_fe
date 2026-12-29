@@ -223,7 +223,6 @@ export function MedicineAdminSheet({
   const { facilityId } = useCurrentFacilitySilently();
   const canAddUnprescribed = isMedication || !!facilityId;
   const unprescribedKeys = Object.keys(unprescribedMedicines);
-  const administrationCount = selectedMedicines.size + unprescribedKeys.length;
 
   // Pre-select the latest active request when opening with a selectedGroup
   useEffect(() => {
@@ -287,12 +286,23 @@ export function MedicineAdminSheet({
     [medications, encounterId],
   );
 
+  // A selected order can stop being eligible while the sheet is open (put on
+  // hold or ended elsewhere). Its row is gone, so it must not be submitted.
+  const administrationIds = useMemo(
+    () => [
+      ...Array.from(selectedMedicines).filter((id) =>
+        medications.some((medication) => medication.id === id),
+      ),
+      ...Object.keys(unprescribedMedicines),
+    ],
+    [selectedMedicines, medications, unprescribedMedicines],
+  );
+
   const handleSubmit = (e: React.SyntheticEvent) => {
     e.preventDefault();
-    const administrations = [
-      ...Array.from(selectedMedicines),
-      ...unprescribedKeys,
-    ].map((id) => administrationRequests[id]);
+    const administrations = administrationIds.map(
+      (id) => administrationRequests[id],
+    );
     upsertAdministrations({
       datapoints: administrations,
     });
@@ -343,12 +353,8 @@ export function MedicineAdminSheet({
   );
 
   const isAllFormsValid = useMemo(
-    () =>
-      [
-        ...Array.from(selectedMedicines),
-        ...Object.keys(unprescribedMedicines),
-      ].every((id) => formValidation[id] !== false),
-    [selectedMedicines, unprescribedMedicines, formValidation],
+    () => administrationIds.every((id) => formValidation[id] !== false),
+    [administrationIds, formValidation],
   );
 
   return (
@@ -451,7 +457,7 @@ export function MedicineAdminSheet({
               type="submit"
               className="bg-primary-700 hover:bg-primary-700/90"
               disabled={
-                administrationCount === 0 || isPending || !isAllFormsValid
+                administrationIds.length === 0 || isPending || !isAllFormsValid
               }
               onClick={(e) => {
                 e.preventDefault();
@@ -464,7 +470,7 @@ export function MedicineAdminSheet({
                     isMedication
                       ? t("administer_medicines")
                       : t("record_intake")
-                  } (${administrationCount})`}
+                  } (${administrationIds.length})`}
             </Button>
           </SheetFooter>
         </form>

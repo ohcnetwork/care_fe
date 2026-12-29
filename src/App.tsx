@@ -14,7 +14,6 @@ import { displayCareConsoleArt } from "@/Utils/consoleArt";
 import queryClient from "@/Utils/request/queryClient";
 import careConfig from "@careConfig";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { RouterProvider } from "@tanstack/react-router";
 import { Suspense, useEffect } from "react";
 
@@ -61,9 +60,6 @@ const App = () => {
               </PluginEngine>
             </ShortcutProvider>
           </Suspense>
-
-          {/* Devtools are not included in production builds by default */}
-          <ReactQueryDevtools initialIsOpen={false} />
         </AppearanceProvider>
       </QueryClientProvider>
       <Integrations.Sentry disabled={!import.meta.env.PROD} />

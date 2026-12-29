@@ -76,9 +76,7 @@ export function FacilityHomeCover({
             size="sm"
           >
             <CareIcon icon="l-pen" className="text-white" aria-hidden="true" />
-            <span className="underline text-white">
-              {t("edit_cover_photo")}
-            </span>
+            <span className="text-white">{t("edit_cover_photo")}</span>
           </Button>
         )}
       </div>

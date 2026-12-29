@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   questionnaireStatusRadio,
   questionnaireSubjectTypeRadio,
@@ -7,6 +6,7 @@ import {
 } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -24,7 +24,7 @@ test.describe("Questionnaire v2 create (facility)", () => {
     const title = `QV2 ${faker.word.words(2)} ${Date.now()}`;
 
     await test.step("Open create form", async () => {
-      await page.getByRole("button", { name: "Create Questionnaire" }).click();
+      await page.getByRole("link", { name: "Create Questionnaire" }).click();
       await page.waitForURL(/\/settings\/questionnaires\/new$/);
       const draft = questionnaireStatusRadio(page, "Draft");
       const active = questionnaireStatusRadio(page, "Active");

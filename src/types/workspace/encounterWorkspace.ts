@@ -5,6 +5,7 @@ import type { WorkspaceTemplate } from "@/types/workspace/workspace";
 
 export const SYSTEM_PAGE_KEYS = [
   "updates",
+  "detected_issues",
   "responses",
   "observations",
   "medicines",

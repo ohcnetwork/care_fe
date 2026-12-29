@@ -1,15 +1,14 @@
-import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 import { Avatar } from "@/components/Common/Avatar";
 
 import { cn } from "@/lib/utils";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { FacilityListRead } from "@/types/facility/facility";
 import { renderGeoOrganizations } from "@/types/organization/organization";
 
@@ -91,38 +90,30 @@ export function OrganizationFacilityCard({ facility, showSettings }: Props) {
           showSettings ? "justify-between" : "",
         )}
       >
-        <Button
+        <ButtonLink
           variant="outline"
           size="default"
           className={showSettings ? "" : "w-full"}
-          asChild
+          to="/facility/$facilityId/settings/general"
+          params={{ facilityId: facility.id }}
         >
-          <Link
-            to="/facility/$facilityId/settings/general"
-            params={{ facilityId: facility.id }}
-          >
-            {t("view_facility")}
-            <ArrowUpRight data-icon="inline-end" />
-          </Link>
-        </Button>
+          {t("view_facility")}
+          <ArrowUpRight data-icon="inline-end" />
+        </ButtonLink>
         {showSettings && (
-          <Button
+          <ButtonLink
             variant="ghost"
             size="icon"
             className="@2xs/facility-card:w-auto"
             title={t("settings")}
-            asChild
+            to="/facility/$facilityId/settings/departments"
+            params={{ facilityId: facility.id }}
           >
-            <Link
-              to="/facility/$facilityId/settings/departments"
-              params={{ facilityId: facility.id }}
-            >
-              <Settings data-icon="inline-start" />
-              <span className="sr-only @2xs/facility-card:not-sr-only">
-                {t("settings")}
-              </span>
-            </Link>
-          </Button>
+            <Settings data-icon="inline-start" />
+            <span className="sr-only @2xs/facility-card:not-sr-only">
+              {t("settings")}
+            </span>
+          </ButtonLink>
         )}
       </div>
     </Card>

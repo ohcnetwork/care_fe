@@ -1,5 +1,8 @@
 import { execSync } from "child_process";
+import { createRequire } from "module";
 import os from "os";
+
+const require = createRequire(import.meta.url);
 
 const platform = os.platform();
 const arch = os.arch();

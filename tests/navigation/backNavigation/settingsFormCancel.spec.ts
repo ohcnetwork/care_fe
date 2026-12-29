@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { atPath, expectHistoryIndex } from "tests/helper/history";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -29,7 +29,7 @@ test.describe("Cancel on facility settings forms", () => {
     }) => {
       const listPath = `/facility/${getFacilityId()}/settings/${list}`;
       await page.goto(listPath);
-      await page.getByRole("button", { name: open, exact: true }).click();
+      await page.getByRole("link", { name: open, exact: true }).click();
       await expect(page).toHaveURL(`${listPath}/new`);
       await expectHistoryIndex(page, 1);
 

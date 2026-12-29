@@ -1,5 +1,9 @@
+import containerQueries from "@tailwindcss/container-queries";
+import forms from "@tailwindcss/forms";
+import typography from "@tailwindcss/typography";
+
 /** @type {import('tailwindcss').Config} */
-module.exports = {
+export default {
   darkMode: ["class"],
   theme: {
     extend: {
@@ -48,9 +52,5 @@ module.exports = {
     "./apps/**/*.{html,md,js,jsx,ts,tsx}",
     "./index.html",
   ],
-  plugins: [
-    require("@tailwindcss/forms"),
-    require("@tailwindcss/typography"),
-    require("@tailwindcss/container-queries"),
-  ],
+  plugins: [forms, typography, containerQueries],
 };

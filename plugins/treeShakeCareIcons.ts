@@ -1,7 +1,7 @@
 import * as fs from "fs";
 import { globSync } from "glob";
 import * as path from "path";
-import { Plugin } from "vite";
+import type { Plugin } from "vite";
 
 /**
  * Interface defining options for the treeShakeUniconPathsPlugin.
@@ -24,7 +24,7 @@ export interface TreeShakeCareIconsOptions {
 export function treeShakeCareIcons(
   options: TreeShakeCareIconsOptions = { iconWhitelist: [] },
 ): Plugin {
-  const rootDir = path.resolve(__dirname, ".."); // update this if moving this code to a different file
+  const rootDir = path.resolve(import.meta.dirname, ".."); // update this if moving this code to a different file
   const lineIconNameRegex = /"l-[a-z]+(?:-[a-z]+)*"/g;
   const allUniconPaths = JSON.parse(
     fs.readFileSync(

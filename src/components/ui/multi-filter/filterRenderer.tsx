@@ -3,6 +3,7 @@ import { type ReactNode, type Ref } from "react";
 import { TagConfig } from "@/types/emr/tagConfig/tagConfig";
 import { FacilityOrganizationRead } from "@/types/facilityOrganization/facilityOrganization";
 import { LocationRead } from "@/types/location/location";
+import { Organization } from "@/types/organization/organization";
 import { UserReadMinimal } from "@/types/user/user";
 
 import RenderFacilityUserFilter from "@/components/ui/multi-filter/facilityUserFilter";
@@ -13,13 +14,18 @@ import RenderCommandFilter from "./commandFilter";
 import RenderDateFilter, { type DateFilterHandle } from "./dateFilter";
 import RenderDepartmentFilter from "./departmentFilter";
 import FilterFooter from "./filterFooter";
-import RenderLocationFilter from "./locationFilter";
+import {
+  RenderLocationFilter,
+  RenderOrganizationFilter,
+  RenderQuestionnaireFilter,
+} from "./remoteChoiceFilter";
 import RenderTagFilter from "./tagFilter";
 import NavigationHelper from "./utils/navigation-helper";
 import {
   FilterDateRange,
   FilterState,
   FilterValues,
+  QuestionnaireFilterValue,
   isSingleSelectFilter,
 } from "./utils/Utils";
 
@@ -118,14 +124,11 @@ export default function FilterRenderer({
       return (
         <>
           <RenderLocationFilter
+            {...commonProps}
             filter={filter}
-            selectedLocations={selected as LocationRead[]}
-            onFilterChange={onFilterChange}
-            handleBack={handleBack}
-            handleClose={handleClose}
-            facilityId={facilityId}
+            selected={selected as LocationRead[]}
           />
-          {footer(<NavigationHelper isActiveFilter />)}
+          {footer()}
         </>
       );
     case "activity_definition":
@@ -146,6 +149,28 @@ export default function FilterRenderer({
           <RenderFacilityUserFilter
             {...commonProps}
             selectedUsers={selected as UserReadMinimal[]}
+          />
+          {footer()}
+        </>
+      );
+    case "questionnaire":
+      return (
+        <>
+          <RenderQuestionnaireFilter
+            {...commonProps}
+            filter={filter}
+            selected={selected as QuestionnaireFilterValue[]}
+          />
+          {footer()}
+        </>
+      );
+    case "organization":
+      return (
+        <>
+          <RenderOrganizationFilter
+            {...commonProps}
+            filter={filter}
+            selected={selected as Organization[]}
           />
           {footer()}
         </>

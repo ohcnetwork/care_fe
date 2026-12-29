@@ -34,6 +34,7 @@ export function standardWorkspacePages(
             widgets: [
               "quick_actions",
               "favorite_forms",
+              "detected_issues",
               "encounter_extensions",
               "draft_forms",
               "referrals",

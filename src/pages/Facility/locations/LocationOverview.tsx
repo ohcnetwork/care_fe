@@ -49,6 +49,7 @@ export function LocationOverview({
     }),
   });
 
+  const usesInventory = (location?.inventory_usage ?? "none") !== "none";
   const isStore = location?.inventory_usage === "store";
 
   const linkGroups = [
@@ -63,6 +64,8 @@ export function LocationOverview({
     {
       title: t("pharmacy"),
       icon: Pill,
+      // Pharmacy is only for locations that use inventory
+      hidden: !usesInventory,
       links: [
         { label: t("prescription_queue"), path: "/medication_requests" },
         { label: t("dispense"), path: "/medication_dispense" },
@@ -72,6 +75,7 @@ export function LocationOverview({
     {
       title: t("inventory"),
       icon: Package,
+      // Without inventory, only To Receive stays, for transfers already sent
       links: [
         { label: t("items"), path: "/inventory/summary" },
         { label: t("to_receive"), path: "/inventory/internal/receive/" },
@@ -89,7 +93,9 @@ export function LocationOverview({
               },
             ]
           : []),
-      ],
+      ].filter(
+        ({ path }) => usesInventory || path === "/inventory/internal/receive/",
+      ),
     },
     {
       title: t("scheduling"),
@@ -100,7 +106,7 @@ export function LocationOverview({
         { label: t("queues"), path: "/queues" },
       ],
     },
-  ];
+  ].filter((group) => !group.hidden);
 
   const LocationIcon = location && LocationTypeIcons[location.form];
 

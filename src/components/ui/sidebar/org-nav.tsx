@@ -11,6 +11,7 @@ function generateOrganizationLinks(
   return organizations
     .filter((org) => org.org_type === OrgType.GOVT)
     .map((org) => ({
+      id: `organization.${org.id}`,
       name: org.name,
       url: `/organization/${org.id}`,
       icon: <Building2 />,

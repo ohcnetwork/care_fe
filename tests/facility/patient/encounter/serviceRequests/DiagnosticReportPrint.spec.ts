@@ -1,8 +1,10 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import { jsPDF } from "jspdf";
+import { readPrintedPages, readPrintedText } from "tests/helper/printPdf";
+import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -64,29 +66,40 @@ async function mockReport(
   );
 }
 
+/**
+ * The reports whose attachment list the page has loaded. Start it before the
+ * navigation that loads them, so no response is missed.
+ */
+function trackAttachmentLists(page: Page): Set<string> {
+  const loaded = new Set<string>();
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    const reportId = url.searchParams.get("associating_id");
+    if (url.pathname === "/api/v1/files/" && reportId) loaded.add(reportId);
+  });
+  return loaded;
+}
+
+/**
+ * Waits for the print preview's PDF in its two steps: the reports and their
+ * attachment lists load, then the PDF is built from them (Print turns on).
+ * On a busy runner the two together can take longer than one wait allows.
+ */
+async function expectPrintReady(
+  page: Page,
+  attachmentLists: Set<string>,
+  reportIds: string[],
+) {
+  await expect
+    .poll(() => reportIds.every((id) => attachmentLists.has(id)))
+    .toBe(true);
+  await expect(page.getByRole("button", { name: /^print/i })).toBeEnabled();
+}
+
 test.describe("Diagnostic report printing", () => {
   let patientId: string;
   let serviceRequestId: string;
   let printUrl: string;
-
-  async function readPrintedText(page: Page) {
-    const bytes = await page.evaluate(async () => {
-      const src = document.querySelector("iframe")!.src;
-      return Array.from(new Uint8Array(await (await fetch(src)).arrayBuffer()));
-    });
-    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-    const pdf = await pdfjs.getDocument({ data: new Uint8Array(bytes) })
-      .promise;
-    let text = "";
-    for (let number = 1; number <= pdf.numPages; number++) {
-      const content = await (await pdf.getPage(number)).getTextContent();
-      text += content.items
-        .map((item) => ("str" in item ? item.str : ""))
-        .join(" ");
-      text += " ";
-    }
-    return text.replace(/\s+/g, " ");
-  }
 
   test.beforeEach(() => {
     patientId = getPatientId();
@@ -177,9 +190,10 @@ test.describe("Diagnostic report printing", () => {
       route.fulfill({ json: { count: 0, results: [] } }),
     );
 
+    const attachmentLists = trackAttachmentLists(page);
     await page.goto(printUrl);
 
-    await expect(page.getByRole("button", { name: /^print/i })).toBeEnabled();
+    await expectPrintReady(page, attachmentLists, [report.id]);
     await expect(page.locator(".react-pdf__Page__canvas")).toHaveCount(1);
     const text = await readPrintedText(page);
     expect(text).toContain(report.code.display);
@@ -207,6 +221,96 @@ test.describe("Diagnostic report printing", () => {
     ]) {
       expect(text).toContain(line);
     }
+  });
+
+  test("prints the reports ticked in the encounter's reports tab", async ({
+    page,
+  }) => {
+    const reports = [1, 2, 3].map(() =>
+      createReport(patientId, faker.string.uuid()),
+    );
+    const [first, skipped, last] = reports;
+    last.status = "preliminary";
+    await page.route(
+      `**/api/v1/patient/${patientId}/diagnostic_report/?*`,
+      (route) =>
+        route.fulfill({ json: { count: reports.length, results: reports } }),
+    );
+    for (const report of reports) {
+      await mockReport(page, patientId, report);
+    }
+    const fileId = faker.string.uuid();
+    const scanUrl = `/print-test-${fileId}.pdf`;
+    const scan = new jsPDF();
+    scan.text("Attached scan", 20, 20);
+    await page.route("**/api/v1/files/?*", (route) =>
+      route.fulfill({
+        json:
+          new URL(route.request().url()).searchParams.get("associating_id") ===
+          first.id
+            ? {
+                count: 1,
+                results: [
+                  {
+                    id: fileId,
+                    name: "scan",
+                    extension: "pdf",
+                    is_archived: false,
+                    upload_completed: true,
+                    created_date: new Date().toISOString(),
+                    uploaded_by: {
+                      username: "lab",
+                      first_name: "Lab",
+                      last_name: "",
+                    },
+                  },
+                ],
+              }
+            : { count: 0, results: [] },
+      }),
+    );
+    await page.route(`**/api/v1/files/${fileId}/?*`, (route) =>
+      route.fulfill({ json: { id: fileId, read_signed_url: scanUrl } }),
+    );
+    await page.route(`**${scanUrl}`, (route) =>
+      route.fulfill({
+        contentType: "application/pdf",
+        body: Buffer.from(scan.output("arraybuffer")),
+      }),
+    );
+
+    await page.goto(
+      `/facility/${getFacilityId()}/patient/${patientId}/encounter/${getEncounterId()}/diagnostic_reports`,
+    );
+    // Ticked out of order; printed in list order
+    for (const report of [last, first]) {
+      await page
+        .getByRole("checkbox", { name: report.service_request.title })
+        .click();
+    }
+    const attachmentLists = trackAttachmentLists(page);
+    await page.getByRole("button", { name: "Print Selected" }).click();
+
+    await expect(page).toHaveURL(
+      new RegExp(`/diagnostic_reports/${first.id},${last.id}/print$`),
+    );
+    await expectPrintReady(page, attachmentLists, [first.id, last.id]);
+    const pages = await readPrintedPages(page);
+    const text = pages.join(" ");
+    expect(text).toContain(first.code.display);
+    expect(text).toContain(last.code.display);
+    expect(text.indexOf(first.code.display)).toBeLessThan(
+      text.indexOf(last.code.display),
+    );
+    expect(text).not.toContain(skipped.code.display);
+    // Mixed requests get the generic heading
+    expect(text.toLowerCase()).toContain("diagnostic reports");
+    expect(text).toContain("Preliminary");
+    // Last page is the scan, captioned with its report
+    const scanPage = pages.at(-1);
+    expect(pages.length).toBeGreaterThan(1);
+    expect(scanPage).toContain(first.code.display);
+    expect(scanPage).not.toContain(last.code.display);
   });
 
   test("does not print a single report when its attachment list fails", async ({

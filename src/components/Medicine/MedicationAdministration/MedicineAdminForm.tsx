@@ -35,6 +35,7 @@ import {
 } from "@/types/emr/medicationAdministration/medicationAdministration";
 import {
   ACTIVE_MEDICATION_STATUSES,
+  displayMedicationName,
   DosageQuantity,
   getMedicationActiveWindow,
   MedicationRequestRead,
@@ -701,7 +702,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
         <div className="flex items-center gap-2 flex-wrap">
           <h3 className="text-lg font-semibold">
             {medication
-              ? medication.medication?.display
+              ? displayMedicationName(medication)
               : (productName ?? administrationRequest.medication?.display)}
           </h3>
           {!medication && (
@@ -711,8 +712,13 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
         {medication && lastAdministeredDate && (
           <p className="text-sm text-gray-500">
             {t("last_administered")}{" "}
-            {formatDistanceToNow(new Date(lastAdministeredDate))} {t("ago")}{" "}
-            {t("by")} {formatName(medication.created_by)}
+            {formatDistanceToNow(new Date(lastAdministeredDate))} {t("ago")}
+            {lastAdministeredBy && (
+              <>
+                {" · "}
+                {t("recorded_by")} {lastAdministeredBy}
+              </>
+            )}
           </p>
         )}
         {medication && (
@@ -721,7 +727,13 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
             {formatDistanceToNow(
               new Date(medication.authored_on || medication.created_date),
             )}{" "}
-            {t("ago")} {t("by")} {lastAdministeredBy}
+            {t("ago")}
+            {medication.requester && (
+              <>
+                {" "}
+                {t("by")} {formatName(medication.requester)}
+              </>
+            )}
           </p>
         )}
       </div>

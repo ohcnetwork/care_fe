@@ -10,16 +10,33 @@ import Loading from "@/components/Common/Loading";
 
 import { PluginRouteAttacher } from "@/lib/router/pluginRoutes";
 import { isShowingPreviousPage } from "@/lib/router/previousPage";
+import { PLUGIN_Component } from "@/PluginEngine";
 import type { RouterContext } from "@/router";
 import { AreaChrome, useResolvedArea } from "@/Routers/AreaChrome";
 
-const RouterDevtools = import.meta.env.DEV
-  ? lazy(() =>
-      import("@tanstack/react-router-devtools").then((module) => ({
-        default: module.TanStackRouterDevtools,
-      })),
-    )
-  : () => null;
+// Development only, and only the tools listed in REACT_ENABLED_DEV_TOOLS
+// (e.g. "tanstack-query,tanstack-router").
+const enabledDevTools = (import.meta.env.REACT_ENABLED_DEV_TOOLS ?? "")
+  .split(",")
+  .map((tool) => tool.trim());
+
+const QueryDevtools =
+  import.meta.env.DEV && enabledDevTools.includes("tanstack-query")
+    ? lazy(() =>
+        import("@tanstack/react-query-devtools").then((module) => ({
+          default: module.ReactQueryDevtools,
+        })),
+      )
+    : () => null;
+
+const RouterDevtools =
+  import.meta.env.DEV && enabledDevTools.includes("tanstack-router")
+    ? lazy(() =>
+        import("@tanstack/react-router-devtools").then((module) => ({
+          default: module.TanStackRouterDevtools,
+        })),
+      )
+    : () => null;
 
 /**
  * While the router loads a page for a different route, the previous page
@@ -66,7 +83,9 @@ function RootComponent() {
         <Loading />
       )}
       <PluginRouteAttacher />
+      <PLUGIN_Component __name="GlobalMount" __fallback={null} />
       <Suspense>
+        <QueryDevtools initialIsOpen={false} />
         <RouterDevtools position="bottom-right" />
       </Suspense>
     </>

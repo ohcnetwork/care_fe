@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { MapPinOff, PenLine } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,6 +22,7 @@ import { LocationTypeIcons } from "@/types/location/location";
 import locationApi from "@/types/location/locationApi";
 import { buildLocationPath } from "@/types/location/utils";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import LocationSheet from "./LocationSheet";
 import { LocationChildren } from "./components/LocationChildren";
 
@@ -75,14 +75,13 @@ export default function LocationView({ id, facilityId }: Props) {
                 {t("retry")}
               </Button>
             )}
-            <Button variant="outline" asChild>
-              <Link
-                to="/facility/$facilityId/settings/locations"
-                params={{ facilityId }}
-              >
-                {t("locations")}
-              </Link>
-            </Button>
+            <ButtonLink
+              variant="outline"
+              to="/facility/$facilityId/settings/locations"
+              params={{ facilityId }}
+            >
+              {t("locations")}
+            </ButtonLink>
           </div>
         }
       />

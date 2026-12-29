@@ -1,11 +1,11 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   createQuestionnaire,
   openQuestionBuilder,
 } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -57,12 +57,12 @@ test.describe("Questionnaire v2 versions", () => {
         page.getByRole("heading", { name: "Version history" }),
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Open" }).first(),
+        page.getByRole("link", { name: "Open" }).first(),
       ).toBeVisible();
     });
 
     await test.step("Opening the past revision shows the old content full-page", async () => {
-      await page.getByRole("button", { name: "Open" }).first().click();
+      await page.getByRole("link", { name: "Open" }).first().click();
       await page.waitForURL(/\/versions\/[0-9a-f-]+$/);
       await expect(page.getByText("Past revision")).toBeVisible();
       await expect(page.getByText(titleA)).toBeVisible();

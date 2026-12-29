@@ -2,10 +2,12 @@ import { z } from "zod";
 
 import {
   paginationSearch,
+  searchDate,
   searchEnum,
   searchString,
 } from "@/lib/router/search/fields";
 import { ENCOUNTER_CLASS } from "@/types/emr/encounter/encounter";
+import { PLOT_VIEWS, PLOT_WINDOWS } from "@/types/emr/observation/plotConfig";
 import { Priority, Status } from "@/types/emr/serviceRequest/serviceRequest";
 import { WORKSPACE_STATUSES } from "@/types/workspace/workspace";
 
@@ -37,9 +39,9 @@ export const encounterListSearch = z.object({
 
 /**
  * The encounter page. Its tabs (files, consents, service requests,
- * diagnostic reports, plots, responses, referrals...) share the query
- * string and parse their own schemas. The route lists the keys that all
- * tabs read the same way.
+ * diagnostic reports, plots, responses, referrals, detected issues...)
+ * share the query string and parse their own schemas. The route lists the
+ * keys that all tabs read the same way.
  */
 export const encounterShowSearch = z.object({
   ...paginationSearch,
@@ -71,15 +73,32 @@ export const diagnosticReportListSearch = z.object({
 export const plotsSearch = z.object({
   /** The id of a plot in the plots config. */
   plot: searchString(),
+  /** The time span of the charts. Defaults by encounter class. */
+  window: searchEnum(PLOT_WINDOWS),
+  /** Charts, or a table of readings by time. */
+  view: searchEnum(PLOT_VIEWS),
 });
 
 /** The responses tab, of an encounter or in the patient history. */
 export const responseListSearch = z.object({
+  /** The id of the form; its earlier versions' responses are included. */
+  questionnaire: searchString(),
+  /** Links saved before forms were filtered by id. */
   questionnaireSlug: searchString(),
   questionnaireTitle: searchString(),
   responseId: searchString(),
   /** The id of an author role. */
   role: searchString(),
+  created_date_after: searchDate(),
+  created_date_before: searchDate(),
+});
+
+/** The detected issues tab of an encounter. */
+export const detectedIssueListSearch = z.object({
+  /** The id of the issue on show. */
+  issue: searchString(),
+  /** `closed` lists the history. Without it, the tab lists the open issues. */
+  issueView: searchEnum(["open", "closed"]),
 });
 
 /** The encounter workspaces list, of the instance or of a facility. */

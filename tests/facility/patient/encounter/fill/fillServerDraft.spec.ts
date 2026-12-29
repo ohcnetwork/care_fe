@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { type Page, expect, test } from "@playwright/test";
 import {
   adminApiHeaders,
   apiBaseUrl,
@@ -10,6 +9,7 @@ import { expectToast } from "tests/helper/ui";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { type Page, expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -261,7 +261,7 @@ test.describe("Fill page server draft", () => {
 
     // Continue deep-links back with ?continue_draft= and the server copy
     // seeds the store.
-    await savedRow.getByRole("button", { name: /^Continue/ }).click();
+    await savedRow.getByRole("link", { name: /^Continue/ }).click();
     await page.waitForURL(/continue_draft=/);
     expect(draftIdFromUrl(page.url())).toBe(draftId);
     await expect(noteBox()).toHaveValue(note);
@@ -289,14 +289,14 @@ test.describe("Fill page server draft", () => {
     ]);
     expect(updatedResponse.ok()).toBe(true);
     await page.waitForURL(/\/updates$/);
-    await expect(
-      savedRow.getByRole("button", { name: /^Continue/ }),
-    ).toHaveCount(1);
+    await expect(savedRow.getByRole("link", { name: /^Continue/ })).toHaveCount(
+      1,
+    );
     await expect(
       savedRow.locator("input, textarea, [data-question-id]"),
     ).toHaveCount(0);
 
-    await savedRow.getByRole("button", { name: /^Continue/ }).click();
+    await savedRow.getByRole("link", { name: /^Continue/ }).click();
     await page.waitForURL(/continue_draft=/);
     expect(draftIdFromUrl(page.url())).toBe(draftId);
     await expect(noteBox()).toHaveValue(editedNote);
@@ -347,7 +347,7 @@ test.describe("Fill page server draft", () => {
     await page.waitForURL(/\/updates$/);
 
     await serverDraftRow(page, draftId)
-      .getByRole("button", { name: /^Continue/ })
+      .getByRole("link", { name: /^Continue/ })
       .click();
     await page.waitForURL(/continue_draft=/);
     await expect(noteBox()).toHaveValue(note);
@@ -373,7 +373,7 @@ test.describe("Fill page server draft", () => {
     await page.getByRole("button", { name: "Minimize", exact: true }).click();
     await page.waitForURL(/\/updates$/);
     await serverDraftRow(page, draftId)
-      .getByRole("button", { name: /^Continue/ })
+      .getByRole("link", { name: /^Continue/ })
       .click();
     await page.waitForURL(/continue_draft=/);
     expect(draftIdFromUrl(page.url())).toBe(draftId);
@@ -460,7 +460,7 @@ test.describe("Fill page server draft", () => {
     await page.waitForURL(/\/updates$/);
 
     await serverDraftRow(page, draftId)
-      .getByRole("button", { name: /^Continue/ })
+      .getByRole("link", { name: /^Continue/ })
       .click();
     await page.waitForURL(/continue_draft=/);
     expect(draftIdFromUrl(page.url())).toBe(draftId);

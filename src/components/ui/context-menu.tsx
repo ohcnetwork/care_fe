@@ -315,7 +315,7 @@ function ContextMenuLabel({
       data-slot="context-menu-label"
       data-inset={inset}
       className={cn(
-        "text-muted-foreground px-2 py-1.5 text-xs font-medium data-inset:pl-8",
+        "text-soft-foreground px-2 pt-1.5 pb-0.5 text-xs font-medium data-inset:pl-8",
         className,
       )}
       {...props}

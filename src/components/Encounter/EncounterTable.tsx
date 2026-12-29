@@ -1,19 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, MapPin, Stethoscope } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { EncounterActions } from "@/components/Encounter/EncounterActions";
 import {
+  EncounterPatientMeta,
   EncounterStatusBadge,
-  EncounterTimeCell,
-  LiveDot,
-  PatientMeta,
+  EncounterTagStrip,
+  EncounterWhenCell,
   patientHomeSearch,
-  useEncounterTime,
   viewEncounterParams,
 } from "@/components/Encounter/EncounterCardParts";
-import { Badge, BadgeVariant } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -31,13 +29,11 @@ import {
 
 import { cn } from "@/lib/utils";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import {
-  ENCOUNTER_CLASSES_COLORS,
-  ENCOUNTER_PRIORITY_COLORS,
   EncounterListRead,
   EncounterRead,
 } from "@/types/emr/encounter/encounter";
-import { LocationTypeIcons } from "@/types/location/location";
 import { getLocationPath } from "@/types/location/utils";
 import { formatName } from "@/Utils/utils";
 
@@ -52,13 +48,9 @@ export const ENCOUNTER_TABLE_MIN_WIDTH = 600;
 
 // The layout follows the table's own width, not the viewport's: the sidebar
 // changes how much room the table gets. From 56rem (896px, @4xl) the table shows
-// eight columns; below it, related columns merge into two-line cells.
+// six columns; below it, related columns merge into two-line cells.
 const WIDE = "hidden @4xl:table-cell";
 const COMPACT = "@4xl:hidden";
-
-// Secondary details in a row: the location, the practitioner, and the dash
-// shown when either is missing.
-const DETAIL_TEXT = "text-sm text-soft-foreground";
 
 interface EncounterTableProps {
   encounters: Encounter[];
@@ -71,9 +63,9 @@ interface EncounterTableProps {
 /**
  * The list view of the encounters list: one row per encounter, from the
  * list response alone. The whole row opens the encounter through a link
- * stretched over it; the patient name (to Patient Home), the tooltips, the
- * gear and the chevron sit above it. No sorting: the list API isn't asked
- * to order, and the page is only one of many.
+ * stretched over it; the patient name, the tooltips, the gear and the
+ * action buttons sit above it. No sorting: the list API isn't asked to
+ * order, and the page is only one of many.
  */
 export function EncounterTable({
   encounters,
@@ -92,48 +84,36 @@ export function EncounterTable({
       <Table className="min-w-150 table-fixed">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead className={cn(headCell, "w-1/4 @4xl:w-1/5")}>
+            <TableHead className={cn(headCell, "w-1/4")}>
               {t("patient")}
             </TableHead>
-            <TableHead className={cn(headCell, WIDE, "w-1/10")}>
+            <TableHead className={cn(headCell, WIDE, "w-1/8")}>
               {t("status")}
             </TableHead>
-            <TableHead className={cn(headCell, WIDE, "w-3/20")}>
+            <TableHead className={cn(headCell, WIDE, "w-1/5")}>
               {t("encounter_table_when")}
             </TableHead>
             <TableHead
-              className={cn(headCell, COMPACT, "w-1/5 truncate")}
+              className={cn(headCell, COMPACT, "w-1/4 truncate")}
               title={t("encounter_table_status_time")}
             >
               {t("encounter_table_status_time")}
             </TableHead>
-            <TableHead className={cn(headCell, WIDE, "w-1/10")}>
-              {t("class")}
-            </TableHead>
-            <TableHead className={cn(headCell, WIDE, "w-1/10")}>
-              {t("priority")}
-            </TableHead>
-            <TableHead
-              className={cn(headCell, COMPACT, "w-1/5 truncate")}
-              title={t("encounter_table_class_priority")}
-            >
-              {t("encounter_table_class_priority")}
-            </TableHead>
-            <TableHead className={cn(headCell, WIDE, "w-3/20")}>
+            <TableHead className={cn(headCell, WIDE)}>
               {t("location")}
             </TableHead>
-            <TableHead className={cn(headCell, WIDE, "w-3/20")}>
+            <TableHead className={cn(headCell, WIDE)}>
               {t("practitioner")}
             </TableHead>
             <TableHead
-              className={cn(headCell, COMPACT, "w-1/4 truncate")}
+              className={cn(headCell, COMPACT, "truncate")}
               title={t("encounter_table_location_practitioner")}
             >
               {t("encounter_table_location_practitioner")}
             </TableHead>
-            {/* Fits the gear and the chevron, two standard 40px buttons. */}
-            <TableHead className={cn(headCell, "w-25 text-right")}>
-              {t("actions")}
+            {/* Fits the gear and the icon-only View button. */}
+            <TableHead className={cn(headCell, "w-28 text-right")}>
+              <span className="sr-only">{t("actions")}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -161,7 +141,7 @@ function SkeletonRow() {
       <TableCell>
         <div className="space-y-1.5">
           <Skeleton className="h-3.5 w-32" />
-          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-3 w-24" />
         </div>
       </TableCell>
       <TableCell className={WIDE}>
@@ -169,7 +149,7 @@ function SkeletonRow() {
       </TableCell>
       <TableCell className={WIDE}>
         <div className="space-y-1.5">
-          <Skeleton className="h-3.5 w-24" />
+          <Skeleton className="h-3.5 w-20" />
           <Skeleton className="h-3 w-28" />
         </div>
       </TableCell>
@@ -177,18 +157,6 @@ function SkeletonRow() {
         <div className="space-y-1.5">
           <Skeleton className="h-5 w-20 rounded-sm" />
           <Skeleton className="h-3.5 w-16" />
-        </div>
-      </TableCell>
-      <TableCell className={WIDE}>
-        <Skeleton className="h-5 w-16 rounded-sm" />
-      </TableCell>
-      <TableCell className={WIDE}>
-        <Skeleton className="h-5 w-16 rounded-sm" />
-      </TableCell>
-      <TableCell className={COMPACT}>
-        <div className="space-y-1">
-          <Skeleton className="h-5 w-16 rounded-sm" />
-          <Skeleton className="h-5 w-14 rounded-sm" />
         </div>
       </TableCell>
       <TableCell className={WIDE}>
@@ -204,7 +172,8 @@ function SkeletonRow() {
         </div>
       </TableCell>
       <TableCell>
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-0.5">
+          <Skeleton className="size-10 rounded-md" />
           <Skeleton className="size-10 rounded-md" />
         </div>
       </TableCell>
@@ -222,10 +191,24 @@ function EncounterTableRow({
   const { t } = useTranslation();
   const { patient } = encounter;
   const practitioner = encounter.care_team?.[0]?.member;
-  const practitionerName = practitioner ? formatName(practitioner) : undefined;
   const location = encounter.current_location;
-  const classLabel = t(`encounter_class__${encounter.encounter_class}`);
-  const priorityLabel = t(`encounter_priority__${encounter.priority}`);
+  const when = <EncounterWhenCell encounter={encounter} />;
+  const locationLabel = location ? (
+    <LocationLabel location={location} />
+  ) : (
+    <NotAssigned />
+  );
+  const practitionerLabel = practitioner ? (
+    <span
+      // Above the row's link, so the full name shows on hover.
+      className="relative z-10 block w-fit max-w-full truncate text-sm"
+      title={formatName(practitioner)}
+    >
+      {formatName(practitioner)}
+    </span>
+  ) : (
+    <NotAssigned />
+  );
 
   return (
     <TableRow
@@ -250,82 +233,42 @@ function EncounterTableRow({
             </TooltipTrigger>
             <TooltipContent>{t("patient_home")}</TooltipContent>
           </Tooltip>
-          <PatientMeta patient={patient} />
+          <EncounterPatientMeta encounter={encounter} indicatorSize="sm" />
+          {/* Above the row's link, so the "+N more" tooltip opens on hover. */}
+          <EncounterTagStrip
+            encounter={encounter}
+            className="relative z-10 mt-1"
+          />
         </div>
       </TableCell>
 
       {/* Wide: status and time in their own columns. */}
-      <TableCell className={cn(WIDE, "whitespace-normal")}>
+      <TableCell className={cn(WIDE, "overflow-hidden whitespace-normal")}>
         <StatusBadges encounter={encounter} />
       </TableCell>
-      <TableCell className={WIDE}>
-        <EncounterTimeCell encounter={encounter} />
-      </TableCell>
-      {/* Compact: the status above the time; its wording in a tooltip. */}
+      <TableCell className={WIDE}>{when}</TableCell>
+      {/* Compact: the status above the time. */}
       <TableCell className={cn(COMPACT, "whitespace-normal")}>
         <div className="flex min-w-0 flex-col gap-1">
           <StatusBadges encounter={encounter} />
-          <CompactTime encounter={encounter} />
-        </div>
-      </TableCell>
-
-      {/* Wide: class and priority in their own columns. */}
-      <TableCell className={cn(WIDE, "overflow-hidden")}>
-        <TruncatedBadge
-          variant={ENCOUNTER_CLASSES_COLORS[encounter.encounter_class]}
-          label={classLabel}
-        />
-      </TableCell>
-      <TableCell className={cn(WIDE, "overflow-hidden")}>
-        <TruncatedBadge
-          variant={ENCOUNTER_PRIORITY_COLORS[encounter.priority]}
-          label={priorityLabel}
-        />
-      </TableCell>
-      {/* Compact: class above priority. */}
-      <TableCell className={cn(COMPACT, "overflow-hidden")}>
-        <div className="flex min-w-0 flex-col items-start gap-1">
-          <TruncatedBadge
-            variant={ENCOUNTER_CLASSES_COLORS[encounter.encounter_class]}
-            label={classLabel}
-          />
-          <TruncatedBadge
-            variant={ENCOUNTER_PRIORITY_COLORS[encounter.priority]}
-            label={priorityLabel}
-          />
+          {when}
         </div>
       </TableCell>
 
       {/* Wide: location and practitioner in their own columns. */}
-      <TableCell className={WIDE}>
-        {location ? (
-          <LocationLabel location={location} />
-        ) : (
-          <span className={DETAIL_TEXT}>—</span>
-        )}
-      </TableCell>
-      <TableCell className={WIDE}>
-        <PractitionerLabel name={practitionerName} />
-      </TableCell>
-      {/* Compact: location above practitioner, each with its icon so the
-          two lines read apart. */}
+      <TableCell className={WIDE}>{locationLabel}</TableCell>
+      <TableCell className={WIDE}>{practitionerLabel}</TableCell>
+      {/* Compact: location above practitioner. */}
       <TableCell className={COMPACT}>
         <div className="flex min-w-0 flex-col gap-1">
-          {location ? (
-            <LocationLabel location={location} />
-          ) : (
-            <span className={cn(DETAIL_TEXT, "flex items-center gap-1.5")}>
-              <MapPin aria-hidden="true" className="size-4 shrink-0" />—
-            </span>
-          )}
-          <PractitionerLabel name={practitionerName} withIcon />
+          {locationLabel}
+          {practitionerLabel}
         </div>
       </TableCell>
 
       <TableCell>
-        {/* Covers the row so a click anywhere opens the encounter. It is
-            separate from the chevron, so only the chevron shows the
-            tooltip; the chevron is the link for keyboards and readers. */}
+        {/* Covers the row so a click anywhere opens the encounter. View is
+            the same link for keyboards and readers. */}
         <Link
           to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
           params={viewEncounterParams(encounter, facilityId)}
@@ -333,25 +276,19 @@ function EncounterTableRow({
           tabIndex={-1}
           className="absolute inset-0"
         />
-        {/* The gear (Restart, completed encounters only) and the chevron
-            sit above the row's link, which still takes clicks beside them. */}
         <div className="relative z-10 ml-auto flex w-fit items-center gap-0.5">
-          <EncounterActions encounter={encounter} triggerSize="default" />
+          <EncounterActions encounter={encounter} />
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
+              <ButtonLink
                 variant="ghost"
                 size="icon"
                 aria-label={t("view_encounter")}
-                asChild
+                to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
+                params={viewEncounterParams(encounter, facilityId)}
               >
-                <Link
-                  to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/$tab"
-                  params={viewEncounterParams(encounter, facilityId)}
-                >
-                  <ChevronRight aria-hidden="true" />
-                </Link>
-              </Button>
+                <ChevronRight aria-hidden="true" />
+              </ButtonLink>
             </TooltipTrigger>
             <TooltipContent>{t("view_encounter")}</TooltipContent>
           </Tooltip>
@@ -365,7 +302,7 @@ function EncounterTableRow({
 function StatusBadges({ encounter }: { encounter: Encounter }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className="flex min-w-0 flex-wrap items-center gap-1">
       {encounter.patient.deceased_datetime && (
         <Badge variant="destructive" size="sm">
           {t("deceased")}
@@ -376,98 +313,42 @@ function StatusBadges({ encounter }: { encounter: Encounter }) {
   );
 }
 
-/** The time's value alone; its label and context show in a tooltip. */
-function CompactTime({ encounter }: { encounter: Encounter }) {
-  const time = useEncounterTime(encounter);
-  const detail = [time.label, time.context].filter(Boolean).join(" · ");
+/** A dash for an empty location or practitioner, read as "Not assigned". */
+function NotAssigned() {
+  const { t } = useTranslation();
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        {/* Above the row's link, so the tooltip opens on hover. */}
-        <span className="relative z-10 flex w-fit max-w-full items-center gap-1.5">
-          {time.live && <LiveDot />}
-          <span
-            className={cn(
-              "truncate font-medium tabular-nums",
-              time.struck && "text-muted-foreground line-through",
-            )}
-          >
-            {time.value}
-          </span>
-        </span>
-      </TooltipTrigger>
-      <TooltipContent side="bottom">{detail}</TooltipContent>
-    </Tooltip>
+    <span className="text-sm text-soft-foreground">
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">{t("encounter_table_not_assigned")}</span>
+    </span>
   );
 }
 
-/** A small badge that truncates its label to the cell's width. */
-function TruncatedBadge({
-  variant,
-  label,
-}: {
-  variant: BadgeVariant;
-  label: string;
-}) {
-  return (
-    <Badge variant={variant} size="sm" className="max-w-full" title={label}>
-      <span className="min-w-0 truncate">{label}</span>
-    </Badge>
-  );
-}
-
-/** The location's icon and name; its full path in a tooltip. */
+/** "Ward 4A · Bed 12": the parent and the location; the full path on hover. */
 function LocationLabel({
   location,
 }: {
   location: NonNullable<Encounter["current_location"]>;
 }) {
-  const LocationIcon = LocationTypeIcons[location.form];
+  const label = location.parent?.id
+    ? `${location.parent.name} · ${location.name}`
+    : location.name;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {/* Above the row's link, so the tooltip opens on hover. */}
+        {/* Above the row's link; parent paths are also reachable by keyboard. */}
         <span
-          className={cn(
-            DETAIL_TEXT,
-            "relative z-10 flex w-fit max-w-full min-w-0 items-center gap-1.5",
-          )}
-          title={getLocationPath(location)}
+          tabIndex={location.parent?.id ? 0 : undefined}
+          className="relative z-10 block w-fit max-w-full truncate rounded-sm text-sm outline-0 focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <LocationIcon aria-hidden="true" className="size-4 shrink-0" />
-          <span className="truncate">{location.name}</span>
+          {label}
         </span>
       </TooltipTrigger>
-      {location.parent && (
+      {location.parent?.id && (
         <TooltipContent side="bottom">
           {getLocationPath(location)}
         </TooltipContent>
       )}
     </Tooltip>
-  );
-}
-
-/** The practitioner's name, or a dash; the full name on hover. */
-function PractitionerLabel({
-  name,
-  withIcon = false,
-}: {
-  name?: string;
-  withIcon?: boolean;
-}) {
-  return (
-    <span
-      // Above the row's link, so the full name shows on hover.
-      className={cn(
-        DETAIL_TEXT,
-        "relative z-10 flex w-fit max-w-full min-w-0 items-center gap-1.5",
-      )}
-      title={name}
-    >
-      {withIcon && (
-        <Stethoscope aria-hidden="true" className="size-4 shrink-0" />
-      )}
-      <span className="truncate">{name ?? "—"}</span>
-    </span>
   );
 }

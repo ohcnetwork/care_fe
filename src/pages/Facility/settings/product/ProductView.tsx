@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 
@@ -22,8 +21,8 @@ import { CardListWithHeaderSkeleton } from "@/components/Common/SkeletonLoading"
 import query from "@/Utils/request/query";
 import { goBack } from "@/Utils/utils";
 import BackButton from "@/components/Common/BackButton";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
-import { navigate } from "@/lib/router/navigate";
 import { PRODUCT_STATUS_COLORS } from "@/types/inventory/product/product";
 import productApi from "@/types/inventory/product/productApi";
 import { PRODUCT_KNOWLEDGE_TYPE_COLORS } from "@/types/inventory/productKnowledge/productKnowledge";
@@ -101,18 +100,14 @@ export default function ProductView({ facilityId, productId }: Props) {
               </p>
             )}
           </div>
-          <Button
+          <ButtonLink
             variant="outline"
-            onClick={() =>
-              navigate({
-                to: "/facility/$facilityId/settings/product/$id/edit",
-                params: { facilityId, id: product.id },
-              })
-            }
+            to="/facility/$facilityId/settings/product/$id/edit"
+            params={{ facilityId, id: product.id }}
           >
             <CareIcon icon="l-pen" className="mr-2 size-4" />
             {t("edit")}
-          </Button>
+          </ButtonLink>
         </div>
 
         <Card>
@@ -188,22 +183,18 @@ export default function ProductView({ facilityId, productId }: Props) {
                   </p>
                 </div>
                 {product.product_knowledge.is_instance_level === false && (
-                  <Button
+                  <ButtonLink
                     variant="outline"
                     size="sm"
-                    onClick={() =>
-                      navigate({
-                        to: "/facility/$facilityId/settings/product_knowledge/$slug",
-                        params: {
-                          facilityId,
-                          slug: product.product_knowledge.slug,
-                        },
-                      })
-                    }
+                    to="/facility/$facilityId/settings/product_knowledge/$slug"
+                    params={{
+                      facilityId,
+                      slug: product.product_knowledge.slug,
+                    }}
                   >
                     <CareIcon icon="l-eye" className="mr-2 size-4" />
                     {t("view_details")}
-                  </Button>
+                  </ButtonLink>
                 )}
               </div>
             </div>
@@ -230,18 +221,18 @@ export default function ProductView({ facilityId, productId }: Props) {
                       {product.charge_item_definition.slug}
                     </p>
                   </div>
-                  <Button variant="outline" size="sm" asChild>
-                    <Link
-                      to="/facility/$facilityId/settings/charge_item_definitions/$slug"
-                      params={{
-                        facilityId,
-                        slug: product.charge_item_definition.slug,
-                      }}
-                    >
-                      <CareIcon icon="l-eye" className="mr-2 size-4" />
-                      {t("view_details")}
-                    </Link>
-                  </Button>
+                  <ButtonLink
+                    variant="outline"
+                    size="sm"
+                    to="/facility/$facilityId/settings/charge_item_definitions/$slug"
+                    params={{
+                      facilityId,
+                      slug: product.charge_item_definition.slug,
+                    }}
+                  >
+                    <CareIcon icon="l-eye" className="mr-2 size-4" />
+                    {t("view_details")}
+                  </ButtonLink>
                 </div>
               </div>
             </CardContent>

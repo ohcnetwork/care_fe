@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "tests/test";
 
 // A deployment can serve its own /runtime-env.js; care.config.ts lets its
 // REACT_* values override the values from the build.
@@ -12,7 +12,7 @@ test.describe("Runtime env overrides", () => {
     await page.goto("/");
 
     await expect(
-      page.getByRole("button", { name: /patient sign-in/i }),
+      page.getByRole("link", { name: /patient sign-in/i }),
     ).toBeVisible();
   });
 
@@ -116,7 +116,7 @@ test.describe("Runtime env overrides", () => {
     await page.unroute("**/runtime-env.js");
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(
-      page.getByRole("button", { name: /patient sign-in/i }),
+      page.getByRole("link", { name: /patient sign-in/i }),
     ).toBeVisible();
   });
 });

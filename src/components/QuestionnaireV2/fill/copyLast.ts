@@ -31,12 +31,16 @@ import {
  * responses for the live form.
  *
  * Only plain answers are copied. Structured answers are separate records a
- * response does not hold, a read-only answer is not the clinician's to
- * change, and a plugin group's answers are the plugin's to read.
+ * response does not hold, and a read-only answer is not the clinician's to
+ * change. A plugin's registered group holds plain answers, so it is copied
+ * like any other group.
  */
 
 function isStructured(question: Question) {
-  return question.type === "structured" || !!question.structured_type;
+  return (
+    question.type === "structured" ||
+    (!!question.structured_type && question.type !== "group")
+  );
 }
 
 /** A repeating group is copied whole, so one holding a question Copy Last
@@ -109,11 +113,13 @@ function isOfferedOption(question: Question, entry: ResponseValue): boolean {
   );
 }
 
+/** Shaped as `initializeResponses` seeds it: a form drops a seed whose
+ *  `structured_type` differs, as a plugin group's does from null. */
 function emptyResponse(question: Question): QuestionnaireResponse {
   return {
     question_id: question.id,
     link_id: question.link_id,
-    structured_type: null,
+    structured_type: question.structured_type ?? null,
     values: [],
     ...(question.type === "group" ? { sub_results: [] } : {}),
   };
@@ -136,11 +142,15 @@ export interface CopiedResponses {
  * against: one it showed but left blank is cleared, so the copy matches the
  * last form, while one added since keeps what it has. An answer that cannot
  * be copied leaves the live answer alone.
+ *
+ * `keepTakenAt` keeps when each answer was taken. An edit corrects the same
+ * answers, while Copy Last records new ones, taken now.
  */
 export function copyLastResponses(
   questions: Question[],
   stored: readonly StoredAnswer[],
   previousQuestions: Question[] = [],
+  { keepTakenAt = false }: { keepTakenAt?: boolean } = {},
 ): CopiedResponses {
   const previousTypes = new Map(
     flattenQuestions(previousQuestions).map(({ question }) => [
@@ -182,7 +192,10 @@ export function copyLastResponses(
     const storedCount = (answer.values ?? []).filter(
       (entry) => (entry.value != null && entry.value !== "") || entry.coding,
     ).length;
-    if (kept.length < storedCount) skipped++;
+    // A question that stopped repeating keeps one answer of several.
+    if (kept.length < storedCount || (!question.repeats && kept.length > 1)) {
+      skipped++;
+    }
     if (storedCount > 0 && kept.length === 0) return undefined;
     return {
       ...emptyResponse(question),
@@ -190,6 +203,7 @@ export function copyLastResponses(
       note,
       ...(isCode(answer.body_site) && { body_site: answer.body_site }),
       ...(isCode(answer.method) && { method: answer.method }),
+      ...(keepTakenAt && answer.taken_at && { taken_at: answer.taken_at }),
     };
   };
 

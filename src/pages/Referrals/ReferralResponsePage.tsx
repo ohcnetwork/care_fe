@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft, LockKeyhole } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import Page from "@/components/Common/Page";
 import { FillShell } from "@/components/QuestionnaireV2/fill/FillShell";
 import { getReferralDetailUrl } from "@/components/Referral/referralNavigation";
@@ -159,10 +160,10 @@ export function ReferralResponsePage({ referralId }: { referralId: string }) {
                   </EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent className="flex-row flex-wrap justify-center">
-                  <Button variant="outline" onClick={close}>
+                  <ButtonHrefLink variant="outline" href={detailUrl} replace>
                     <ArrowLeft aria-hidden="true" className="size-4" />
                     {t("referral_return_to_referral")}
-                  </Button>
+                  </ButtonHrefLink>
                   {!isDenied && !isNotFound && (
                     <Button
                       variant="outline"

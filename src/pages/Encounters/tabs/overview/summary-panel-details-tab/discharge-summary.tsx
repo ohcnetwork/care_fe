@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { NotepadText, SquarePen } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -19,6 +18,7 @@ import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 
 import { SummaryPanelEmptyState as EmptyState } from "./empty-state";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { usePathname } from "@/lib/router/location";
 
 interface DischargeDetailsProps {
@@ -48,24 +48,25 @@ export const DischargeDetails = ({ title }: DischargeDetailsProps = {}) => {
           {title ?? t("discharge_details")}
         </span>
         {canWriteSelectedEncounter && (
-          <Button variant="ghost" size="sm" className="shrink-0" asChild>
-            <Link
-              to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId"
-              params={{
-                facilityId: encounter.facility.id,
-                patientId: encounter.patient.id,
-                encounterId: encounter.id,
-                questionnaireId: "encounter",
-              }}
-              search={{ return_page: returnPage }}
-              aria-label={t("edit")}
-            >
-              <SquarePen
-                className="size-4 text-gray-950 cursor-pointer"
-                strokeWidth={1.5}
-              />
-            </Link>
-          </Button>
+          <ButtonLink
+            variant="ghost"
+            size="sm"
+            className="shrink-0"
+            to="/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId"
+            params={{
+              facilityId: encounter.facility.id,
+              patientId: encounter.patient.id,
+              encounterId: encounter.id,
+              questionnaireId: "encounter",
+            }}
+            search={{ return_page: returnPage }}
+            aria-label={t("edit")}
+          >
+            <SquarePen
+              className="size-4 text-gray-950 cursor-pointer"
+              strokeWidth={1.5}
+            />
+          </ButtonLink>
         )}
       </div>
       <div className="flex flex-col gap-3 p-3">

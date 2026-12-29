@@ -69,7 +69,7 @@ function ViewAction({ file, fileManager, associatingId }: FileActionProps) {
       className="h-auto text-foreground"
       onClick={() => fileManager.viewFile(file, associatingId)}
     >
-      <span className="flex flex-row items-center gap-1 underline">
+      <span className="flex flex-row items-center gap-1">
         <Eye />
         {t("view")}
       </span>
@@ -158,7 +158,7 @@ export function FileListTable({
           }}
         >
           <Archive className="size-4" />
-          <span className="self-center uppercase text-xs font-bold underline">
+          <span className="self-center uppercase text-xs font-bold">
             {t("archived")}
           </span>
         </Button>

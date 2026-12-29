@@ -55,7 +55,6 @@ import { useNavigationBlocker } from "@/hooks/useNavigationBlocker";
 import FacilityOrganizationTreeSelect from "@/pages/Facility/settings/organizations/components/FacilityOrganizationTreeSelect";
 
 import mutate from "@/Utils/request/mutate";
-import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
 import {
   createEncounterWorkspaceSchema,
@@ -72,8 +71,10 @@ import {
 } from "@/types/workspace/workspace";
 import workspaceApi from "@/types/workspace/workspaceApi";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { WorkspaceOrganizationsField } from "./WorkspaceOrganizationsField";
 import { WorkspaceStudio } from "./WorkspaceStudio";
+import { relinkResponseForms, UnlinkedFormsError } from "./relinkResponseForms";
 import { parseWorkspaceJson } from "./workspaceEditorUtils";
 import { workspaceWidgetIssues } from "./workspaceValidation";
 
@@ -238,11 +239,17 @@ export function WorkspaceForm({
   useNavigationBlocker(dirty, t("unsaved_changes_warning"));
 
   const save = useMutation({
-    mutationFn: (values: WorkspaceFormValues) => {
+    mutationFn: async (values: WorkspaceFormValues) => {
+      const { template, unlinked } = await relinkResponseForms(
+        parseWorkspaceJson(values.template),
+        scope.facilityId,
+      );
+      if (unlinked.length)
+        throw new UnlinkedFormsError(t("workspace_pick_forms_again"), unlinked);
       const body = {
         name: values.name,
         description: values.description,
-        template: parseWorkspaceJson(values.template),
+        template,
         status: values.status,
       };
       return existing
@@ -311,24 +318,17 @@ export function WorkspaceForm({
     <Page title={title} hideTitleOnPage className="px-0 md:px-0">
       <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-8">
         <header className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-3 border-b border-gray-200 bg-white/95 px-1 py-4 backdrop-blur-sm sm:gap-4">
-          <Button
-            asChild
+          <ButtonHrefLink
             variant="outline"
             size="icon"
             className="shrink-0 rounded-lg border-gray-200 shadow-none"
             disabled={busy}
+            href={returnPath}
+            back
           >
-            <HrefLink
-              href={returnPath}
-              back
-              onClick={(event) => {
-                if (busy) event.preventDefault();
-              }}
-            >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              <span className="sr-only">{t("back")}</span>
-            </HrefLink>
-          </Button>
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            <span className="sr-only">{t("back")}</span>
+          </ButtonHrefLink>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h1 className="w-full min-w-0 text-lg font-semibold tracking-tight text-gray-950 sm:w-auto sm:text-xl">
@@ -645,6 +645,7 @@ export function WorkspaceForm({
                   <WorkspaceStudio
                     value={field.value}
                     onChange={field.onChange}
+                    facilityId={scope.facilityId}
                     disabled={busy}
                     onValidityChange={handleEditorValidityChange}
                   />
@@ -653,10 +654,36 @@ export function WorkspaceForm({
               )}
             />
 
-            {save.isError && (
+            {save.error instanceof UnlinkedFormsError ? (
               <Alert variant="destructive">
-                <AlertDescription>{t("workspace_save_error")}</AlertDescription>
+                <AlertDescription className="space-y-1">
+                  <p>{save.error.message}</p>
+                  <ul className="list-disc space-y-0.5 pl-5">
+                    {save.error.sections.map((section, index) => (
+                      <li key={index}>
+                        {t(
+                          section.surface === "patient_history"
+                            ? "workspace_unlinked_history_section"
+                            : "workspace_unlinked_section",
+                          {
+                            tab: section.tab,
+                            section:
+                              section.section ?? t("questionnaire_responses"),
+                          },
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </AlertDescription>
               </Alert>
+            ) : (
+              save.isError && (
+                <Alert variant="destructive">
+                  <AlertDescription>
+                    {t("workspace_save_error")}
+                  </AlertDescription>
+                </Alert>
+              )
             )}
           </form>
         </Form>

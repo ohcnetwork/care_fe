@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import { atPath } from "tests/helper/history";
 import {
   ADMIN_LIST_ENCOUNTER_COUNT,
@@ -17,6 +16,7 @@ import {
   type QuestionnaireListResult,
 } from "tests/helper/questionnaireV2";
 import { filterSelectButton, queryParam } from "tests/helper/searchParams";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -368,7 +368,7 @@ test.describe("Questionnaire list pagination (admin)", () => {
 
     await test.step("Create Questionnaire opens an empty create form", async () => {
       await page
-        .getByRole("button", { name: "Create Questionnaire", exact: true })
+        .getByRole("link", { name: "Create Questionnaire", exact: true })
         .click();
       await expect(page).toHaveURL(`${LIST_PATH}/new`);
       await expect(

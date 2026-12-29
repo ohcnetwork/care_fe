@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 
 import useAuthUser from "@/hooks/useAuthUser";
 
-import { HrefLink } from "@/lib/router/HrefLink";
 import {
   WorkspaceAuthContext,
   WorkspaceScope,
@@ -17,6 +16,7 @@ import {
 import workspaceApi from "@/types/workspace/workspaceApi";
 import query from "@/Utils/request/query";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { WorkspaceForm } from "./WorkspaceForm";
 
 interface WorkspaceEditorProps {
@@ -51,12 +51,10 @@ export function WorkspaceEditor({ scope, id }: WorkspaceEditorProps) {
             <AlertDescription>{t("workspace_load_error")}</AlertDescription>
           </Alert>
           <div className="flex gap-2">
-            <Button asChild variant="outline">
-              <HrefLink href={scope.basePath} back>
-                <ArrowLeft className="size-4" />
-                {t("back")}
-              </HrefLink>
-            </Button>
+            <ButtonHrefLink variant="outline" href={scope.basePath} back>
+              <ArrowLeft className="size-4" />
+              {t("back")}
+            </ButtonHrefLink>
             <Button variant="outline" onClick={() => refetch()}>
               {t("try_again")}
             </Button>

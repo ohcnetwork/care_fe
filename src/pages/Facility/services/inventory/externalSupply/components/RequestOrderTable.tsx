@@ -3,7 +3,6 @@ import { Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { formatDateTime, formatName } from "@/Utils/utils";
-import { navigate } from "@/lib/router/navigate";
 
 import {
   Table,
@@ -15,12 +14,12 @@ import {
 } from "@/components/Common/Table";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { getInventoryBasePath } from "@/pages/Facility/services/inventory/externalSupply/utils/inventoryUtils";
 import {
   REQUEST_ORDER_PRIORITY_COLORS,
@@ -118,25 +117,21 @@ export default function RequestOrderTable({
               </div>
             </TableCell>
             <TableCell>
-              <Button
+              <ButtonHrefLink
                 variant="outline"
                 className="shadow-sm font-semibold text-gray-950"
-                onClick={() =>
-                  navigate({
-                    href: getInventoryBasePath(
-                      facilityId,
-                      locationId,
-                      internal,
-                      true,
-                      isRequester,
-                      `${request.id}`,
-                    ),
-                  })
-                }
+                href={getInventoryBasePath(
+                  facilityId,
+                  locationId,
+                  internal,
+                  true,
+                  isRequester,
+                  `${request.id}`,
+                )}
               >
                 <Eye />
                 {t("see_details")}
-              </Button>
+              </ButtonHrefLink>
             </TableCell>
           </TableRow>
         ))}

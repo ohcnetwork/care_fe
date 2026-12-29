@@ -134,6 +134,15 @@ const semanticVariants: ReadonlySet<BadgeVariant> = new Set([
   "destructive",
 ]);
 
+// A closable badge keeps CareUI's set height (no vertical padding), so its
+// close button fills a square at the end, the full height of the badge.
+const closeSizeMap: Record<BadgeSize, string> = {
+  xs: "h-4 py-0",
+  sm: "h-5 py-0",
+  md: "h-6 py-0",
+  lg: "h-7 py-0",
+};
+
 // Icon size inside the close button
 const closeIconSizeMap: Record<BadgeSize, string> = {
   xs: "size-2.5",
@@ -186,7 +195,7 @@ function Badge({
       {
         className: cn(
           badgeVariants({ variant, size, solid: useSolidPalette, counter }),
-          onClose && "pe-0",
+          onClose && ["pe-0", closeSizeMap[size as BadgeSize]],
           className,
         ),
         children: (

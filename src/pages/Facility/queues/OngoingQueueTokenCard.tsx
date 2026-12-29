@@ -1,3 +1,4 @@
+import { getPermissions } from "@/common/Permissions";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,13 +13,20 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { usePermissions } from "@/context/PermissionContext";
 import { cn } from "@/lib/utils";
 import { CancelTokenDialog } from "@/pages/Facility/queues/CancelTokenDialog";
+import {
+  tokenEncounterMutationKey,
+  useOpenTokenEncounter,
+} from "@/pages/Facility/queues/useOpenTokenEncounter";
 import { useQueueServicePoints } from "@/pages/Facility/queues/useQueueServicePoints";
+import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import {
   getQueueTokenStatus,
   QUEUE_TOKEN_STATUS_COLORS,
@@ -35,6 +43,7 @@ import type { TFunction } from "i18next";
 import {
   BringToFront,
   Check,
+  ChevronDown,
   CircleDot,
   ExternalLink,
   Megaphone,
@@ -44,7 +53,7 @@ import {
   RotateCcw,
   TicketCheck,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useInView } from "react-intersection-observer";
 import { toast } from "sonner";
@@ -356,18 +365,7 @@ function OngoingQueueTokenCardInner({
             </DropdownMenu>
           </div>
           <div className="flex w-full md:w-auto items-center flex-wrap gap-2 md:gap-3">
-            <Button variant="outline" asChild size="sm">
-              <Link
-                to="/facility/$facilityId/queue/$queueId/token/$tokenId"
-                params={{
-                  facilityId,
-                  queueId: token.queue.id,
-                  tokenId: token.id,
-                }}
-              >
-                {t("encounter")}
-              </Link>
-            </Button>
+            <TokenEncounterButton facilityId={facilityId} token={token} />
             <div className="flex gap-2 items-center justify-center p-1 bg-gray-100 border border-gray-200 rounded-lg">
               <Badge
                 variant={QUEUE_TOKEN_STATUS_COLORS[getQueueTokenStatus(token)]}
@@ -402,6 +400,129 @@ function OngoingQueueTokenCardInner({
         token={token}
       />
     </ContextMenu>
+  );
+}
+
+/**
+ * Opens the token's encounter, creating it from the schedule when it can. A
+ * token that isn't being served yet moves to in-service first: at the service
+ * point it was called to, else at the only service point on this board, else
+ * at the one picked from the menu.
+ */
+function TokenEncounterButton({
+  facilityId,
+  token,
+}: {
+  facilityId: string;
+  token: TokenRead;
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const { facility, isFacilityLoading } = useCurrentFacility();
+  const { hasPermission } = usePermissions();
+  const { canWriteToken } = getPermissions(
+    hasPermission,
+    facility?.permissions ?? [],
+  );
+  const { assignedServicePoints } = useQueueServicePoints();
+  const { openTokenEncounter, isPending: isOpening } =
+    useOpenTokenEncounter(facilityId);
+  const openEncounter = () =>
+    openTokenEncounter({ queueId: token.queue.id, tokenId: token.id });
+  // `isPending` reaches the next render a tick late; without this a fast
+  // double click would move the token twice. Once moved, the token is in
+  // service and this button only opens the encounter, so it resets on error.
+  const movingRef = useRef(false);
+
+  const { mutate: moveToInService, isPending: isMoving } = useMutation({
+    mutationKey: tokenEncounterMutationKey,
+    mutationFn: mutate(tokenApi.update, {
+      pathParams: {
+        facility_id: facilityId,
+        queue_id: token.queue.id,
+        id: token.id,
+      },
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["infinite-tokens", facilityId, token.queue.id],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["token-queue-summary", facilityId, token.queue.id],
+      });
+      openEncounter();
+    },
+    onError: () => {
+      movingRef.current = false;
+    },
+  });
+  // Until the facility loads, the permission (and so the button) is unknown.
+  const isPending = isMoving || isOpening || isFacilityLoading;
+
+  const servicePoints = token.sub_queue
+    ? [token.sub_queue]
+    : assignedServicePoints;
+  const serveAt = (subQueueId: string) => {
+    if (movingRef.current) return;
+    movingRef.current = true;
+    moveToInService({
+      status: TokenStatus.IN_PROGRESS,
+      note: token.note,
+      sub_queue: subQueueId,
+    });
+  };
+
+  // Without token write permission, it only opens the encounter.
+  if (
+    !canWriteToken ||
+    ![TokenStatus.CREATED, TokenStatus.UNFULFILLED].includes(token.status) ||
+    !servicePoints.length
+  ) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={isPending}
+        onClick={openEncounter}
+      >
+        {t("encounter")}
+      </Button>
+    );
+  }
+
+  if (servicePoints.length === 1) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={isPending}
+        onClick={() => serveAt(servicePoints[0].id)}
+      >
+        {t("encounter")}
+      </Button>
+    );
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" disabled={isPending}>
+          {t("encounter")}
+          <ChevronDown className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>{t("service_points")}</DropdownMenuLabel>
+        {servicePoints.map((servicePoint) => (
+          <DropdownMenuItem
+            key={servicePoint.id}
+            onSelect={() => serveAt(servicePoint.id)}
+          >
+            {servicePoint.name}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

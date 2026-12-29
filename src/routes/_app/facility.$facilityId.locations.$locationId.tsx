@@ -1,15 +1,23 @@
 import {
   createFileRoute,
+  Navigate,
   Outlet,
-  useLocation,
   useParams,
 } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
 import Loading from "@/components/Common/Loading";
-import ErrorPage from "@/components/ErrorPages/DefaultErrorPage";
+import { usePathname } from "@/lib/router/location";
 
 import useCurrentLocation from "@/pages/Facility/locations/utils/useCurrentLocation";
+
+// Why a page isn't available at the location: [title, description]
+const UNAVAILABLE = {
+  external: ["external_supply_unavailable", "external_supply_store_only"],
+  inventory: ["inventory_unavailable", "inventory_needs_usage"],
+} as const;
 
 // Inventory and Pharmacy pages, for locations that use inventory
 const INVENTORY_PAGES = [
@@ -41,42 +49,48 @@ function RouteComponent() {
   const { facilityId, locationId } = useParams({
     from: "/_app/facility/$facilityId/locations/$locationId",
   });
-  const { pathname } = useLocation();
+  const pathname = usePathname();
   const { t } = useTranslation();
   const { location, isLoading } = useCurrentLocation();
   const basePath = `/facility/${facilityId}/locations/${locationId}`;
-  // The path below the location, read the way the router matches it: the
-  // router has already decoded it, and matching ignores case
+  // The path below the location of the page on screen (not of one still
+  // loading), decoded and in lower case, the way the router matches it
   const path = (
     pathname.replace(new RegExp(`^${basePath}`, "i"), "") || "/"
   ).toLowerCase();
 
-  // External supply is only for Store locations
-  if (path.startsWith("/inventory/external")) {
-    if (isLoading) return <Loading />;
-    if (location?.inventory_usage !== "store") {
-      return (
-        <ErrorPage
-          forError="CUSTOM_ERROR"
-          title={t("external_supply_unavailable")}
-          message={t("external_supply_store_only")}
-        />
-      );
-    }
-  }
+  // External supply is only for Store locations, and Inventory and Pharmacy
+  // only for locations that use inventory. A location that failed to load
+  // blocks nothing, so its pages show their own errors
+  const isExternal = path.startsWith("/inventory/external");
+  const needsLocation = isExternal || needsInventory(path);
+  const usage = location?.inventory_usage ?? "none";
+  const blocked = !location
+    ? null
+    : isExternal && usage !== "store"
+      ? "external"
+      : needsInventory(path) && usage === "none"
+        ? "inventory"
+        : null;
 
-  // Inventory and Pharmacy are only for locations that use inventory
-  if (needsInventory(path)) {
-    if (isLoading) return <Loading />;
-    if ((location?.inventory_usage ?? "none") === "none") {
-      return (
-        <ErrorPage
-          forError="CUSTOM_ERROR"
-          title={t("inventory_unavailable")}
-          message={t("inventory_needs_usage")}
-        />
-      );
-    }
+  useEffect(() => {
+    if (!blocked) return;
+    const [title, description] = UNAVAILABLE[blocked];
+    toast.info(t(title), { id: title, description: t(description) });
+  }, [blocked, t]);
+
+  if (needsLocation && isLoading) return <Loading />;
+
+  // Switching location keeps the page, so this is often a location without
+  // it; land on the location's overview instead
+  if (blocked) {
+    return (
+      <Navigate
+        to="/facility/$facilityId/locations/$locationId/overview"
+        params={{ facilityId, locationId }}
+        replace
+      />
+    );
   }
 
   return (

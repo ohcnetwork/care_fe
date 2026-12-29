@@ -235,6 +235,7 @@ export function FacilitySettingsNav() {
     <>
       {SETTINGS_GROUPS.map((group, index) => {
         const links: NavigationLink[] = group.pages.map((page) => ({
+          id: `facility.settings.${page.path.replace(/^settings\//, "")}`,
           name: t(page.title),
           url: `${baseUrl}/${page.path}`,
           icon: <page.icon />,
@@ -242,6 +243,7 @@ export function FacilitySettingsNav() {
           children:
             page.path === "settings/billing"
               ? BILLING_PAGES.map((billingPage) => ({
+                  id: `facility.settings.billing.${billingPage.path}`,
                   name: t(billingPage.title),
                   url: `${baseUrl}/settings/billing/${billingPage.path}`,
                   header: billingPage.header

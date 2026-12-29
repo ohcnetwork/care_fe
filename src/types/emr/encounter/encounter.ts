@@ -18,7 +18,13 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 
+import { NamespacedExtensionData } from "@/hooks/useExtensions";
+
 import { CareTeamResponse } from "@/types/careTeam/careTeam";
+import {
+  ENCOUNTER_CLASS,
+  ENCOUNTER_DISCHARGE_DISPOSITION,
+} from "@/types/emr/encounter/encounterCodes";
 import { PatientListRead, PatientRead } from "@/types/emr/patient/patient";
 import { Permissions } from "@/types/emr/permission/permission";
 import { TagConfig, TagSetRequest } from "@/types/emr/tagConfig/tagConfig";
@@ -42,17 +48,7 @@ export const ENCOUNTER_ADMIT_SOURCE = [
   "other",
 ] as const;
 
-/**
- * Do not use this constant directly. Use `careConfig.encounterClasses` instead.
- */
-export const ENCOUNTER_CLASS = [
-  "imp",
-  "amb",
-  "obsenc",
-  "emer",
-  "vr",
-  "hh",
-] as const;
+export { ENCOUNTER_CLASS, ENCOUNTER_DISCHARGE_DISPOSITION };
 
 export const ENCOUNTER_DIET_PREFERENCE = [
   "vegetarian",
@@ -63,20 +59,6 @@ export const ENCOUNTER_DIET_PREFERENCE = [
   "halal",
   "kosher",
   "none",
-] as const;
-
-export const ENCOUNTER_DISCHARGE_DISPOSITION = [
-  "home",
-  "other_hcf",
-  "aadvice",
-  "exp",
-  "alt_home",
-  "hosp",
-  "long",
-  "psy",
-  "rehab",
-  "snf",
-  "oth",
 ] as const;
 
 export const ENCOUNTER_PRIORITY = [
@@ -250,6 +232,7 @@ export interface EncounterCreate extends Omit<
   external_identifier?: string;
   discharge_summary_advice?: string;
   encounter_class: EncounterClass;
+  extensions?: NamespacedExtensionData;
 }
 
 export type EncounterEdit = EncounterBase;

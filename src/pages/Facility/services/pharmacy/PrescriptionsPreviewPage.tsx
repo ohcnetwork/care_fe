@@ -1,7 +1,7 @@
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import Loading from "@/components/Common/Loading";
 import Page from "@/components/Common/Page";
 import { PatientHeader } from "@/components/Patient/PatientHeader";
-import { Button } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { Input } from "@/components/ui/input";
 import { useShortcutSubContext } from "@/context/ShortcutContext";
@@ -18,7 +18,6 @@ import prescriptionApi from "@/types/emr/prescription/prescriptionApi";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import query from "@/Utils/request/query";
 import { useQueries } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { ArrowRightIcon, ListPlus, PrinterIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -108,38 +107,37 @@ export default function PrescriptionsPreviewPage({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="lg" asChild>
-              <Link
-                to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds/print"
+            <ButtonLink
+              variant="outline"
+              size="lg"
+              to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds/print"
+              params={{
+                facilityId,
+                locationId,
+                patientId,
+                prescriptionIds: prescriptionIds.join(","),
+              }}
+            >
+              <PrinterIcon className="size-4" />
+              {prescriptionIds.length > 1
+                ? t("print_all_prescriptions")
+                : t("print_prescription")}
+            </ButtonLink>
+            {activePrescriptionIds.length > 0 && (
+              <ButtonLink
+                size="lg"
+                to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds"
                 params={{
                   facilityId,
                   locationId,
                   patientId,
-                  prescriptionIds: prescriptionIds.join(","),
+                  prescriptionIds: activePrescriptionIds.join(","),
                 }}
               >
-                <PrinterIcon className="size-4" />
-                {prescriptionIds.length > 1
-                  ? t("print_all_prescriptions")
-                  : t("print_prescription")}
-              </Link>
-            </Button>
-            {activePrescriptionIds.length > 0 && (
-              <Button size="lg" asChild>
-                <Link
-                  to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds"
-                  params={{
-                    facilityId,
-                    locationId,
-                    patientId,
-                    prescriptionIds: activePrescriptionIds.join(","),
-                  }}
-                >
-                  {t("start_billing")}
-                  <ShortcutBadge actionId="billing-action" />
-                  <ArrowRightIcon className="size-4" />
-                </Link>
-              </Button>
+                {t("start_billing")}
+                <ShortcutBadge actionId="billing-action" />
+                <ArrowRightIcon className="size-4" />
+              </ButtonLink>
             )}
           </div>
         </div>
@@ -150,20 +148,20 @@ export default function PrescriptionsPreviewPage({
           facilityId={facilityId}
           locationId={locationId}
           allButton={({ prescriptionIds }) => (
-            <Button variant="outline" size="sm" asChild>
-              <Link
-                to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds"
-                params={{
-                  facilityId,
-                  locationId,
-                  patientId,
-                  prescriptionIds: prescriptionIds.join(","),
-                }}
-              >
-                <ListPlus className="size-4" />
-                {t("show_all")}
-              </Link>
-            </Button>
+            <ButtonLink
+              variant="outline"
+              size="sm"
+              to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/prescriptions/$prescriptionIds"
+              params={{
+                facilityId,
+                locationId,
+                patientId,
+                prescriptionIds: prescriptionIds.join(","),
+              }}
+            >
+              <ListPlus className="size-4" />
+              {t("show_all")}
+            </ButtonLink>
           )}
         />
 

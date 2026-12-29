@@ -36,7 +36,7 @@ import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { navigate } from "@/lib/router/navigate";
 import { Code, CodeSchema } from "@/types/base/code/code";
 import { ResourceCategoryResourceType } from "@/types/base/resourceCategory/resourceCategory";
@@ -1029,18 +1029,17 @@ function ProductKnowledgeFormContent({
             </div>
 
             <div className="mt-6 flex justify-end space-x-4">
-              <Button type="button" variant="outline" asChild>
-                <HrefLink
-                  href={
-                    slug
-                      ? `/facility/${facilityId}/settings/product_knowledge/${slug}`
-                      : `/facility/${facilityId}/settings/product_knowledge/categories/${categorySlug ?? ""}`
-                  }
-                  back
-                >
-                  {t("cancel")}
-                </HrefLink>
-              </Button>
+              <ButtonHrefLink
+                variant="outline"
+                href={
+                  slug
+                    ? `/facility/${facilityId}/settings/product_knowledge/${slug}`
+                    : `/facility/${facilityId}/settings/product_knowledge/categories/${categorySlug ?? ""}`
+                }
+                back
+              >
+                {t("cancel")}
+              </ButtonHrefLink>
               <Button
                 type="submit"
                 disabled={isPending || (isEditMode && !isDirty)}

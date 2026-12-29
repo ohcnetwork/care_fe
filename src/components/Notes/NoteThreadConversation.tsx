@@ -364,6 +364,7 @@ export function NoteThreadConversation({
                             disabled={
                               !writable ||
                               !editing.text.trim() ||
+                              editing.text.trim() === message.message ||
                               editMutation.isPending
                             }
                           >

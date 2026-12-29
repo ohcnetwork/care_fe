@@ -50,6 +50,8 @@ export type Onset = {
 export interface Diagnosis {
   id: string;
   code: Code;
+  /** Rows without a site come back as `{}`; check with `isCodePresent`. */
+  body_site?: Code | null;
   clinical_status: DiagnosisClinicalStatus;
   verification_status: DiagnosisVerificationStatus;
   severity: DiagnosisSeverity | null;
@@ -71,6 +73,7 @@ export interface DiagnosisRequest {
   clinical_status: DiagnosisClinicalStatus;
   verification_status: DiagnosisVerificationStatus;
   code: Code;
+  body_site?: Code | null;
   severity: DiagnosisSeverity | null;
   onset?: Onset;
   recorded_date?: string;

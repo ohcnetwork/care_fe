@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Markdown } from "@/components/ui/markdown";
 import {
   Popover,
   PopoverContent,
@@ -50,10 +51,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 
 import { ComboboxQuantityInput } from "@/components/Common/ComboboxQuantityInput";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
+import { RichTextEditor } from "@/components/Common/RichTextEditor";
 import UserSelector from "@/components/Common/UserSelector";
 import { HistoricalRecordSelector } from "@/components/HistoricalRecordSelector";
 import { DosageFrequencyInput } from "@/components/Medicine/DosageFrequencyInput";
@@ -79,6 +80,7 @@ import {
   displayMedicationName,
   DoseRange,
   getTimingBounds,
+  hasPeriodEnded,
   INACTIVE_MEDICATION_STATUSES,
   MEDICATION_REQUEST_INTENT,
   MedicationRequestCreate,
@@ -88,6 +90,7 @@ import {
   MedicationRequestTemplateSpec,
   parseMedicationStringToRequest,
   sumManSlots,
+  TimingBounds,
   timingBoundsToRepeat,
   validateTimingBounds,
 } from "@/types/emr/medicationRequest/medicationRequest";
@@ -150,8 +153,22 @@ export function buildMedicationForTemplate(
   delete medicationForTemplate.requested_product_internal;
   delete medicationForTemplate.id;
   delete medicationForTemplate.dispense_status;
+  delete medicationForTemplate.unconfirmed_period_indexes;
 
   return medicationForTemplate;
+}
+
+/**
+ * Indexes of the dosage instructions with fixed start/end dates. Such dates
+ * take precedence over `authored_on`, so when they come from a past order or a
+ * template they may already be over: the prescriber must confirm them.
+ */
+function getPeriodBoundIndexes(
+  instructions: MedicationRequestDosageInstruction[],
+): number[] {
+  return instructions.flatMap((instruction, i) =>
+    getTimingBounds(instruction.timing?.repeat)?.type === "period" ? [i] : [],
+  );
 }
 
 /**
@@ -188,15 +205,17 @@ async function fetchProductAndBuildMedication(
 
   // Use product knowledge ID (UUID) for the actual medication request
   const productId = productKnowledge?.id;
+  const dosageInstruction = med.dosage_instruction ?? [
+    { as_needed_boolean: false },
+  ];
 
   return {
     ...med,
     id: undefined,
     dispense_status: undefined,
     do_not_perform: med.do_not_perform ?? false,
-    dosage_instruction: med.dosage_instruction ?? [
-      { as_needed_boolean: false },
-    ],
+    dosage_instruction: dosageInstruction,
+    unconfirmed_period_indexes: getPeriodBoundIndexes(dosageInstruction),
     authored_on: new Date().toISOString(),
     requester: currentUser,
     requested_product: productId,
@@ -279,6 +298,37 @@ const MEDICATION_REQUEST_FIELDS = {
   },
 } as const;
 
+/**
+ * The i18n key of what the prescriber still has to do about fixed dates copied
+ * from a past order or a template, or null. Copied dates that have already
+ * ended must be replaced; others only confirmed. Once the bound is gone (e.g.
+ * the frequency was changed to SOS), there is nothing left to do.
+ */
+function getCopiedPeriodIssue(
+  medication: MedicationRequestCreate,
+  dosageIdx: number,
+): "copied_dates_ended" | "confirm_copied_dates" | null {
+  if (!medication.unconfirmed_period_indexes?.includes(dosageIdx)) return null;
+  const bounds = getTimingBounds(
+    medication.dosage_instruction[dosageIdx]?.timing?.repeat,
+  );
+  if (bounds?.type !== "period") return null;
+  return hasPeriodEnded(bounds.value)
+    ? "copied_dates_ended"
+    : "confirm_copied_dates";
+}
+
+/** Index of the first medication whose copied dates need the prescriber. */
+function findFirstCopiedPeriodIssue(
+  medications: MedicationRequestCreate[],
+): number {
+  return medications.findIndex((medication) =>
+    medication.dosage_instruction.some(
+      (_, dosageIdx) => getCopiedPeriodIssue(medication, dosageIdx) !== null,
+    ),
+  );
+}
+
 export function validateMedicationRequestQuestion(
   values: MedicationRequestCreate[],
   questionId: string,
@@ -329,13 +379,37 @@ export function validateMedicationRequestQuestion(
           index,
         );
 
-        return fieldErrors.map((error) =>
+        const errorsForInstruction = fieldErrors.map((error) =>
           // Duration carries a specific "why it's invalid" message; the
           // required dose/frequency fields read as a plain required error.
           error.field_key?.endsWith(".duration")
             ? error
             : { ...error, error: t("field_required") },
         );
+
+        const durationKey = `${keyPrefix}.duration`;
+        const periodIssue = getCopiedPeriodIssue(value, dosageIdx);
+        if (
+          periodIssue &&
+          !errorsForInstruction.some((e) => e.field_key === durationKey)
+        ) {
+          errorsForInstruction.push({
+            question_id: questionId,
+            // Shown under the duration field (FieldError reads `error`).
+            error: t(periodIssue),
+            // Shown in the question's error list (it reads `msg` first),
+            // away from the field, so it names the medicine.
+            msg: t("medication_field_error", {
+              medication: displayMedicationName(value),
+              error: t(periodIssue),
+            }),
+            type: "validation_error",
+            field_key: durationKey,
+            index,
+          });
+        }
+
+        return errorsForInstruction;
       },
     );
 
@@ -688,15 +762,26 @@ export function MedicationRequestQuestion({
     // Filter and convert MedicationStatement to MedicationRequest if needed
     const medicationRequests = selected.map((record) => {
       if ("dosage_instruction" in record) {
+        // Re-prescribing places a new order now. Drop the old order's
+        // lifecycle (status, its reason, the date it was placed) so the copy
+        // starts active and relative durations run from today.
         const {
           id: _id,
           requested_product,
+          status: _status,
+          status_reason: _statusReason,
+          authored_on: _authoredOn,
           ...request
         } = record as MedicationRequestRead;
         delete request.prescription;
 
         return {
           ...request,
+          status: "active",
+          authored_on: new Date().toISOString(),
+          unconfirmed_period_indexes: getPeriodBoundIndexes(
+            request.dosage_instruction,
+          ),
           dispense_status: undefined,
           requested_product: requested_product?.id,
           requested_product_internal: requested_product,
@@ -739,7 +824,12 @@ export function MedicationRequestQuestion({
       ],
       questionnaireResponse.question_id,
     );
-    setExpandedMedicationIndex(medications.length);
+    // Open the first copy whose dates need the prescriber: on a phone,
+    // only the expanded card shows its fields.
+    setExpandedMedicationIndex(
+      medications.length +
+        Math.max(findFirstCopiedPeriodIssue(medicationRequests), 0),
+    );
   };
 
   const handleRemoveMedication = (index: number) => {
@@ -872,7 +962,15 @@ export function MedicationRequestQuestion({
         }),
       );
 
-      setExpandedMedicationIndex(medications.length);
+      // Open the first one whose copied dates need the prescriber: on a
+      // phone, only the expanded card shows its fields.
+      setExpandedMedicationIndex(
+        medications.length +
+          Math.max(
+            findFirstCopiedPeriodIssue(medicationsWithProductKnowledge),
+            0,
+          ),
+      );
     } catch (error) {
       toast.error(t("failed_to_apply_template"));
       throw error;
@@ -1019,7 +1117,7 @@ export function MedicationRequestQuestion({
                           <Avatar
                             imageUrl={requester?.profile_picture_url}
                             name={formatName(requester, true)}
-                            className="size-6 rounded-full"
+                            className="size-6"
                           />
                           <span className="text-sm truncate">
                             {formatName(requester)}
@@ -1094,7 +1192,7 @@ export function MedicationRequestQuestion({
                           <Avatar
                             imageUrl={created_by?.profile_picture_url}
                             name={formatName(created_by, true)}
-                            className="size-6 rounded-full"
+                            className="size-6"
                           />
                           <span className="text-sm truncate">
                             {formatName(created_by)}
@@ -1357,6 +1455,11 @@ export function MedicationRequestQuestion({
                                       {medication.dosage_instruction.map(
                                         (di, dIdx) => {
                                           const freq = formatFrequency(di);
+                                          const periodIssue =
+                                            getCopiedPeriodIssue(
+                                              medication,
+                                              dIdx,
+                                            );
                                           return (
                                             <div key={dIdx}>
                                               {di?.dose_and_rate
@@ -1372,6 +1475,11 @@ export function MedicationRequestQuestion({
 
                                               {formatDuration(di) &&
                                                 ` · ${formatDuration(di)}`}
+                                              {periodIssue && (
+                                                <div className="text-amber-700">
+                                                  {t(periodIssue)}
+                                                </div>
+                                              )}
                                             </div>
                                           );
                                         },
@@ -1479,21 +1587,26 @@ export function MedicationRequestQuestion({
       {/* Prescription Note Field - show when editing, or when creating with at least one medication */}
       {(prescriptionId || medications.length > 0) && (
         <div className="w-full space-y-2">
-          <Label htmlFor="prescription-note">{t("note")}</Label>
+          <Label>{t("note")}</Label>
           {prescriptionId ? (
-            <div className="p-3 bg-gray-50 border border-gray-200 rounded-md min-h-[80px] text-sm text-gray-700 whitespace-pre-wrap">
-              {prescription?.note || (
+            <div className="p-3 bg-gray-50 border border-gray-200 rounded-md min-h-[80px] text-sm text-gray-700">
+              {prescription?.note ? (
+                <Markdown
+                  content={prescription.note}
+                  prose={false}
+                  className="text-sm"
+                />
+              ) : (
                 <span className="text-gray-400 italic">{t("no_notes")}</span>
               )}
             </div>
           ) : (
-            <Textarea
-              id="prescription-note"
+            <RichTextEditor
+              label={t("note")}
               placeholder={t("prescription_note_placeholder")}
               value={prescriptionNote}
-              onChange={(e) => updatePrescriptionNote(e.target.value)}
+              onChange={updatePrescriptionNote}
               disabled={disabled}
-              className="min-h-[80px]"
             />
           )}
         </div>
@@ -1543,12 +1656,16 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
   const handleUpdateDosageInstruction = (
     dosageIndex: number,
     updates: Partial<MedicationRequestDosageInstruction>,
+    medicationUpdates?: Partial<MedicationRequestCreate>,
   ) => {
     const updatedInstructions = medication.dosage_instruction.map(
       (instruction, i) =>
         i === dosageIndex ? { ...instruction, ...updates } : instruction,
     );
-    onUpdate?.({ dosage_instruction: updatedInstructions });
+    onUpdate?.({
+      dosage_instruction: updatedInstructions,
+      ...medicationUpdates,
+    });
   };
 
   const handleAddDosageInstruction = () => {
@@ -1566,6 +1683,10 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
       dosage_instruction: medication.dosage_instruction.filter(
         (_, i) => i !== dosageIndex,
       ),
+      // Keep the copied-dates markers pointing at the same instructions.
+      unconfirmed_period_indexes: medication.unconfirmed_period_indexes
+        ?.filter((i) => i !== dosageIndex)
+        .map((i) => (i > dosageIndex ? i - 1 : i)),
     });
   };
 
@@ -1914,24 +2035,47 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
         </Label>
         {medication.dosage_instruction.map((di, dIdx) => {
           const fieldKey = `dosage_instruction[${dIdx}].duration`;
+          const periodIssue = getCopiedPeriodIssue(medication, dIdx);
+          const bounds = getTimingBounds(di?.timing?.repeat);
+          // Any pick in this field is the prescriber's decision on its dates,
+          // except keeping dates that have already ended.
+          const updateDuration = (
+            updates: Partial<MedicationRequestDosageInstruction>,
+            next?: TimingBounds,
+          ) =>
+            handleUpdateDosageInstruction(dIdx, updates, {
+              unconfirmed_period_indexes:
+                next?.type === "period" && hasPeriodEnded(next.value)
+                  ? medication.unconfirmed_period_indexes
+                  : medication.unconfirmed_period_indexes?.filter(
+                      (i) => i !== dIdx,
+                    ),
+            });
           return (
             <div key={dIdx}>
               {medication.dosage_instruction.length > 1 && dIdx > 0 && (
                 <div className="border-t border-dashed border-gray-300 my-1" />
               )}
               <DurationInput
-                value={getTimingBounds(di?.timing?.repeat)}
-                onChange={(bounds) => {
-                  if (di?.timing) {
-                    handleUpdateDosageInstruction(dIdx, {
-                      timing: {
-                        ...di.timing,
-                        repeat: {
-                          ...di.timing.repeat,
-                          ...timingBoundsToRepeat(bounds),
+                value={bounds}
+                onChange={(next) => {
+                  if (di?.as_needed_boolean && !next) {
+                    // An as-needed order without a course has no schedule;
+                    // a repeat without a bound would be rejected on save.
+                    updateDuration({ timing: undefined }, next);
+                  } else if (di?.timing) {
+                    updateDuration(
+                      {
+                        timing: {
+                          ...di.timing,
+                          repeat: {
+                            ...di.timing.repeat,
+                            ...timingBoundsToRepeat(next),
+                          },
                         },
                       },
-                    });
+                      next,
+                    );
                   } else if (di?.text && sumManSlots(di.text) !== null) {
                     // Text M-A-N dosage: keep the frequency derived from the
                     // pattern (e.g. 1-0-1) for every bound type, then apply the
@@ -1940,30 +2084,43 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                       value: "0",
                       unit: "d",
                     });
-                    handleUpdateDosageInstruction(dIdx, {
-                      timing: {
-                        ...base,
-                        repeat: {
-                          ...base.repeat,
-                          ...timingBoundsToRepeat(bounds),
+                    updateDuration(
+                      {
+                        timing: {
+                          ...base,
+                          repeat: {
+                            ...base.repeat,
+                            ...timingBoundsToRepeat(next),
+                          },
                         },
                       },
-                    });
+                      next,
+                    );
                   } else {
-                    handleUpdateDosageInstruction(dIdx, {
-                      timing: {
-                        repeat: {
-                          frequency: 1,
-                          period: "1",
-                          period_unit: "d",
-                          ...timingBoundsToRepeat(bounds),
+                    updateDuration(
+                      {
+                        timing: {
+                          repeat: {
+                            frequency: 1,
+                            period: "1",
+                            period_unit: "d",
+                            ...timingBoundsToRepeat(next),
+                          },
                         },
                       },
-                    });
+                      next,
+                    );
                   }
                 }}
-                disabled={disabled || di?.as_needed_boolean || isReadOnly}
+                // As-needed orders have no schedule, unless one already has a
+                // course (e.g. copied fixed dates): keep that editable.
+                disabled={
+                  disabled || isReadOnly || (di?.as_needed_boolean && !bounds)
+                }
                 hasError={hasError(fieldKey)}
+                className={cn(
+                  periodIssue && !hasError(fieldKey) && "border-amber-500",
+                )}
               />
               <FieldError
                 fieldKey={fieldKey}
@@ -1971,6 +2128,11 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                 errors={errors}
                 index={index}
               />
+              {periodIssue && !hasError(fieldKey) && (
+                <div className="text-sm text-amber-700 mt-1">
+                  {t(periodIssue)}
+                </div>
+              )}
             </div>
           );
         })}

@@ -1,8 +1,8 @@
-import { expect, type Page, test } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -36,7 +36,7 @@ async function goToConsentsTab(page: Page, encounterId: string) {
 function consentCards(page: Page) {
   return page
     .locator('[data-slot="card"]')
-    .filter({ has: page.getByRole("button", { name: "See Details" }) });
+    .filter({ has: page.getByRole("link", { name: "See Details" }) });
 }
 
 /**

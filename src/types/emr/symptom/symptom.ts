@@ -38,6 +38,8 @@ export type Onset = {
 export interface Symptom {
   id: string;
   code: Code;
+  /** Rows without a site come back as `{}`; check with `isCodePresent`. */
+  body_site?: Code | null;
   clinical_status: SymptomClinicalStatus;
   verification_status: SymptomVerificationStatus;
   severity: SymptomSeverity;
@@ -57,6 +59,7 @@ export interface SymptomRequest {
   clinical_status: SymptomClinicalStatus;
   verification_status: SymptomVerificationStatus;
   code: Code;
+  body_site?: Code | null;
   severity: SymptomSeverity;
   onset?: Onset;
   recorded_date?: string;

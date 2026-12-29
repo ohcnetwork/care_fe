@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import {
   dischargeDispositionCombobox,
   encounterStatusCombobox,
@@ -11,6 +10,7 @@ import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -26,7 +26,10 @@ async function openNewEncounter(page: Page, encounterClass: "amb" | "imp") {
   await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
 }
 
-async function markEncounterAsComplete(page: Page) {
+async function markEncounterAsComplete(
+  page: Page,
+  confirmWith: "click" | "shortcut" = "click",
+) {
   await page.keyboard.press("m");
   await page.keyboard.press("c");
 
@@ -36,7 +39,11 @@ async function markEncounterAsComplete(page: Page) {
     page.getByText("This action will close Appointment, Token and Encounter"),
   ).toBeVisible();
 
-  await dialog.getByRole("button", { name: /^Mark as Complete/ }).click();
+  if (confirmWith === "shortcut") {
+    await page.keyboard.press("Shift+Enter");
+  } else {
+    await dialog.getByRole("button", { name: /^Mark as Complete/ }).click();
+  }
   await expect(
     page.getByText("Encounter Completed", { exact: true }),
   ).toBeVisible();
@@ -59,17 +66,16 @@ test.describe("Encounter Keyboard Shortcuts", () => {
   // --- Navigation Shortcuts (g + key sequences) ---
 
   test.describe("Tab Navigation Shortcuts", () => {
-    test("should navigate to Plots tab using 'g p' shortcut", async ({
+    test("should navigate to the observation charts tab using 'g p' shortcut", async ({
       page,
     }) => {
       // Press 'g' then 'p' for plots tab
       await page.keyboard.press("g");
       await page.keyboard.press("p");
 
-      await expect(page.getByRole("tab", { name: "Plots" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
+      await expect(
+        page.getByRole("tab", { name: "Observation charts", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
 
       await expect(page.getByText("Primary Parameters").first()).toBeVisible();
     });
@@ -84,7 +90,9 @@ test.describe("Encounter Keyboard Shortcuts", () => {
         page.getByRole("tab", { name: "Medications" }),
       ).toHaveAttribute("aria-selected", "true");
 
-      await expect(page.getByText("All Prescriptions").first()).toBeVisible();
+      await expect(
+        page.getByRole("tabpanel", { name: "Prescriptions" }),
+      ).toBeVisible();
     });
 
     test("should navigate to Notes tab using 'g n' shortcut", async ({
@@ -182,6 +190,12 @@ test.describe("Mark as Completed Shortcut ('m c')", () => {
     await openNewEncounter(page, "amb");
 
     await markEncounterAsComplete(page);
+  });
+
+  test("should confirm the dialog with Shift+Enter", async ({ page }) => {
+    await openNewEncounter(page, "amb");
+
+    await markEncounterAsComplete(page, "shortcut");
   });
 
   test("should navigate to update encounter page with Discharged status for an Inpatient encounter", async ({

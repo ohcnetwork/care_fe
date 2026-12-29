@@ -32,6 +32,7 @@ import { usePermissions } from "@/context/PermissionContext";
 import { RESULTS_PER_PAGE_LIMIT } from "@/common/constants";
 import { ResourceCategoryForm } from "@/components/Common/ResourceCategoryForm";
 import useFilters from "@/hooks/useFilters";
+import { HrefLink } from "@/lib/router/HrefLink";
 import { navigate } from "@/lib/router/navigate";
 import { resourceCategoryListSearch } from "@/lib/router/search/settings";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
@@ -227,10 +228,10 @@ function ResourceCategoryBreadcrumb({
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink
-            onClick={() => navigate({ href: basePath })}
+            asChild
             className="cursor-pointer hover:underline hover:underline-offset-2"
           >
-            {baseTitle}
+            <HrefLink href={basePath}>{baseTitle}</HrefLink>
           </BreadcrumbLink>
         </BreadcrumbItem>
 

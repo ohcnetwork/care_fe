@@ -1,4 +1,3 @@
-import { HrefLink as Link } from "@/lib/router/HrefLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, MoreVertical } from "lucide-react";
 import { useState } from "react";
@@ -28,6 +27,7 @@ import query from "@/Utils/request/query";
 import { Organization, OrgType } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import FacilityOrganizationFormSheet from "./components/AdminOrganizationFormSheet";
 
 interface Props {
@@ -82,11 +82,14 @@ function OrganizationCard({
             org={org}
           />
 
-          <Button variant="outline" size="sm" className="font-semibold" asChild>
-            <Link href={`/admin/organizations/${organizationType}/${org.id}`}>
-              {t("see_details")}
-            </Link>
-          </Button>
+          <ButtonHrefLink
+            variant="outline"
+            size="sm"
+            className="font-semibold"
+            href={`/admin/organizations/${organizationType}/${org.id}`}
+          >
+            {t("see_details")}
+          </ButtonHrefLink>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

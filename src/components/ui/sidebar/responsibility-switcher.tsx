@@ -121,6 +121,7 @@ export function ResponsibilityNav() {
   return (
     <NavMain
       links={items.map((item) => ({
+        id: `responsibility.${item.organization.id}`,
         name: item.organization.name,
         url: `/responsibilities/${item.organization.id}`,
       }))}

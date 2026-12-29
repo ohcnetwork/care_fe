@@ -7,7 +7,7 @@ import type { ValueSetRead, ValueSetScope } from "@/types/valueSet/valueSet";
 
 import { ValueSetPreview } from "./ValueSetPreview";
 
-import { navigate } from "@/lib/router/navigate";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 
 interface ValueSetListActionsProps {
   valueset: ValueSetRead;
@@ -38,31 +38,25 @@ export function ValueSetListActions({
           }
         />
         {canWrite && (
-          <Button
+          <ButtonHrefLink
             variant="outline"
             size="sm"
-            onClick={() =>
-              navigate({
-                href: `${scope.basePath}/create?parent=${valueset.id}`,
-              })
-            }
+            href={`${scope.basePath}/create?parent=${valueset.id}`}
           >
             <Copy className="size-4 mr-0" />
             {t("customize")}
-          </Button>
+          </ButtonHrefLink>
         )}
       </>
     );
   }
   const readOnly = !canWrite;
   return (
-    <Button
+    <ButtonHrefLink
       variant="outline"
       size="sm"
-      onClick={() =>
-        navigate({ href: `${scope.basePath}/${valueset.id}/edit` })
-      }
       className="hover:bg-primary-50"
+      href={`${scope.basePath}/${valueset.id}/edit`}
     >
       {readOnly ? (
         <>
@@ -75,6 +69,6 @@ export function ValueSetListActions({
           {t("edit")}
         </>
       )}
-    </Button>
+    </ButtonHrefLink>
   );
 }

@@ -24,9 +24,9 @@ interface UseFillSessionFormsArgs {
    *  form. Only read once (the initial `useState` seed); later identity
    *  changes have no effect. */
   questionnaire: QuestionnaireRead;
-  /** Resumed server draft responses, seeded into the primary form at
-   *  creation only. */
-  serverDraftResponses?: Record<string, QuestionnaireResponse>;
+  /** Answers seeded into the primary form at creation only: a resumed
+   *  server draft, or the submitted response being edited. */
+  initialResponses?: Record<string, QuestionnaireResponse>;
   getStore: (key: string) => FormStore | undefined;
 }
 
@@ -38,7 +38,7 @@ interface UseFillSessionFormsArgs {
  */
 export function useFillSessionForms({
   questionnaire,
-  serverDraftResponses,
+  initialResponses,
   getStore,
 }: UseFillSessionFormsArgs) {
   const { t } = useTranslation();
@@ -51,7 +51,7 @@ export function useFillSessionForms({
       key: questionnaire.id,
       questionnaire,
       isPrimary: true,
-      initialResponses: serverDraftResponses,
+      initialResponses,
     },
   ]);
 
@@ -174,7 +174,7 @@ export function useFillSessionForms({
           // appear while an asynchronous fetch is outstanding.
           if (restoreExistingForm(snapshot)) continue;
           try {
-            const fetched = await queryClient.fetchQuery({
+            const fetched = await queryClient.query({
               queryKey: questionnaireKeys.detail(snapshot.questionnaireId),
               queryFn: query(questionnaireApi.get, {
                 pathParams: { id: snapshot.questionnaireId },

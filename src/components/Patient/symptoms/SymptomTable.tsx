@@ -27,6 +27,7 @@ import {
 
 import { formatName } from "@/Utils/utils";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
+import { isCodePresent } from "@/types/base/code/code";
 import {
   Symptom,
   SYMPTOM_CLINICAL_STATUS_COLORS,
@@ -108,6 +109,14 @@ const SymptomCard = ({
         </div>
       </div>
       <div className={"mt-4 flex flex-wrap gap-5"}>
+        {isCodePresent(symptom.body_site) && (
+          <div>
+            <div className="text-sm text-gray-600 mb-1">{t("body_site")}</div>
+            <div className="text-sm text-gray-900">
+              {symptom.body_site.display}
+            </div>
+          </div>
+        )}
         <div>
           <div className="text-sm text-gray-600 mb-1">{t("verification")}</div>
           <Badge
@@ -149,7 +158,7 @@ const SymptomCard = ({
             onClick={() => setShowNote(false)}
           >
             <X />
-            <span className="underline">{t("hide_note")}</span>
+            {t("hide_note")}
           </Button>
 
           <p className="text-sm text-gray-700 whitespace-pre-wrap pr-8 max-w-full break-words mt-2">
@@ -197,6 +206,9 @@ export const SymptomTable = ({
               })
           : undefined,
         meta: [
+          isCodePresent(symptom.body_site) && (
+            <span key="body_site">{symptom.body_site.display}</span>
+          ),
           hasOnset(symptom.onset) && (
             <OnsetMeta key="onset" onset={symptom.onset} />
           ),
@@ -299,7 +311,16 @@ export const SymptomTable = ({
                     key: "display",
                     className:
                       "bg-gray-100 break-words whitespace-normal text-base font-semibold text-gray-900 rounded-l",
-                    render: () => symptom.code.display,
+                    render: () => (
+                      <div>
+                        {symptom.code.display}
+                        {isCodePresent(symptom.body_site) && (
+                          <div className="text-sm font-normal text-gray-600">
+                            {symptom.body_site.display}
+                          </div>
+                        )}
+                      </div>
+                    ),
                   },
                   {
                     key: "status",

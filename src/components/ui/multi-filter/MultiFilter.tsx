@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { ListFilter } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,10 +17,16 @@ import {
   toDomainValues,
   type CareFilterValue,
 } from "./careuiAdapter";
+import { dateRangeLabel } from "./dateFilter";
 import { DomainFilterValue } from "./domainFilterValue";
 import { FilterOptionIndicator } from "./filterOptionIndicator";
 import { useFilterI18n } from "./useFilterI18n";
-import { FilterState, FilterValues } from "./utils/Utils";
+import {
+  FilterConfig,
+  FilterDateRange,
+  FilterState,
+  FilterValues,
+} from "./utils/Utils";
 
 interface MultiFilterProps {
   selectedFilters: Record<string, FilterState>;
@@ -42,9 +49,14 @@ interface MultiFilterProps {
 function summarizeValues(
   filter: Filter<CareFilterValue>,
   field: FilterFieldConfig<CareFilterValue>,
+  config: FilterConfig | undefined,
+  t: TFunction,
 ) {
   return filter.values
     .map((value) => {
+      if (config?.type === "date") {
+        return dateRangeLabel(value as FilterDateRange, config, t);
+      }
       if (typeof value === "string") {
         return (
           field.options?.find((option) => option.value === value)?.label ??
@@ -230,7 +242,17 @@ export default function MultiFilter({
       <Filters
         filters={filters}
         fields={fields}
-        toolbarSummary={compact ? summarizeValues : undefined}
+        toolbarSummary={
+          compact
+            ? (filter, field) =>
+                summarizeValues(
+                  filter,
+                  field,
+                  selectedFilters[filter.field]?.filter,
+                  t,
+                )
+            : undefined
+        }
         onChange={handleChange}
         onClearAll={() => {
           setDraftFilters([]);

@@ -1,12 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { ArrowUpRightSquare, PrinterIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
@@ -39,6 +37,7 @@ import { invoiceListSearch } from "@/lib/router/search/billing";
 
 import { RESULTS_PER_PAGE_LIMIT } from "@/common/constants";
 
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import {
   INVOICE_STATUS_COLORS,
   InvoiceRead,
@@ -246,26 +245,25 @@ export default function InvoicesData({
 
                   {!hideAccountColumn && (
                     <TableCell>
-                      <Button variant="link" asChild>
-                        <Link
-                          to="/facility/$facilityId/billing/account/$accountId"
-                          params={{
-                            facilityId,
-                            accountId: invoice.account?.id,
-                          }}
-                          className="hover:text-primary "
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <div className="text-base flex items-center gap-1 underline underline-offset-2">
-                            {invoice.account?.name}
-                            <CareIcon
-                              icon="l-external-link-alt"
-                              className="size-3"
-                            />
-                          </div>
-                        </Link>
-                      </Button>
+                      <ButtonLink
+                        variant="link"
+                        to="/facility/$facilityId/billing/account/$accountId"
+                        params={{
+                          facilityId,
+                          accountId: invoice.account?.id,
+                        }}
+                        className="hover:text-primary "
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <div className="text-base flex items-center gap-1">
+                          {invoice.account?.name}
+                          <CareIcon
+                            icon="l-external-link-alt"
+                            className="size-3"
+                          />
+                        </div>
+                      </ButtonLink>
                     </TableCell>
                   )}
 
@@ -289,32 +287,24 @@ export default function InvoicesData({
                   </TableCell>
                   <TableCell>
                     <div className="flex gap-4">
-                      <Button
+                      <ButtonLink
                         variant="outline"
                         className="font-semibold"
-                        asChild
+                        to="/facility/$facilityId/billing/invoice/$invoiceId/print"
+                        params={{ facilityId, invoiceId: invoice.id }}
                       >
-                        <Link
-                          to="/facility/$facilityId/billing/invoice/$invoiceId/print"
-                          params={{ facilityId, invoiceId: invoice.id }}
-                        >
-                          <PrinterIcon strokeWidth={1.5} />
-                          {t("print")}
-                        </Link>
-                      </Button>
-                      <Button
+                        <PrinterIcon strokeWidth={1.5} />
+                        {t("print")}
+                      </ButtonLink>
+                      <ButtonLink
                         variant="outline"
                         className="font-semibold"
-                        asChild
+                        to="/facility/$facilityId/billing/invoices/$invoiceId"
+                        params={{ facilityId, invoiceId: invoice.id }}
                       >
-                        <Link
-                          to="/facility/$facilityId/billing/invoices/$invoiceId"
-                          params={{ facilityId, invoiceId: invoice.id }}
-                        >
-                          <ArrowUpRightSquare strokeWidth={1.5} />
-                          {t("see_invoice")}
-                        </Link>
-                      </Button>
+                        <ArrowUpRightSquare strokeWidth={1.5} />
+                        {t("see_invoice")}
+                      </ButtonLink>
                     </div>
                   </TableCell>
                 </TableRow>

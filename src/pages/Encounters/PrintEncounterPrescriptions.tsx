@@ -20,7 +20,7 @@ export const PrintEncounterPrescriptions = ({
 }: Props) => {
   const { t } = useTranslation();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching } = useQuery({
     queryKey: ["prescriptions-list", patientId, encounterId, facilityId],
     queryFn: query.paginated(prescriptionApi.list, {
       pathParams: { patientId },
@@ -28,7 +28,7 @@ export const PrintEncounterPrescriptions = ({
     }),
   });
 
-  if (isLoading) {
+  if (isLoading || isFetching) {
     return <PrintLoading />;
   }
 

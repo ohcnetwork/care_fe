@@ -4,6 +4,7 @@ import { QuestionnaireRead } from "@/types/questionnaire/questionnaire";
 import { UserReadMinimal } from "@/types/user/user";
 
 export const REFERRAL_STATUSES = [
+  "draft",
   "pending",
   "in_progress",
   "completed",

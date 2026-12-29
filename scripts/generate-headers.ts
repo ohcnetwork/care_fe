@@ -3,10 +3,10 @@ import path from "path";
 
 import dotenv from "dotenv";
 
-dotenv.config({ path: path.resolve(__dirname, "..", ".env") });
+dotenv.config({ path: path.resolve(import.meta.dirname, "..", ".env") });
 
 const headers = process.env.HEADERS;
-const header_folder = path.join(__dirname, "..", "build");
+const header_folder = path.join(import.meta.dirname, "..", "build");
 
 async function writeHeaders() {
   if (!headers) {

@@ -194,7 +194,7 @@ imports:
 # Rolling 24h cap against runaways (bots looping, retry storms), not a ration. Headroom is thin:
 # Nov 22-23 traffic reached ~22.7K, so raise it if a normal day trips it. The 5K default stopped
 # reviews mid-day (#16840).
-max-daily-ai-credits: 25000
+max-daily-ai-credits: 75000
 # Harness relaunches: waits of 15s doubling to 120s, ~4 min in all. That is the whole span when a
 # 429 comes back at once; an unanswered call adds the CLI's own ~90s per attempt (~12 min, inside
 # the 20-min timeout). Costs nothing when calls succeed; retry-agentic-runs.yml handles longer

@@ -2,7 +2,6 @@ import { History } from "lucide-react";
 import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { HrefLink } from "@/lib/router/HrefLink";
 import { usePathname } from "@/lib/router/location";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { cn } from "@/lib/utils";
@@ -12,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { EncounterAccordionLayout } from "@/components/Patient/EncounterAccordionLayout";
 
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { ClinicalListError } from "./ClinicalListError";
 
 interface ClinicalListQueryState {
@@ -91,28 +91,24 @@ export function ClinicalListPanel({
             : undefined
         }
         actionButton={
-          <Button
+          <ButtonHrefLink
             variant="ghost"
             size={isPanel ? "xs" : "icon"}
-            asChild
             className={
               isPanel
                 ? "px-2 text-soft-foreground hover:text-foreground"
                 : "hover:bg-transparent text-soft-foreground hover:text-soft-foreground"
             }
+            href={`${patientPath}/history/${history}?sourceUrl=${encodeURIComponent(sourceUrl)}`}
+            aria-label={t("view_history")}
           >
-            <HrefLink
-              href={`${patientPath}/history/${history}?sourceUrl=${encodeURIComponent(sourceUrl)}`}
-              aria-label={t("view_history")}
-            >
-              <History className="size-4" aria-hidden="true" />
-              {isPanel && (
-                <span className="hidden @sm/clinical-panel:inline">
-                  {t("history")}
-                </span>
-              )}
-            </HrefLink>
-          </Button>
+            <History className="size-4" aria-hidden="true" />
+            {isPanel && (
+              <span className="hidden @sm/clinical-panel:inline">
+                {t("history")}
+              </span>
+            )}
+          </ButtonHrefLink>
         }
       >
         {queryState.isLoading ? (

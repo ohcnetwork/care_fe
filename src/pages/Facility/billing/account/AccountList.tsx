@@ -56,7 +56,7 @@ import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
 import query from "@/Utils/request/query";
 import { dateTimeQueryString } from "@/Utils/utils";
 
-import { navigate } from "@/lib/router/navigate";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { isPositive, roundWhole } from "@/Utils/decimal";
 import AccountSheet from "./AccountSheet";
 
@@ -346,20 +346,16 @@ export function AccountList({
                   </TableCell>
                   <TableCell className="whitespace-normal">
                     <div className="flex flex-col sm:flex-row gap-1 sm:gap-2">
-                      <Button
+                      <ButtonLink
                         variant="outline"
                         size="sm"
                         className="font-semibold"
-                        onClick={() =>
-                          navigate({
-                            to: "/facility/$facilityId/billing/account/$accountId",
-                            params: { facilityId, accountId: account.id },
-                          })
-                        }
+                        to="/facility/$facilityId/billing/account/$accountId"
+                        params={{ facilityId, accountId: account.id }}
                       >
                         <ArrowUpRightSquare strokeWidth={1.5} />
                         {t("go_to_account")}
-                      </Button>
+                      </ButtonLink>
                     </div>
                   </TableCell>
                 </TableRow>

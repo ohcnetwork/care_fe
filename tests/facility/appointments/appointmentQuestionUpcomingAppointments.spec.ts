@@ -1,21 +1,29 @@
 import { faker } from "@faker-js/faker";
+import { addDays, format } from "date-fns";
+import { setTimeout as delay } from "node:timers/promises";
 import {
   expect,
   test,
   type APIRequestContext,
   type Locator,
   type Page,
-} from "@playwright/test";
-import { addDays, format } from "date-fns";
-import { setTimeout as delay } from "node:timers/promises";
+} from "tests/test";
 
+import {
+  choosePractitioner,
+  createPractitioner,
+  type Practitioner,
+} from "tests/helper/appointments";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { questionBlock } from "tests/helper/questionnaireV2";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
-test.use({ storageState: "tests/.auth/user.json" });
+// The backend reads a session's start and end times in its TIME_ZONE
+// (Asia/Kolkata), and the slot picker shows each slot in the browser's time
+// zone. CI runs in UTC, where the 03:00 slot reads 21:30 of the day before.
+test.use({ storageState: "tests/.auth/user.json", timezoneId: "Asia/Kolkata" });
 
 // The questionnaire's appointment question opens a "Select appointment slot"
 // sheet. Below the slot picker, it lists the patient's upcoming appointments
@@ -42,10 +50,10 @@ const HOURLY_SESSIONS: Session[] = Array.from({ length: 7 }, (_, index) => ({
 }));
 
 /**
- * Creates a schedule for the current user, three days from now, with one
+ * Creates a schedule for a new practitioner, three days from now, with one
  * availability per session. Each availability has a unique name, which the
- * sheet shows for each appointment. Returns the day, the schedule's name,
- * and the name and a slot of each session.
+ * sheet shows for each appointment. Returns the practitioner, the day, the
+ * schedule's name, and the name and a slot of each session.
  */
 async function createSessions<K extends string>(
   request: APIRequestContext,
@@ -54,11 +62,9 @@ async function createSessions<K extends string>(
   const facilityId = getFacilityId();
   const headers = getApiHeaders();
   const api = getApiUrl();
-  const currentUser = await request.get(`${api}/api/v1/users/getcurrentuser/`, {
-    headers,
-  });
-  expect(currentUser.ok()).toBe(true);
-  const user = (await currentUser.json()) as { id: string };
+  // A practitioner of its own: schedules for the shared admin would add
+  // sessions to the admin's slot picker in every other test.
+  const practitioner = await createPractitioner();
 
   const suffix = faker.string.alphanumeric(8);
   const scheduleName = `Upcoming appointments ${suffix}`;
@@ -75,7 +81,7 @@ async function createSessions<K extends string>(
       data: {
         name: scheduleName,
         resource_type: "practitioner",
-        resource_id: user.id,
+        resource_id: practitioner.id,
         is_public: false,
         valid_from: `${day}T00:00:00`,
         valid_to: `${day}T23:59:59`,
@@ -101,7 +107,11 @@ async function createSessions<K extends string>(
     `${api}/api/v1/facility/${facilityId}/slots/get_slots_for_day/`,
     {
       headers,
-      data: { resource_type: "practitioner", resource_id: user.id, day },
+      data: {
+        resource_type: "practitioner",
+        resource_id: practitioner.id,
+        day,
+      },
     },
   );
   expect(slotsResponse.ok(), await slotsResponse.text()).toBe(true);
@@ -122,7 +132,7 @@ async function createSessions<K extends string>(
     }),
   ) as Record<K, string>;
 
-  return { date, scheduleName, names, slotIds };
+  return { practitioner, date, scheduleName, names, slotIds };
 }
 
 async function bookAppointment(
@@ -151,15 +161,22 @@ async function bookAppointment(
 
 /**
  * Opens the appointment questionnaire on a new encounter of the patient, then
- * its "Select appointment slot" sheet.
+ * its "Select appointment slot" sheet, for the practitioner when given (the
+ * question starts on the signed-in user).
  */
-async function openSlotSheet(page: Page, patientId: string) {
+async function openSlotSheet(
+  page: Page,
+  patientId: string,
+  practitioner?: Practitioner,
+) {
   const facilityId = getFacilityId();
   const encounterId = await createTestEncounter(facilityId, patientId);
   await page.goto(
     `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/appointment`,
   );
-  await questionBlock(page, "Appointment")
+  const question = questionBlock(page, "Appointment");
+  if (practitioner) await choosePractitioner(page, question, practitioner);
+  await question
     .getByRole("button", { name: "Select appointment slot" })
     .click();
 
@@ -177,9 +194,14 @@ async function selectSlot(
   { date, scheduleName }: { date: Date; scheduleName: string },
   time: string,
 ) {
-  if (date.getMonth() !== new Date().getMonth()) {
-    await sheet.getByRole("button", { name: "Next Month" }).click();
-  }
+  // The calendar opens on the browser's month. Late in the last day of a
+  // month (UTC), that is already the next month in Asia/Kolkata, so go by the
+  // calendar's heading, not by the test runner's clock.
+  const month = sheet.getByText(format(date, "MMMM yyyy"), { exact: true });
+  const nextMonth = sheet.getByRole("button", { name: "Next Month" });
+  await expect(nextMonth).toBeVisible();
+  if (!(await month.isVisible())) await nextMonth.click();
+  await expect(month).toBeVisible();
   await sheet
     .getByRole("button")
     .filter({
@@ -242,7 +264,7 @@ test.describe("Appointment question upcoming appointments", () => {
     );
     expect(cancelled.ok(), await cancelled.text()).toBe(true);
 
-    const sheet = await openSlotSheet(page, patientId);
+    const sheet = await openSlotSheet(page, patientId, sessions.practitioner);
     const section = upcomingAppointments(sheet);
     await expect(section).toBeVisible();
 
@@ -277,7 +299,7 @@ test.describe("Appointment question upcoming appointments", () => {
       await bookAppointment(request, slotIds[key], patientId);
     }
 
-    const sheet = await openSlotSheet(page, patientId);
+    const sheet = await openSlotSheet(page, patientId, sessions.practitioner);
     const section = upcomingAppointments(sheet);
     const rows = appointmentRows(section);
 

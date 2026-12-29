@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -14,7 +14,7 @@ test.describe("Questionnaire v2 list (facility)", () => {
     ).toBeVisible();
     // An empty list repeats the create action in its empty state.
     await expect(
-      page.getByRole("button", { name: "Create Questionnaire" }).first(),
+      page.getByRole("link", { name: "Create Questionnaire" }).first(),
     ).toBeVisible();
     await expect(
       page.getByRole("radiogroup", { name: "Status" }),

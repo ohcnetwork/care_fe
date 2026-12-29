@@ -18,6 +18,8 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
+    // Lets files that Node runs directly (the Vite config graph) import `.ts`.
+    "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
     "types": ["vite/client", "vite-plugin-pwa/client"],
     "baseUrl": ".",

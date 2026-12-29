@@ -27,6 +27,12 @@ const clinicalRecordSchema = z
   .object({
     id: z.string().min(1).optional(),
     code: clinicalCodeSchema,
+    // Saved rows without a site read back as `{}`; treat that as no site.
+    body_site: z.preprocess(
+      (value) =>
+        isRecord(value) && Object.keys(value).length === 0 ? null : value,
+      clinicalCodeSchema.nullish(),
+    ),
     clinical_status: z.enum(DIAGNOSIS_CLINICAL_STATUS),
     verification_status: z.enum(DIAGNOSIS_VERIFICATION_STATUS),
     severity: z.enum(DIAGNOSIS_SEVERITY).nullable(),

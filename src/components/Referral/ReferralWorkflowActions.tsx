@@ -139,6 +139,8 @@ export function ReferralWorkflowActions({
   });
   const statusLabel = (status: ReferralStatus) => {
     switch (status) {
+      case "draft":
+        return t("referral_mark_draft");
       case "pending":
         return t("referral_mark_pending");
       case "in_progress":

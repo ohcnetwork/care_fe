@@ -43,7 +43,6 @@ import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { chargeItemListSearch } from "@/lib/router/search/billing";
 
 import { HrefLink } from "@/lib/router/HrefLink";
-import { navigate } from "@/lib/router/navigate";
 import {
   MonetaryComponent,
   MonetaryComponentType,
@@ -62,6 +61,7 @@ import { formatDateTime, formatName } from "@/Utils/utils";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import { EditInvoiceDialog } from "@/components/Billing/Invoice/EditInvoiceDialog";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -366,20 +366,16 @@ function ChargeItemsTable({
               }
             />
           </div>
-          <Button
+          <ButtonLink
             variant="outline"
-            onClick={() =>
-              navigate({
-                to: "/facility/$facilityId/billing/account/$accountId/charge_items/print",
-                params: { facilityId, accountId },
-              })
-            }
             className="w-full sm:w-auto sm:max-w-full"
+            to="/facility/$facilityId/billing/account/$accountId/charge_items/print"
+            params={{ facilityId, accountId }}
           >
             <PrinterIcon className="size-4 mr-2" />
             {t("print_charge_items")}
             <ShortcutBadge actionId="print-button" />
-          </Button>
+          </ButtonLink>
           {canAddChargeItems && (
             <>
               <Button

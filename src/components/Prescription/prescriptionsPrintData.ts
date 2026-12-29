@@ -16,6 +16,7 @@ import {
   buildPatientDetailRows,
   buildPatientHeader,
 } from "@/print/patientDetails";
+import { type PrintRichText, markdownToRichText } from "@/print/richText";
 import { displayMedicationName } from "@/types/emr/medicationRequest/medicationRequest";
 import type { PatientRead } from "@/types/emr/patient/patient";
 import type { PrescriptionRead } from "@/types/emr/prescription/prescription";
@@ -36,14 +37,15 @@ export interface PrescriptionsPrintContent {
   prescriptions: {
     symbol: string;
     title: string;
+    status: string | null;
     progress: string | null;
     date: string;
     prescribed_by: string;
-    /** Markdown is not rendered; the text is shown as written. */
-    note: string | null;
+    note: PrintRichText | null;
     medications: {
       index: string;
       name: string;
+      status: string | null;
       instructions: {
         dosage: string;
         frequency: string;
@@ -55,6 +57,27 @@ export interface PrescriptionsPrintContent {
     }[];
   }[];
   footer: string;
+}
+
+const VOIDED_STATUSES: readonly string[] = ["cancelled", "entered_in_error"];
+const UNLABELLED_PRESCRIPTION_STATUSES: readonly string[] = [
+  "active",
+  "completed",
+];
+
+/** Removes voided prescriptions and orders, and prescriptions left empty. */
+export function getPrintablePrescriptions(
+  prescriptions: PrescriptionRead[],
+): PrescriptionRead[] {
+  return prescriptions
+    .filter((prescription) => !VOIDED_STATUSES.includes(prescription.status))
+    .map((prescription) => ({
+      ...prescription,
+      medications: (prescription.medications ?? []).filter(
+        (medication) => !VOIDED_STATUSES.includes(medication.status),
+      ),
+    }))
+    .filter((prescription) => prescription.medications.length > 0);
 }
 
 export function buildPrescriptionsPrintContent({
@@ -128,6 +151,9 @@ export function buildPrescriptionsPrintContent({
       // The ℞ glyph is not in the print fonts.
       symbol: "Rx",
       title: t("medicine_instructions"),
+      status: UNLABELLED_PRESCRIPTION_STATUSES.includes(prescription.status)
+        ? null
+        : t(`medication_status__${prescription.status}`),
       progress:
         prescriptions.length > 1
           ? `[${t("x_of_y", { current: index + 1, total: prescriptions.length })}]`
@@ -137,7 +163,7 @@ export function buildPrescriptionsPrintContent({
         "DD MMM YYYY, ddd, hh:mm A",
       ),
       prescribed_by: formatName(prescription.prescribed_by),
-      note: prescription.note || null,
+      note: prescription.note ? markdownToRichText(prescription.note) : null,
       medications: (prescription.medications ?? []).map(
         (medication, medIndex) => {
           const instructions = medication.dosage_instruction;
@@ -148,6 +174,10 @@ export function buildPrescriptionsPrintContent({
           return {
             index: String(medIndex + 1),
             name: displayMedicationName(medication),
+            status:
+              medication.status === "active"
+                ? null
+                : t(`medication_status__${medication.status}`),
             instructions: instructions.map((di) => ({
               dosage: formatDosage(di) || "",
               frequency: formatFrequency(di) || "",

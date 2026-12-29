@@ -24,7 +24,9 @@ import { CardListWithHeaderSkeleton } from "@/components/Common/SkeletonLoading"
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import BackButton from "@/components/Common/BackButton";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { navigate } from "@/lib/router/navigate";
+import { ProductKnowledgeTags } from "@/pages/Facility/settings/productKnowledge/ProductKnowledgeTags";
 import { Code, isCodePresent } from "@/types/base/code/code";
 import {
   PRODUCT_KNOWLEDGE_STATUS_COLORS,
@@ -89,8 +91,9 @@ export default function ProductKnowledgeView({ facilityId, slug }: Props) {
   const handleDelete = () => {
     if (!product) return;
 
+    const { tags: _tags, ...productData } = product;
     const updateData = {
-      ...product,
+      ...productData,
       status: ProductKnowledgeStatus.retired,
       category: product.category.slug,
       slug_value: product.slug_config.slug_value,
@@ -160,7 +163,7 @@ export default function ProductKnowledgeView({ facilityId, slug }: Props) {
               </p>
             )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {product.status !== ProductKnowledgeStatus.retired && (
               <Button
                 variant="outline"
@@ -171,18 +174,14 @@ export default function ProductKnowledgeView({ facilityId, slug }: Props) {
                 {isDeleting ? t("deleting") : t("delete")}
               </Button>
             )}
-            <Button
+            <ButtonLink
               variant="outline"
-              onClick={() =>
-                navigate({
-                  to: "/facility/$facilityId/settings/product_knowledge/$slug/edit",
-                  params: { facilityId, slug: product.slug },
-                })
-              }
+              to="/facility/$facilityId/settings/product_knowledge/$slug/edit"
+              params={{ facilityId, slug: product.slug }}
             >
               <CareIcon icon="l-pen" className="mr-2 size-4" />
               {t("edit")}
-            </Button>
+            </ButtonLink>
           </div>
         </div>
 
@@ -209,6 +208,7 @@ export default function ProductKnowledgeView({ facilityId, slug }: Props) {
                 <CodeDisplay code={product.base_unit} />
               </div>
             </div>
+            <ProductKnowledgeTags product={product} facilityId={facilityId} />
           </CardContent>
         </Card>
 

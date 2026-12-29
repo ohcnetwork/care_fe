@@ -34,6 +34,7 @@ import { useQueryParams } from "@/lib/router/queryParams";
 import { queueBoardSearch } from "@/lib/router/search/queues";
 import { cn } from "@/lib/utils";
 import { OngoingQueueTokenCardsList } from "@/pages/Facility/queues/OngoingQueueTokenCard";
+import { TokenEncounterProgress } from "@/pages/Facility/queues/TokenEncounterProgress";
 import { usePreferredServicePointCategory } from "@/pages/Facility/queues/usePreferredServicePointCategory";
 import { getTokenQueueStatusCount } from "@/pages/Facility/queues/utils";
 import { TokenRead, TokenStatus } from "@/types/tokens/token/token";
@@ -84,6 +85,7 @@ export function ManageQueueOngoingTab({ facilityId, queueId }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
+      <TokenEncounterProgress />
       {/* Mobile/tablet: collapsible filter trigger */}
       <Collapsible
         open={filtersOpen}
@@ -494,9 +496,9 @@ function AwaitingRecallTrigger({
     <>
       <div className="flex items-center">
         <Button
-          variant="link"
+          variant="tertiary"
           size="lg"
-          className="underline font-semibold px-1 sm:px-3"
+          className="font-semibold px-1 sm:px-3"
           disabled={count === 0}
           onClick={() => setShowAwaitingRecallDialog(true)}
         >

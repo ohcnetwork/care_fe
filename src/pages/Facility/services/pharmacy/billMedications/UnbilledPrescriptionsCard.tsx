@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/Common/ButtonLink";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   PrescriptionList,
@@ -8,7 +8,6 @@ import prescriptionApi from "@/types/emr/prescription/prescriptionApi";
 import query from "@/Utils/request/query";
 import { PaginatedResponse } from "@/Utils/request/types";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { ListPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -69,22 +68,22 @@ export default function UnbilledPrescriptionsCard({
           {allButton ? (
             allButton({ prescriptionIds: allPrescriptionIds })
           ) : (
-            <Button variant="outline" size="sm" asChild>
-              <Link
-                to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds"
-                params={{
-                  facilityId,
-                  locationId,
-                  patientId,
-                  prescriptionIds: allPrescriptionIds.join(","),
-                }}
-                search={{ encounterId }}
-                replace
-              >
-                <ListPlus className="size-4" />
-                {t("include_all")}
-              </Link>
-            </Button>
+            <ButtonLink
+              variant="outline"
+              size="sm"
+              to="/facility/$facilityId/locations/$locationId/medication_requests/patient/$patientId/bill/prescriptions/$prescriptionIds"
+              params={{
+                facilityId,
+                locationId,
+                patientId,
+                prescriptionIds: allPrescriptionIds.join(","),
+              }}
+              search={{ encounterId }}
+              replace
+            >
+              <ListPlus className="size-4" />
+              {t("include_all")}
+            </ButtonLink>
           )}
         </div>
       </div>

@@ -39,6 +39,11 @@ interface Props {
   onMedicationChange?: (medication: MedicationRequestRead) => void;
   /** When false, the dialog only shows the administration and cannot save */
   canWrite?: boolean;
+  /**
+   * Set when the order can no longer be given, such as one put on hold after
+   * the dialog opened. Shown in place of saving.
+   */
+  blockedReason?: string;
 }
 
 export const MedicineAdminDialog = ({
@@ -54,6 +59,7 @@ export const MedicineAdminDialog = ({
   productType,
   onMedicationChange,
   canWrite = true,
+  blockedReason,
 }: Props) => {
   const { t } = useTranslation();
 
@@ -130,12 +136,21 @@ export const MedicineAdminDialog = ({
           />
         </div>
 
+        {blockedReason && (
+          <p role="alert" className="text-sm text-destructive">
+            {blockedReason}
+          </p>
+        )}
+
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {canWrite ? t("cancel") : t("close")}
           </Button>
           {canWrite && (
-            <Button onClick={handleSubmit} disabled={isPending || !isFormValid}>
+            <Button
+              onClick={handleSubmit}
+              disabled={isPending || !isFormValid || !!blockedReason}
+            >
               {getButtonText()}
             </Button>
           )}

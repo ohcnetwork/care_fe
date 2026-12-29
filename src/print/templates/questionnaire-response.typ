@@ -20,10 +20,10 @@
     inset: (bottom: px(8)),
     stroke: (bottom: px(1) + border-color),
     {
-      text(size: text-size.lg, weight: "semibold", c.title)
+      text(size: text-size.lg, weight: "semibold", fit-words(c.title))
       if c.description != none and c.description != "" {
         linebreak()
-        text(fill: gray(500), c.description)
+        text(fill: gray(500), fit-words(c.description))
       }
     },
   )
@@ -43,13 +43,13 @@
         if block-item.rule { v(px(4)); line(length: 100%, stroke: px(1) + gray(200)) }
       })
     } else {
-      block(above: px(8), width: 100%, {
+      block(above: px(8), width: 100%, fit-words({
         text(size: text-size.base, weight: "medium", block-item.text)
         for answer in block-item.answers {
           linebreak()
           text(fill: gray(700), answer)
         }
-      })
+      }))
     }
   })
 }

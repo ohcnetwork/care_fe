@@ -1,4 +1,12 @@
-import { BadgeCheck, ChevronsUpDown, LogOut, RefreshCw } from "lucide-react";
+import careConfig from "@careConfig";
+import { Link } from "@tanstack/react-router";
+import {
+  BadgeCheck,
+  ChevronsUpDown,
+  Globe,
+  LogOut,
+  RefreshCw,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -7,7 +15,12 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -27,8 +40,13 @@ import { useCareApps } from "@/hooks/useCareApps";
 import { usePatientSignOut } from "@/hooks/usePatientSignOut";
 import { usePatientContext } from "@/hooks/usePatientUser";
 
-import { formatName } from "@/Utils/utils";
-import { navigate } from "@/lib/router/navigate";
+import { formatName, keysOf } from "@/Utils/utils";
+import { LANGUAGES } from "@/i18n";
+import { HrefLink } from "@/lib/router/HrefLink";
+
+const availableLocales = keysOf(LANGUAGES).filter((locale) =>
+  careConfig.availableLocales?.includes(locale),
+);
 
 export function FacilityNavUser({
   selectedFacilityId,
@@ -109,30 +127,29 @@ export function FacilityNavUser({
             )}
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem
-                onClick={() => {
-                  const profileUrl = selectedFacilityId
-                    ? `/facility/${selectedFacilityId}/users/${user.username}`
-                    : `/users/${user.username}`;
-                  navigate({ href: profileUrl });
-                }}
-              >
-                <BadgeCheck />
-                {t("profile")}
-              </DropdownMenuItem>
-              {pluginNavItems.map((item) => (
-                <DropdownMenuItem
-                  key={item.name}
-                  onClick={() => {
-                    navigate({
-                      href: `/facility/${selectedFacilityId}/users/${user.username}/${item.url}`,
-                    });
-                  }}
+              <DropdownMenuItem asChild>
+                <HrefLink
+                  href={
+                    selectedFacilityId
+                      ? `/facility/${selectedFacilityId}/users/${user.username}`
+                      : `/users/${user.username}`
+                  }
                 >
-                  {item.icon}
-                  {t(item.name)}
-                </DropdownMenuItem>
-              ))}
+                  <BadgeCheck />
+                  {t("profile")}
+                </HrefLink>
+              </DropdownMenuItem>
+              {selectedFacilityId &&
+                pluginNavItems.map((item) => (
+                  <DropdownMenuItem key={item.name} asChild>
+                    <HrefLink
+                      href={`/facility/${selectedFacilityId}/users/${user.username}/${item.url}`}
+                    >
+                      {item.icon}
+                      {t(item.name)}
+                    </HrefLink>
+                  </DropdownMenuItem>
+                ))}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={signOut}>
@@ -147,7 +164,7 @@ export function FacilityNavUser({
 }
 
 export function PatientNavUser() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isMobile, open } = useSidebar();
   const { handleMenuOpenChange } = useAppSidebar();
   const signOut = usePatientSignOut();
@@ -155,6 +172,18 @@ export function PatientNavUser() {
 
   const patient = patientUserContext?.selectedPatient;
   const phoneNumber = patientUserContext?.tokenData.phoneNumber;
+
+  const currentLocale =
+    availableLocales.find(
+      (locale) =>
+        i18n.language === locale || i18n.language.startsWith(`${locale}-`),
+    ) ?? availableLocales[0];
+
+  const changeLanguage = (locale: string) => {
+    i18n.changeLanguage(locale);
+    localStorage.setItem("i18nextLng", locale);
+    document.documentElement.setAttribute("lang", locale);
+  };
 
   return (
     <SidebarMenu>
@@ -211,6 +240,37 @@ export function PatientNavUser() {
                 </div>
               </div>
             </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to="/patient/profile">
+                <BadgeCheck />
+                {t("profile")}
+              </Link>
+            </DropdownMenuItem>
+            {availableLocales.length > 1 && (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <Globe />
+                  {t("language")}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuRadioGroup
+                    value={currentLocale}
+                    onValueChange={changeLanguage}
+                  >
+                    {availableLocales.map((locale) => (
+                      <DropdownMenuRadioItem
+                        key={locale}
+                        value={locale}
+                        lang={locale}
+                      >
+                        {LANGUAGES[locale]}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={signOut}>
               <LogOut />

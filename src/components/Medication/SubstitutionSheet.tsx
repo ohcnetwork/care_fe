@@ -126,13 +126,16 @@ export function SubstitutionSheet({
           </SheetTitle>
           <SheetDescription className="text-base" asChild>
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="whitespace-nowrap">
+              <div className="flex items-baseline gap-2">
+                <span className="shrink-0 whitespace-nowrap text-sm">
                   {t("substituting_for")}:
                 </span>
-                <span className="wrap-anywhere">
-                  <Badge variant="secondary">{displayName}</Badge>
-                </span>
+                <Badge
+                  variant="secondary"
+                  className="min-w-0 max-w-full shrink whitespace-normal wrap-anywhere"
+                >
+                  {displayName}
+                </Badge>
               </div>
               <p className="text-sm text-muted-foreground">
                 {t("select_alternative_medication_and_provide_details")}

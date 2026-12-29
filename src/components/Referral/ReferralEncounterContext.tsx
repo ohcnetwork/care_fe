@@ -2,7 +2,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { GitPullRequestArrow } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import {
   Item,
@@ -22,7 +22,7 @@ import {
 import { useReferralPermissions } from "./useReferralPermissions";
 import { useReferralReceivingEncounter } from "./useReferralReceivingEncounter";
 
-import { HrefLink } from "@/lib/router/HrefLink";
+import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { referralContextSearch } from "@/lib/router/search/referral";
 
@@ -99,28 +99,29 @@ export function ReferralEncounterContext({
           )}
           {verified && (
             <>
-              <HrefLink
+              <ButtonHrefLink
                 href={getReferralDetailUrl(
                   verified.id,
                   params.referralSourceUrl,
                   visit,
                 )}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
+                variant="outline"
+                size="sm"
               >
                 {t("referral_view")}
-              </HrefLink>
+              </ButtonHrefLink>
               {canWrite &&
                 ["pending", "in_progress"].includes(verified.status) && (
-                  <HrefLink
+                  <ButtonHrefLink
                     href={getReferralResponseUrl(
                       verified.id,
                       params.referralSourceUrl,
                       visit,
                     )}
-                    className={buttonVariants({ size: "sm" })}
+                    size="sm"
                   >
                     {t("referral_respond")}
-                  </HrefLink>
+                  </ButtonHrefLink>
                 )}
             </>
           )}

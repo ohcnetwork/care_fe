@@ -1,6 +1,4 @@
 import { faker } from "@faker-js/faker";
-import type { Page } from "@playwright/test";
-import { expect, test } from "@playwright/test";
 import {
   adminApiHeaders,
   apiBaseUrl,
@@ -9,6 +7,8 @@ import {
 } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import type { Page } from "tests/test";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -489,7 +489,7 @@ test.describe("Device forms and responses", () => {
         overview.locator('h4:has-text("Registered Name") + p'),
       ).toHaveText(device.name);
       await expect(
-        page.getByRole("button", { name: "Edit", exact: true }),
+        page.getByRole("link", { name: "Edit", exact: true }),
       ).toBeVisible();
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
