@@ -469,11 +469,23 @@ test.describe("report images", () => {
   }) => {
     await open(page, "report&md=" + encodeURIComponent(image));
     const caption = page.getByRole("textbox", { name: "Image caption" });
-    await caption.fill("AP [supine]");
-    const saved = image.replace("Frontal view", "AP \\[supine\\]");
+    const text = "AP [supine] ==dense==";
+    await caption.fill(text);
+    const saved = image.replace(
+      "Frontal view",
+      "AP \\[supine\\] \\=\\=dense\\=\\=",
+    );
     await expect(value(page)).toHaveText(saved);
     await open(page, "report&md=" + encodeURIComponent(saved));
-    await expect(caption).toHaveValue("AP [supine]");
+    await expect(caption).toHaveValue(text);
+    // Plain Markdown input can also contain unescaped highlight markers.
+    for (const markdown of [saved, saved.replaceAll("\\=", "=")]) {
+      await page.goto(
+        `/__rich-text-test/index.html?preview&md=${encodeURIComponent(markdown)}`,
+      );
+      await expect(page.locator("figcaption")).toHaveText(text);
+      await expect(page.locator("img")).toHaveAttribute("alt", text);
+    }
   });
 
   test("a reopened image row leaves room to type below it", async ({
