@@ -54,9 +54,10 @@ test.describe("Dashboard facility cards", () => {
         await expect(
           page.getByRole("heading", { name: "Quick links" }),
         ).toBeVisible();
-        // The facility switcher at the top of the Overview names the facility.
         await expect(
-          page.getByRole("main").getByRole("button", { name: second.name }),
+          page
+            .locator("[data-cui-app-header]")
+            .getByText(second.name, { exact: true }),
         ).toBeVisible();
       });
     } finally {
