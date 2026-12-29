@@ -499,30 +499,30 @@ function SearchContent({
     </>
   );
 
-  // Desktop: filter chips, as on the bed board. The chosen one is tinted and
-  // shows a check, so the selection doesn't rely on colour alone. The chips
-  // scroll sideways once there are too many to fit.
+  // Desktop: the categories as the medication search's source pills. One at a
+  // time, the picked one ticked, and pressing it again keeps it. A press
+  // leaves the focus in the search field, so arrows and Enter still work.
   const selectedCategory = category ?? ALL_CATEGORIES;
   const categoryFilter = !isMobile && categories.length > 0 && (
-    <div className="shrink-0 overflow-x-auto border-b px-3 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="shrink-0 border-b p-2">
       <ToggleGroup
-        spacing={2}
         aria-label={t("filter_by_category")}
+        variant="outline"
+        spacing={2}
         value={[selectedCategory]}
-        onValueChange={(values) =>
-          setCategory(
-            values[0] && values[0] !== ALL_CATEGORIES ? values[0] : undefined,
-          )
+        onValueChange={(next) =>
+          next[0] &&
+          setCategory(next[0] === ALL_CATEGORIES ? undefined : next[0])
         }
-        // Keep focus in the search field, so arrows and Enter still work.
-        onMouseDown={(event) => event.preventDefault()}
+        className="flex-wrap"
       >
         {[{ slug: ALL_CATEGORIES, title: t("all") }, ...categories].map(
           ({ slug, title }) => (
             <ToggleGroupItem
               key={slug}
               value={slug}
-              className="h-9 shrink-0 cursor-pointer gap-1.5 rounded-full border border-border px-3.5 text-sm text-muted-foreground aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:pl-2.5 aria-pressed:text-primary data-pressed:bg-primary/10"
+              className="gap-2 px-4"
+              onPointerDown={(event) => event.preventDefault()}
             >
               {selectedCategory === slug && <Check aria-hidden="true" />}
               {title}
