@@ -30,6 +30,8 @@ import { useTranslation } from "react-i18next";
 import { Separator } from "@/components/ui/separator";
 import { NavigationLink, NavMain } from "@/components/ui/sidebar/nav-main";
 
+import { useCareApps } from "@/hooks/useCareApps";
+
 import { getPermissions } from "@/common/Permissions";
 
 import { usePermissions } from "@/context/PermissionContext";
@@ -222,6 +224,12 @@ export function FacilitySettingsNav() {
   const { t } = useTranslation();
   const { facilityId, facility } = useCurrentFacility();
   const { hasPermission } = usePermissions();
+  const careApps = useCareApps();
+  const pluginNavItems = careApps.flatMap((c) =>
+    !c.isLoading && c.facilitySettingsNavItems
+      ? c.facilitySettingsNavItems
+      : [],
+  ) as NavigationLink[];
   const permissions = {
     ...getPermissions(hasPermission, facility?.permissions ?? []),
     canUpdateFacility: getPermissions(
@@ -268,6 +276,20 @@ export function FacilitySettingsNav() {
           </Fragment>
         );
       })}
+      {pluginNavItems.length > 0 && (
+        <>
+          <Separator
+            variant="inset"
+            className="mx-3 data-horizontal:w-auto group-data-[collapsible=icon]:mx-2"
+          />
+          <NavMain
+            links={pluginNavItems.map((item) => ({
+              ...item,
+              url: `${baseUrl}/${item.url}`,
+            }))}
+          />
+        </>
+      )}
     </>
   );
 }
