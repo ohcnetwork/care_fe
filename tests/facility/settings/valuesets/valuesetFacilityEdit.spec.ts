@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import { facilityRootOrganizationId } from "tests/helper/roleUser";
 import { expectAndDismissToast } from "tests/helper/ui";
 import {
@@ -6,6 +5,7 @@ import {
   shareFacilityValueSet,
 } from "tests/helper/valueSet";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 import {
   noValueSetsFound,

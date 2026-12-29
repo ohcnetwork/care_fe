@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
 import { seedPatientAccount } from "tests/helper/chargeItems";
 import { navigateInApp } from "tests/helper/history";
 import { printCalls, stubWindowPrint } from "tests/helper/printPdf";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Page } from "tests/test";
 
 import type { PrintTemplate } from "@/types/facility/printTemplate";
 
@@ -31,12 +31,19 @@ async function useFacilityPrintTemplates(
     (url) => url.pathname === `/api/v1/facility/${facilityId}/`,
     async (route) => {
       if (route.request().method() !== "GET") return route.fallback();
-      const response = await route.fetch();
-      const facility = await response.json();
-      await route.fulfill({
-        response,
-        json: { ...facility, print_templates: printTemplates },
-      });
+      // The page can navigate or close while this handler runs.
+      try {
+        const response = await route.fetch();
+        const facility = await response.json();
+        await route.fulfill({
+          response,
+          json: { ...facility, print_templates: printTemplates },
+        });
+      } catch (error) {
+        if (page.isClosed()) return;
+        await route.fallback().catch(() => {});
+        console.warn("Facility route handler failed:", error);
+      }
     },
   );
 }
@@ -108,6 +115,13 @@ test.describe("Print template output", () => {
 
   test.beforeEach(() => {
     facilityId = getFacilityId();
+  });
+
+  // A page the test ends on (such as the overview Auto Print goes back to)
+  // can still be loading the facility through the route. Let that handler
+  // finish, or closing the page disposes the response it is reading.
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "wait" });
   });
 
   test("a document prints with its own template while others use the default", async ({

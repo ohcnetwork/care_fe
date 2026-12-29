@@ -104,6 +104,15 @@ class ReportImageNode extends DecoratorNode<ReactNode> {
     return document.createElement("div");
   }
 
+  exportDOM() {
+    // HTML pasted outside CARE should carry captions, never signed URLs.
+    const element = document.createElement("p");
+    element.textContent = this.__images
+      .map(({ caption }) => caption)
+      .join(" · ");
+    return { element };
+  }
+
   updateDOM() {
     return false;
   }
@@ -290,7 +299,7 @@ export const reportImagePlugin = realmPlugin({
     realm.pub(addImportVisitor$, {
       priority: 1,
       testNode: "paragraph",
-      visitNode({ mdastNode, lexicalParent, actions }) {
+      visitNode({ mdastNode, mdastParent, lexicalParent, actions }) {
         if (
           !$isRootNode(lexicalParent) ||
           mdastNode.type !== "paragraph" ||
@@ -307,6 +316,10 @@ export const reportImagePlugin = realmPlugin({
           images.push({ layout, caption: cleanCaption(image.alt ?? "") });
         }
         lexicalParent.append(new ReportImageNode(images));
+        // MDXEditor sees a final Markdown paragraph, but our decorator
+        // replaces it. Leave a caret target below the row when reopening.
+        if (mdastParent?.children.at(-1) === mdastNode)
+          lexicalParent.append($createParagraphNode());
       },
     });
     realm.pub(addExportVisitor$, {

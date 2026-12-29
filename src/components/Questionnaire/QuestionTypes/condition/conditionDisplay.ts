@@ -2,7 +2,7 @@ import { parseISO } from "date-fns";
 
 import type { IndicatorTone } from "@/components/ui/indicator";
 
-import type { Code } from "@/types/base/code/code";
+import { type Code, clinicalCodeKey } from "@/types/base/code/code";
 import type {
   DiagnosisClinicalStatus,
   DiagnosisSeverity,
@@ -144,14 +144,15 @@ export function formatOnsetDate(
     .join(" ");
 }
 
-/** A row's identity across re-sorts: codes are unique among unsaved rows. */
+/** A row's identity across re-sorts: codes (and typed-in terms) are unique
+ *  among unsaved rows. */
 export function conditionKey(condition: Pick<ConditionRequest, "id" | "code">) {
   return condition.id ?? newConditionKey(condition.code);
 }
 
 /** The key a row added with this code gets until it is saved. */
 export function newConditionKey(code: Code) {
-  return `new-${code.code}`;
+  return `new-${clinicalCodeKey(code)}`;
 }
 
 /** Onset as a Date: a date-only value ("2026-12-04") is that local calendar day. */

@@ -78,7 +78,6 @@ export function ReportConclusionDrafts({
       if (pending) pending.queued = text;
     }
     function editResults(id: string, update: UpdateResults) {
-      queueText(id);
       setResults((previous) => ({ ...previous, [id]: update(previous[id]) }));
     }
     function write(id: string, value?: Draft) {

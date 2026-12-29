@@ -131,7 +131,7 @@ export function useDiagnosticReportSave({
   // Resolving a new observation may require a catalog lookup. Lock both
   // Results forms for that interval as well as the batch itself.
   const { mutateAsync: resolveDefinitions } = useMutation({
-    mutationKey: [...mutationKey, "definitions"],
+    mutationKey: [...mutationKey, "results", "definitions"],
     mutationFn: () =>
       resolveDefinitionSlugs(
         queryClient,
@@ -142,7 +142,7 @@ export function useDiagnosticReportSave({
     retry: false,
   });
   const { mutate: saveReport } = useBatchRequest({
-    mutationKey,
+    mutationKey: [...mutationKey, "results"],
     // Capture the comparison against the submitted observations here. A
     // subsequent render can replace the hook's onSuccess callback.
     onMutate: () => draft.resetObservations,
@@ -182,9 +182,9 @@ export function useDiagnosticReportSave({
   });
   const isReadOnly =
     disableEdit ||
-    !fullReport ||
     isSubmitting ||
-    fullReport.status === DiagnosticReportStatus.final;
+    report.status === DiagnosticReportStatus.final ||
+    fullReport?.status !== DiagnosticReportStatus.preliminary;
 
   async function handleSubmit() {
     if (isReadOnly || queryClient.isMutating({ mutationKey })) return;
@@ -215,8 +215,7 @@ export function useDiagnosticReportSave({
         report.id,
       ]);
       if (
-        !currentReport ||
-        currentReport.status === DiagnosticReportStatus.final ||
+        currentReport?.status !== DiagnosticReportStatus.preliminary ||
         queryClient.isMutating({ mutationKey })
       )
         return;

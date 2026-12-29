@@ -30,15 +30,11 @@ function canLoadReportImage(context: ReportImages | null, fileId: string) {
 interface ReportPictureProps {
   fileId: string;
   caption: string;
-  thumbnail?: boolean;
+  onPick?: () => void;
 }
 
 /** Resolve a report's own file at display time. Never interpret Markdown as a fetch URL. */
-export function ReportPicture({
-  fileId,
-  caption,
-  thumbnail = false,
-}: ReportPictureProps) {
+export function ReportPicture({ fileId, caption, onPick }: ReportPictureProps) {
   const { t } = useTranslation();
   const context = useContext(ReportImageContext);
   const { reportId, sourceIds, openSource } = context ?? {};
@@ -53,7 +49,6 @@ export function ReportPicture({
     refetch,
   } = useQuery({ ...picture, enabled: available });
   if (isPending && available)
-    // A span, not Skeleton's div: thumbnails render inside a button.
     return (
       <span
         role="status"
@@ -66,40 +61,55 @@ export function ReportPicture({
     return (
       <span
         role="alert"
-        className="flex items-center justify-center gap-2 p-3 text-sm text-destructive"
+        className="flex min-w-0 flex-wrap items-center justify-center gap-2 p-3 text-sm text-destructive"
       >
         <ImageOff className="size-4" aria-hidden />
-        {!thumbnail && (
-          <>
-            {t("report_image_unavailable")}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!available || isFetching}
-              onClick={() => void refetch()}
-            >
-              {t("try_again")}
-            </Button>
-          </>
-        )}
+        {t("report_image_unavailable")}
+        {onPick && <span className="truncate">{caption}</span>}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!available || isFetching}
+          onClick={() => void refetch()}
+        >
+          {t("try_again")}
+        </Button>
       </span>
     );
   }
+  const image = (
+    <img
+      src={url}
+      alt={caption || t("report_image_alt")}
+      referrerPolicy="no-referrer"
+      draggable={false}
+      onError={() => client.setQueryData(picture.queryKey, null)}
+      className={cn(
+        "m-0! block w-full rounded-md bg-muted-background object-contain",
+        onPick ? "h-24" : "h-auto",
+      )}
+    />
+  );
+  if (onPick)
+    return (
+      <button
+        type="button"
+        aria-label={caption}
+        title={caption}
+        className="min-w-0 rounded-md border border-border p-1 text-left hover:border-primary-500 focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={onPick}
+      >
+        {image}
+        <span className="mt-1 block truncate px-1 text-xs font-medium">
+          {caption}
+        </span>
+      </button>
+    );
   return (
     <>
-      <img
-        src={url}
-        alt={caption || t("report_image_alt")}
-        referrerPolicy="no-referrer"
-        draggable={false}
-        onError={() => client.setQueryData(picture.queryKey, null)}
-        className={cn(
-          "m-0! block w-full rounded-md bg-muted-background object-contain",
-          thumbnail ? "h-24" : "h-auto",
-        )}
-      />
-      {!thumbnail && sourceIds?.includes(fileId) && openSource && (
+      {image}
+      {sourceIds?.includes(fileId) && openSource && (
         <Button
           type="button"
           variant="ghost"

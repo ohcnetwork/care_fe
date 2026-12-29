@@ -24,7 +24,7 @@ import {
 import { PrintTemplateType } from "@/types/facility/printTemplate";
 import { FileReadMinimal } from "@/types/files/file";
 import fileApi from "@/types/files/fileApi";
-import { activeReportFile } from "@/Utils/reportImage";
+import { activeReportFile, belongsToReport } from "@/Utils/reportImage";
 import query from "@/Utils/request/query";
 import { formatName } from "@/Utils/utils";
 
@@ -146,6 +146,7 @@ export const DiagnosticReportPrintPreview = ({
     : undefined;
   const hasAttachmentError =
     isFileUrlsError ||
+    allFiles.some(({ reportId, file }) => !belongsToReport(file, reportId)) ||
     failedFiles.length > 0 ||
     (reportImages &&
       Object.values(reportImages).some((report) => report.missingImage));

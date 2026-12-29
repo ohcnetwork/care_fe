@@ -46,7 +46,7 @@ export function ReportWorkspaceEditor(props: ReportWorkspaceEditorProps) {
     enabled: actions.canSaveText,
   });
   function edit(value: string) {
-    if (readOnly || !report) return;
+    if (readOnly || form.savingResults || !report) return;
     // Retry a failed autosave on a fresh edit, never in a loop.
     if (save.saveFailed) save.reset();
     draft.setConclusion(value);
@@ -117,6 +117,7 @@ export function ReportWorkspaceEditor(props: ReportWorkspaceEditorProps) {
             <RichTextEditor
               label={t("report")}
               value={text}
+              disabled={form.savingResults}
               onChange={edit}
               placeholder={t("enter_conclusion_of_diagnostic_report")}
               reportImages={{

@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
-import { expect, Locator, Page, test } from "@playwright/test";
 import { openOverlayFromMenu } from "tests/helper/ui";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, Locator, Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -1307,6 +1307,46 @@ async function openReportPanel(
   return { fixture, panel, editor, canLeave, open };
 }
 
+test("a finalized order summary prevents editing cached preliminary details", async ({
+  page,
+}) => {
+  const report = createReport();
+  const fixture = await mockReviewPage(page, report, {
+    ...report,
+    status: "final",
+  });
+  await page.route("**/api/v1/files/?*", (route) =>
+    route.fulfill({ json: { count: 0, results: [] } }),
+  );
+  await page.goto(fixture.url);
+  await page.getByRole("button", { name: "Open report panel" }).click();
+  const panel = page.getByRole("dialog", {
+    name: report.encounter.patient.name,
+  });
+  await expect(panel.getByText("Read only", { exact: true })).toBeVisible();
+  await expect(
+    panel.getByRole("textbox", { name: "Report", exact: true }),
+  ).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Save draft" })).toHaveCount(
+    0,
+  );
+});
+
+test("preview takes keyboard focus and returns it to the panel", async ({
+  page,
+}) => {
+  const { panel } = await openReportPanel(page, createReport());
+  const trigger = panel.getByRole("button", { name: "Preview", exact: true });
+  await trigger.click();
+  const preview = page.getByRole("dialog", { name: "Preview", exact: true });
+  await expect(
+    preview.getByRole("button", { name: "Back to report" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 for (const { title, editOnReturn, expectedWrites } of [
   {
     title: "saves newer panel text after switching reports",
@@ -1318,6 +1358,12 @@ for (const { title, editOnReturn, expectedWrites } of [
       "drops queued panel text when returning to the in-flight edit after switching reports",
     editOnReturn: "First edit",
     expectedWrites: ["First edit"],
+  },
+  {
+    title:
+      "saves an undo to the original text while a previous save is pending",
+    editOnReturn: "Original",
+    expectedWrites: ["First edit", "Original"],
   },
   {
     title: "queues only the newest panel text after switching reports twice",
@@ -1433,6 +1479,8 @@ test("reverting report text removes the unsaved navigation warning", async ({
 
 for (const action of ["close", "switch"] as const) {
   test(`saves pending text on report panel ${action}`, async ({ page }) => {
+    const now = new Date();
+    await page.clock.install({ time: now });
     const report = createReport();
     const second = {
       ...createReport(),
@@ -1470,14 +1518,24 @@ for (const action of ["close", "switch"] as const) {
 
     await test.step("Leave the editor before the debounce and check the outgoing report", async () => {
       const text = faker.lorem.sentence();
+      await page.clock.pauseAt(new Date(now.getTime() + 60_000));
       await editor.fill(text);
+      // Step the select animation without letting the autosave timer fire.
       if (action === "switch") {
-        await chooseReport(page, panel, second);
-        await expect(editor).toHaveText("");
+        await panel
+          .getByRole("combobox", { name: "Select a report" })
+          .press("Enter");
+        await page.clock.runFor(200);
+        await page
+          .getByRole("option")
+          .filter({ hasText: second.code.display })
+          .press("Enter");
       } else {
         await page.keyboard.press("Escape");
-        await expect(panel).toBeHidden();
       }
+      await page.clock.runFor(350);
+      if (action === "switch") await expect(editor).toHaveText("");
+      else await expect(panel).toBeHidden();
       await expect.poll(() => report.conclusion).toBe(text);
       await expect.poll(canLeave).toBe(true);
     });
@@ -1495,14 +1553,20 @@ test("keeps optional observations local until Save Results", async ({
   const text = faker.lorem.sentence();
   const batchUrl = "**/api/v1/batch_requests/";
   let batches = 0;
+  let releaseBatch = () => {};
+  const pendingBatch = new Promise<void>((resolve) => {
+    releaseBatch = resolve;
+  });
 
-  const { panel, editor, open } =
+  const { panel, editor, open, canLeave } =
     await test.step("Add an observation without an ordered definition", async () => {
       await page.route("**/api/v1/observation_definition/?*", (route) =>
         route.fulfill({ json: { count: 1, results: [definition] } }),
       );
-      await page.route(batchUrl, (route) => {
+      await page.route(batchUrl, async (route) => {
         batches++;
+        await pendingBatch;
+        report.conclusion = text;
         return route.fulfill({
           json: {
             results: [
@@ -1554,6 +1618,16 @@ test("keeps optional observations local until Save Results", async ({
       },
       { reference_id: "update-report", body: { conclusion: text } },
     ]);
+    try {
+      await expect(editor).not.toBeEditable();
+      await expect.poll(canLeave).toBe(false);
+    } finally {
+      releaseBatch();
+    }
+    await expect(editor).toBeEditable();
+    await expect.poll(canLeave).toBe(true);
+    await expect(editor).toHaveText(text);
+    expect(batches).toBe(1);
   });
 });
 

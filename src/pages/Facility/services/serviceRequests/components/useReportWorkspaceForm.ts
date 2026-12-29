@@ -33,9 +33,15 @@ export function useReportWorkspaceForm({
   });
   const approving =
     useIsMutating({ mutationKey: ["report-save", reportId, "approve"] }) > 0;
+  // The explicit Results batch includes the conclusion. Keep both fields
+  // locked until it completes, but allow typing during a text-only autosave.
+  const savingResults =
+    useIsMutating({ mutationKey: ["report-save", reportId, "results"] }) > 0;
   const readOnly =
     disableEdit ||
+    isError ||
     approving ||
+    summary.status === DiagnosticReportStatus.final ||
     report?.status !== DiagnosticReportStatus.preliminary;
   const draft = useDiagnosticReportDraft(
     reportId,
@@ -78,6 +84,7 @@ export function useReportWorkspaceForm({
     isError,
     refetch,
     readOnly,
+    savingResults,
     draft,
     resultSave,
     files,

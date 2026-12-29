@@ -1,5 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
 import { addDays, format, parseISO } from "date-fns";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * UI helpers for the immunization panel (the encounter Immunizations tab and

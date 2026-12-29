@@ -1,8 +1,15 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, FileText } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const DiagnosticReportPrint = lazy(
@@ -13,45 +20,55 @@ const DiagnosticReportPrint = lazy(
 interface ReportWorkspacePreviewProps {
   reportId: string;
   patientId: string;
-  onBack: () => void;
+  disabled: boolean;
 }
 
 export function ReportWorkspacePreview({
   reportId,
   patientId,
-  onBack,
+  disabled,
 }: ReportWorkspacePreviewProps) {
   const { t } = useTranslation();
   return (
-    <div
-      role="region"
-      aria-label={t("preview")}
-      className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-soft-background"
-    >
-      <div className="flex shrink-0 items-center justify-between border-b bg-background px-5 py-2">
-        <h2 className="font-semibold">{t("preview")}</h2>
-        <Button type="button" variant="outline" size="sm" onClick={onBack}>
-          <ArrowLeft data-icon="inline-start" />
-          {t("report_panel_back")}
-        </Button>
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto px-6">
-        <Suspense
-          fallback={
-            <Skeleton
-              role="status"
-              aria-label={t("report_panel_loading")}
-              className="my-6 h-96 w-full"
+    <Dialog>
+      <DialogTrigger
+        disabled={disabled}
+        render={<Button type="button" variant="outline" className="ms-auto" />}
+      >
+        <FileText data-icon="inline-start" />
+        {t("preview")}
+      </DialogTrigger>
+      <DialogContent
+        showCloseButton={false}
+        className="flex h-[90dvh] flex-col gap-0 overflow-hidden bg-soft-background p-0 sm:max-w-5xl"
+      >
+        <div className="flex shrink-0 items-center justify-between border-b bg-background px-5 py-2">
+          <DialogTitle>{t("preview")}</DialogTitle>
+          <DialogClose
+            render={<Button type="button" variant="outline" size="sm" />}
+          >
+            <ArrowLeft data-icon="inline-start" />
+            {t("report_panel_back")}
+          </DialogClose>
+        </div>
+        <div className="min-h-0 flex-1 overflow-auto px-6">
+          <Suspense
+            fallback={
+              <Skeleton
+                role="status"
+                aria-label={t("report_panel_loading")}
+                className="my-6 h-96 w-full"
+              />
+            }
+          >
+            <DiagnosticReportPrint
+              patientId={patientId}
+              diagnosticReportIds={[reportId]}
+              embedded
             />
-          }
-        >
-          <DiagnosticReportPrint
-            patientId={patientId}
-            diagnosticReportIds={[reportId]}
-            embedded
-          />
-        </Suspense>
-      </div>
-    </div>
+          </Suspense>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

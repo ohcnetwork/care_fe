@@ -1,10 +1,10 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { selectDepartment } from "tests/helper/departmentSelect";
 import { getFieldErrorMessage } from "tests/helper/error";
 import { createDepartment, createLocation } from "tests/helper/facilitySeed";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   internalTypeSelect,

@@ -1,11 +1,4 @@
 import { faker } from "@faker-js/faker";
-import {
-  APIRequestContext,
-  expect,
-  Page,
-  Request,
-  test,
-} from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { rowBadge } from "tests/helper/immunizationUi";
 import { createTestPatient } from "tests/helper/patient";
@@ -13,6 +6,7 @@ import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { APIRequestContext, expect, Page, Request, test } from "tests/test";
 
 import { BatchRequestBody } from "../../../../src/types/base/batch/batch";
 import { ImmunizationRead } from "../../../../src/types/emr/immunization/immunization";

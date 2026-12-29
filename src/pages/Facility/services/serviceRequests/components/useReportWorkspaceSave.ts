@@ -101,7 +101,9 @@ export function useReportWorkspaceSave({
         });
     },
   });
-  const { mutate: submit, isPending, isError: saveFailed, reset } = save;
+  const { mutate: submit, isPending, reset } = save;
+  // A newer edit may have arrived while the failed PUT was pending.
+  const saveFailed = save.isError && save.variables.conclusion === text;
   const canSave =
     !!report &&
     enabled &&
@@ -110,12 +112,18 @@ export function useReportWorkspaceSave({
     !isPending;
   const saveDraft = () => {
     if (!canSave || client.isMutating({ mutationKey })) return;
+    // A timer or unmount can run before React renders a fresh final status.
+    const current = client.getQueryData<DiagnosticReportRead>([
+      "diagnosticReport",
+      reportId,
+    ]);
+    if (current?.status !== DiagnosticReportStatus.preliminary) return;
     submit({
       id: reportId,
       status: DiagnosticReportStatus.preliminary,
-      category: report.category,
-      code: report.code,
-      note: report.note,
+      category: current.category,
+      code: current.code,
+      note: current.note,
       conclusion: text,
     });
   };

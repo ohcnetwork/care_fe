@@ -5,7 +5,7 @@ import {
   type APIResponse,
   type Locator,
   type Page,
-} from "@playwright/test";
+} from "tests/test";
 
 import type { TokenRead } from "@/types/tokens/token/token";
 import type { TokenCategoryRead } from "@/types/tokens/tokenCategory/tokenCategory";

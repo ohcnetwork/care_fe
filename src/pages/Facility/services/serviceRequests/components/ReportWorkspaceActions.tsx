@@ -1,5 +1,4 @@
-import { CircleAlert, FileText } from "lucide-react";
-import { useState } from "react";
+import { CircleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
@@ -29,7 +28,6 @@ export function ReportWorkspaceActions({
   reportId,
 }: ReportWorkspaceActionsProps) {
   const { t } = useTranslation();
-  const [preview, setPreview] = useState(false);
   const { dirty, resultsDirty, missing, resultSave, readOnly } = form;
   const { saveDraft, canSave, saving, saveFailed } = save;
   const ready = actions.canPreview && !saving;
@@ -75,16 +73,11 @@ export function ReportWorkspaceActions({
         )}
       </div>
       <footer className="flex flex-wrap items-center gap-2 border-t px-3 py-3">
-        <Button
-          type="button"
-          variant="outline"
-          className="ms-auto"
+        <ReportWorkspacePreview
+          reportId={reportId}
+          patientId={patientId}
           disabled={!ready}
-          onClick={() => setPreview(true)}
-        >
-          <FileText data-icon="inline-start" />
-          {t("preview")}
-        </Button>
+        />
         {!readOnly && (
           <Button
             type="button"
@@ -95,13 +88,6 @@ export function ReportWorkspaceActions({
           </Button>
         )}
       </footer>
-      {preview && ready && (
-        <ReportWorkspacePreview
-          reportId={reportId}
-          patientId={patientId}
-          onBack={() => setPreview(false)}
-        />
-      )}
     </>
   );
 }

@@ -21,7 +21,7 @@ import {
 import { FileReadMinimal } from "@/types/files/file";
 import fileApi from "@/types/files/fileApi";
 import { hasMarkdownContent } from "@/Utils/markdown";
-import { inspectReportImages } from "@/Utils/reportImage";
+import { activeReportFile, inspectReportImages } from "@/Utils/reportImage";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 
@@ -37,6 +37,7 @@ interface UseDiagnosticReportReviewProps {
 }
 
 function hasReportContent(
+  reportId: string,
   observations: ObservationRead[],
   conclusion: string,
   files: FileReadMinimal[],
@@ -44,7 +45,7 @@ function hasReportContent(
   return (
     observations.length > 0 ||
     hasMarkdownContent(conclusion) ||
-    files.some((file) => !file.is_archived && file.upload_completed)
+    files.some((file) => activeReportFile(file, reportId))
   );
 }
 
@@ -109,6 +110,7 @@ function useReviewEvidence(
     (observation) => observation.status !== ObservationStatus.ENTERED_IN_ERROR,
   );
   const hasContent = hasReportContent(
+    reportId,
     observations,
     conclusion,
     filesReady ? files.results : [],
@@ -223,8 +225,8 @@ export function useDiagnosticReportReview({
     fullReport?.observations ?? [],
   );
   const canApprove =
-    !!fullReport &&
-    fullReport.status === DiagnosticReportStatus.preliminary &&
+    report.status !== DiagnosticReportStatus.final &&
+    fullReport?.status === DiagnosticReportStatus.preliminary &&
     !isReportError &&
     !isFetchingReport &&
     !disableEdit &&

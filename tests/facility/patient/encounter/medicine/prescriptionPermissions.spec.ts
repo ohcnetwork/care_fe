@@ -1,8 +1,8 @@
-import { expect, type Page, test } from "@playwright/test";
 import { setEncounterStatus } from "tests/helper/encounter";
 import { prescribeViaApi } from "tests/helper/medication";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import {
   addMedicineToForm,
