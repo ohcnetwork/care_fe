@@ -83,6 +83,11 @@ const resolveApiUrl = (): string => {
   return env.REACT_CARE_API_URL ?? "";
 };
 
+// Trimmed like scripts/validate-env.ts, which accepts "imp, amb".
+const allowedEncounterClasses = env.REACT_ALLOWED_ENCOUNTER_CLASSES?.split(
+  ",",
+).map((value) => value.trim());
+
 const careConfig = {
   apiUrl: resolveApiUrl(),
   sbomBaseUrl: env.REACT_SBOM_BASE_URL || "https://sbom.ohc.network",
@@ -100,13 +105,13 @@ const careConfig = {
   availableLocales: (env.REACT_ALLOWED_LOCALES || "")
     .split(",")
     .map((l) => l.trim()),
-  encounterClasses: (env.REACT_ALLOWED_ENCOUNTER_CLASSES?.split(",") ??
+  encounterClasses: (allowedEncounterClasses ??
     ENCOUNTER_CLASS) as NonEmptyArray<EncounterClass>,
 
   defaultEncounterType:
     (env.REACT_DEFAULT_ENCOUNTER_TYPE as EncounterClass) ||
-    (env.REACT_ALLOWED_ENCOUNTER_CLASSES?.split(",").length === 1
-      ? (env.REACT_ALLOWED_ENCOUNTER_CLASSES?.split(",")[0] as EncounterClass)
+    (allowedEncounterClasses?.length === 1
+      ? (allowedEncounterClasses[0] as EncounterClass)
       : undefined),
 
   defaultDischargeDisposition: env.REACT_DEFAULT_DISCHARGE_DISPOSITION as
