@@ -30,8 +30,8 @@ export interface GroupedMedication {
 }
 
 /**
- * What is given without a prescription: a medication by code, or a nutritional
- * product, which has no code value set, by its product knowledge.
+ * What is given without a prescription: a medication by code, or a medication
+ * or nutritional product by its product knowledge.
  */
 export interface UnprescribedProduct {
   productId: string;
@@ -43,8 +43,13 @@ export interface UnprescribedProduct {
 /** Administrations recorded without a prescription, grouped by product. */
 export interface UnprescribedMedicationGroup extends UnprescribedProduct {
   administrations: MedicationAdministrationRead[];
-  /** The most recent administration; used for the row summary and repeats. */
+  /**
+   * The most recent dose given, or the most recent record when none was given.
+   * Used for the row summary and repeats.
+   */
   latestAdministration: MedicationAdministrationRead;
+  /** Absent when every dose was refused, cancelled or voided. */
+  lastAdministeredTime?: string;
 }
 
 // Constants
@@ -133,7 +138,8 @@ export function createUnprescribedAdministrationRequest(
     occurrence_period_end: now,
     note: "",
     status: "completed",
-    dosage: {},
+    // The amount is entered by the user; a product starts with its own unit.
+    dosage: product && { dose: { value: "", unit: product.base_unit } },
   };
 }
 
@@ -193,29 +199,32 @@ export function groupUnprescribedAdministrations(
   productType: AdministrableProductType,
 ): UnprescribedMedicationGroup[] {
   const groups = new Map<string, UnprescribedMedicationGroup>();
+  const latestFirst = [...administrations].sort(
+    (a, b) =>
+      new Date(b.occurrence_period_start).getTime() -
+      new Date(a.occurrence_period_start).getTime(),
+  );
 
-  for (const admin of administrations) {
+  for (const admin of latestFirst) {
     const item = getUnprescribedProduct(admin);
     // A medication recorded by code has no product to take a type from
     const itemType =
       item?.product?.product_type ?? ProductKnowledgeType.medication;
     if (!item || itemType !== productType) continue;
 
-    const group = groups.get(item.productId);
-    if (!group) {
-      groups.set(item.productId, {
-        ...item,
-        administrations: [admin],
-        latestAdministration: admin,
-      });
-      continue;
-    }
+    const group = groups.get(item.productId) ?? {
+      ...item,
+      administrations: [],
+      latestAdministration: admin,
+    };
+    groups.set(item.productId, group);
     group.administrations.push(admin);
     if (
-      new Date(admin.occurrence_period_start) >
-      new Date(group.latestAdministration.occurrence_period_start)
+      !group.lastAdministeredTime &&
+      LAST_ADMINISTERED_STATUSES.includes(admin.status)
     ) {
       group.latestAdministration = admin;
+      group.lastAdministeredTime = admin.occurrence_period_start;
     }
   }
 

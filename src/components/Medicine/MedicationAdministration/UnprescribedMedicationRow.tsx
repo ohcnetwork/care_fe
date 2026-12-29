@@ -8,13 +8,12 @@ import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 
 import { MedicationAdministrationRead } from "@/types/emr/medicationAdministration/medicationAdministration";
+import {
+  type AdministrableProductType,
+  ProductKnowledgeType,
+} from "@/types/inventory/productKnowledge/productKnowledge";
 
 import {
   isTimeInSlot,
@@ -28,42 +27,49 @@ type TimeSlot = (typeof TIME_SLOTS)[number] & { date: Date };
 interface UnprescribedMedicationRowProps {
   group: UnprescribedMedicationGroup;
   visibleSlots: TimeSlot[];
+  currentDate: Date;
   onEditAdministration: (admin: MedicationAdministrationRead) => void;
   onAdministerAgain: (group: UnprescribedMedicationGroup) => void;
   canWrite: boolean;
+  productType: AdministrableProductType;
 }
 
 /**
  * A chart row for a medicine administered without a prescription. There is no
- * prescribed window, so every slot is open and there is nothing to discontinue;
- * the actions column offers a repeat of the latest dose instead.
+ * prescribed window, so every slot is open, and there is nothing to discontinue,
+ * so the actions column is empty. Administer repeats the latest dose given.
  */
 export const UnprescribedMedicationRow: React.FC<
   UnprescribedMedicationRowProps
 > = ({
   group,
   visibleSlots,
+  currentDate,
   onEditAdministration,
   onAdministerAgain,
   canWrite,
+  productType,
 }) => {
   const { t } = useTranslation();
-  const latest = group.latestAdministration;
-  const dose = latest.dosage?.dose;
-  const route = latest.dosage?.route?.display;
+  const isMedication = productType === ProductKnowledgeType.medication;
+  // Only a dose that was given is summarised; the slots show every record.
+  const dosage = group.lastAdministeredTime
+    ? group.latestAdministration.dosage
+    : undefined;
+  const route = dosage?.route?.display;
 
   return (
-    <div className="grid grid-cols-subgrid col-span-full border-t border-gray-200">
-      <div className="p-4 border-r border-gray-200">
+    <div className="grid grid-cols-subgrid col-span-full border-t border-border">
+      <div className="p-4 border-r border-border">
         <div className="flex items-start gap-2">
           <div className="w-5" />
           <div className="flex-1 min-w-0">
-            <span className="font-semibold text-gray-900 text-wrap break-all">
+            <span className="font-semibold text-wrap wrap-anywhere">
               {group.productName}
             </span>
-            {dose && (
-              <div className="text-sm text-gray-600 mt-0.5">
-                {dose.value} {dose.unit?.display}
+            {dosage?.dose && (
+              <div className="text-sm text-muted-foreground mt-0.5 text-wrap wrap-break-word">
+                {dosage.dose.value} {dosage.dose.unit?.display}
               </div>
             )}
             <div className="flex flex-wrap gap-1 mt-1">
@@ -76,11 +82,13 @@ export const UnprescribedMedicationRow: React.FC<
                 </Badge>
               )}
             </div>
-            <div className="text-xs text-gray-500 mt-1 text-wrap wrap-break-word">
-              {t("last_administered")}:{" "}
-              {formatDistanceToNow(new Date(latest.occurrence_period_start))}{" "}
-              {t("ago")}
-            </div>
+            {group.lastAdministeredTime && (
+              <div className="text-xs text-muted-foreground mt-1 text-wrap wrap-break-word">
+                {t("last_administered")}:{" "}
+                {formatDistanceToNow(new Date(group.lastAdministeredTime))}{" "}
+                {t("ago")}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -99,13 +107,13 @@ export const UnprescribedMedicationRow: React.FC<
           <div
             key={`${group.productId}-${format(slot.date, "yyyy-MM-dd")}-${slot.start}`}
             className={cn(
-              "p-3 border-t border-r border-gray-200",
+              "p-3 border-t border-r border-border",
               slotAdmins.length > 0 && "bg-green-50",
-              isLastSlotOfDay && "border-r-4 border-r-gray-200",
+              isLastSlotOfDay && "border-r-4 border-r-border",
             )}
           >
             {slotAdmins.length > 0 && (
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap gap-1 mb-2">
                 {slotAdmins.slice(0, 3).map((admin) => (
                   <Button
                     variant="ghost"
@@ -126,35 +134,32 @@ export const UnprescribedMedicationRow: React.FC<
                   </Button>
                 ))}
                 {slotAdmins.length > 3 && (
-                  <span className="text-xs text-gray-600 px-1.5 py-0.5 bg-gray-100 rounded font-medium">
+                  <span className="text-xs text-muted-foreground px-1.5 py-0.5 bg-muted-background rounded font-medium">
                     +{slotAdmins.length - 3} {t("more")}
                   </span>
                 )}
               </div>
             )}
+            {canWrite && isTimeInSlot(currentDate, slot) && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={() => onAdministerAgain(group)}
+              >
+                <CareIcon
+                  icon={isMedication ? "l-syringe" : "l-utensils"}
+                  className="size-4"
+                />
+                {isMedication ? t("administer") : t("record_intake")}
+              </Button>
+            )}
           </div>
         );
       })}
 
-      <div className="p-3 flex items-center justify-center border-t border-gray-200">
-        {canWrite && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                className="text-primary-700 border-primary-500 hover:bg-primary-50"
-                aria-label={t("administer_again")}
-                onClick={() => onAdministerAgain(group)}
-              >
-                <CareIcon icon="l-syringe" className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{t("administer_again")}</TooltipContent>
-          </Tooltip>
-        )}
-      </div>
+      <div className="border-t border-border" />
     </div>
   );
 };

@@ -48,7 +48,10 @@ import {
 interface MedicineAdminFormProps {
   /** The prescription being administered; absent when there is none. */
   medication?: MedicationRequestRead;
-  /** Name of what is given when there is no prescription */
+  /**
+   * Name of what is given when there is no prescription. Leave it out when the
+   * name already heads the form.
+   */
   productName?: string;
   lastAdministeredDate?: string;
   lastAdministeredBy?: string;
@@ -207,23 +210,25 @@ interface UnprescribedDosageInputProps {
   administrationRequest: MedicationAdministrationRequest;
   onChange: (request: MedicationAdministrationRequest) => void;
   formId: string;
+  isDoseMissing: boolean;
 }
 
 const UnprescribedDosageInput: React.FC<UnprescribedDosageInputProps> = ({
   administrationRequest,
   onChange,
   formId,
+  isDoseMissing,
 }) => {
   const { t } = useTranslation();
   const isEditing = !!administrationRequest.id;
   const dosage = administrationRequest.dosage;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 gap-x-3 gap-y-6 sm:grid-cols-2">
       <div className="space-y-2">
         <Label htmlFor={`${formId}-dose`}>
           {t("dose")}
-          {!isEditing && <span className="text-red-500">*</span>}
+          {!isEditing && <span className="text-destructive">*</span>}
         </Label>
         <ComboboxQuantityInput
           id={`${formId}-dose`}
@@ -233,14 +238,26 @@ const UnprescribedDosageInput: React.FC<UnprescribedDosageInputProps> = ({
               ...administrationRequest,
               dosage: {
                 ...dosage,
-                dose: (dose as DosageQuantity | null) ?? undefined,
+                // Clearing the amount keeps the unit
+                dose:
+                  (dose as DosageQuantity | null) ??
+                  (dosage?.dose && { ...dosage.dose, value: "" }),
               },
             })
           }
           disabled={isEditing}
+          aria-describedby={isDoseMissing ? `${formId}-dose-hint` : undefined}
         />
+        {isDoseMissing && (
+          <p
+            id={`${formId}-dose-hint`}
+            className="text-sm text-soft-foreground"
+          >
+            {t("enter_dose_given")}
+          </p>
+        )}
       </div>
-      <div className="space-y-2">
+      <div className="space-y-2 *:w-full">
         <Label>{t("route")}</Label>
         <ValueSetSelect
           system="system-route"
@@ -254,7 +271,6 @@ const UnprescribedDosageInput: React.FC<UnprescribedDosageInputProps> = ({
           placeholder={t("select_route")}
           aria-label={t("route")}
           disabled={isEditing}
-          className="w-full"
         />
       </div>
     </div>
@@ -698,45 +714,45 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
   // Full form mode for dialog
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h3 className="text-lg font-semibold">
-            {medication
-              ? displayMedicationName(medication)
-              : (productName ?? administrationRequest.medication?.display)}
-          </h3>
-          {!medication && (
-            <Badge variant="secondary">{t("not_prescribed")}</Badge>
+      {(medication || productName) && (
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="text-lg font-semibold">
+              {medication ? displayMedicationName(medication) : productName}
+            </h3>
+            {!medication && (
+              <Badge variant="secondary">{t("not_prescribed")}</Badge>
+            )}
+          </div>
+          {medication && lastAdministeredDate && (
+            <p className="text-sm text-gray-500">
+              {t("last_administered")}{" "}
+              {formatDistanceToNow(new Date(lastAdministeredDate))} {t("ago")}
+              {lastAdministeredBy && (
+                <>
+                  {" · "}
+                  {t("recorded_by")} {lastAdministeredBy}
+                </>
+              )}
+            </p>
+          )}
+          {medication && (
+            <p className="text-sm text-gray-500">
+              {t("prescribed")}{" "}
+              {formatDistanceToNow(
+                new Date(medication.authored_on || medication.created_date),
+              )}{" "}
+              {t("ago")}
+              {medication.requester && (
+                <>
+                  {" "}
+                  {t("by")} {formatName(medication.requester)}
+                </>
+              )}
+            </p>
           )}
         </div>
-        {medication && lastAdministeredDate && (
-          <p className="text-sm text-gray-500">
-            {t("last_administered")}{" "}
-            {formatDistanceToNow(new Date(lastAdministeredDate))} {t("ago")}
-            {lastAdministeredBy && (
-              <>
-                {" · "}
-                {t("recorded_by")} {lastAdministeredBy}
-              </>
-            )}
-          </p>
-        )}
-        {medication && (
-          <p className="text-sm text-gray-500">
-            {t("prescribed")}{" "}
-            {formatDistanceToNow(
-              new Date(medication.authored_on || medication.created_date),
-            )}{" "}
-            {t("ago")}
-            {medication.requester && (
-              <>
-                {" "}
-                {t("by")} {formatName(medication.requester)}
-              </>
-            )}
-          </p>
-        )}
-      </div>
+      )}
 
       {medication ? (
         <DosageInstructionSelector
@@ -750,6 +766,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
           administrationRequest={administrationRequest}
           onChange={onChange}
           formId={formId}
+          isDoseMissing={isDoseMissing}
         />
       )}
 
@@ -936,7 +953,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
             }}
             disabled={isDateDisabled}
             disablePicker={!!administrationRequest.id}
-            className="flex-1"
+            className="sm:flex-1"
           />
           <Input
             type="time"
@@ -966,7 +983,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
               handleDateChange(date.toISOString(), false);
             }}
             disabled={isDateDisabled}
-            className="flex-1"
+            className="sm:flex-1"
             disablePicker={
               !!administrationRequest.id ||
               administrationRequest.status === "in_progress"

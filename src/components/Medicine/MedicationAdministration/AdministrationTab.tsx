@@ -586,15 +586,16 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   } else {
     content = (
       <>
-        {!groupedMedications.some(
-          (g) => showStopped || g.hasActiveRequests,
-        ) && (
-          <CardContent className="p-2">
-            <p className="text-gray-500 w-full flex justify-center mb-3">
-              {t("no_active_medication_recorded")}
-            </p>
-          </CardContent>
-        )}
+        {!unprescribedGroups.length &&
+          !groupedMedications.some(
+            (g) => showStopped || g.hasActiveRequests,
+          ) && (
+            <CardContent className="p-2">
+              <p className="text-gray-500 w-full flex justify-center mb-3">
+                {t("no_active_medication_recorded")}
+              </p>
+            </CardContent>
+          )}
         <ScrollArea className="w-full whitespace-nowrap rounded-md">
           <Card className="w-full border-none shadow-none min-w-[640px]">
             <div className="grid grid-cols-[minmax(200px,2fr)_repeat(4,minmax(140px,1fr))_40px]">
@@ -651,7 +652,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
               <div className="col-span-full grid grid-cols-subgrid border-l border-r border-gray-200">
                 {/* Headers */}
                 <div className="p-4 font-medium text-sm border-t border-r border-gray-200 bg-gray-100 text-secondary-700">
-                  {t("medicine")}:
+                  {isMedication ? t("medicine") : t("nutritional_product")}:
                 </div>
                 {visibleSlots.map((slot, i) => {
                   // Check if this slot is the last of a day (next slot is a different day)
@@ -707,11 +708,13 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                     key={group.productId}
                     group={group}
                     visibleSlots={visibleSlots}
+                    currentDate={currentDate}
                     onEditAdministration={(admin) =>
                       handleEditAdministration(null, admin)
                     }
                     onAdministerAgain={handleAdministerUnprescribedAgain}
                     canWrite={canWrite}
+                    productType={selectedProductType}
                   />
                 ))}
               </div>

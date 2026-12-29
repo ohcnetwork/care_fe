@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { Plus, X } from "lucide-react";
+import { X } from "lucide-react";
 import React, {
   useCallback,
   useEffect,
@@ -22,7 +22,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 
-import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
+import MedicationValueSetSelect from "@/components/Questionnaire/MedicationValueSetSelect";
 
 import { ProductKnowledgeSelect } from "@/pages/Facility/services/inventory/ProductKnowledgeSelect";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
@@ -160,27 +160,26 @@ const UnprescribedListItem = ({
   const { t } = useTranslation();
 
   return (
-    <div className="border-b border-gray-200 py-4">
-      <div className="flex items-start justify-between">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-medium">{name}</span>
+    <div className="border-b border-border py-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 py-1.5">
+          <span className="font-medium wrap-anywhere">{name}</span>
           <Badge variant="secondary">{t("not_prescribed")}</Badge>
         </div>
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="mr-4 text-gray-500"
-          aria-label={t("remove")}
+          className="hit-area-1"
+          aria-label={t("remove_name", { name })}
           onClick={onRemove}
         >
-          <X className="size-4" />
+          <X />
         </Button>
       </div>
       <div className="mt-4">
         <MedicineAdminForm
           formId={formId}
-          productName={name}
           administrationRequest={administrationRequest}
           onChange={onAdministrationChange}
           isValid={isValid}
@@ -216,7 +215,6 @@ export function MedicineAdminSheet({
   const [unprescribedMedicines, setUnprescribedMedicines] = useState<
     Record<string, UnprescribedProduct>
   >({});
-  const [isPickerOpen, setIsPickerOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const isMedication = productType === ProductKnowledgeType.medication;
   // Nutritional products are picked from the facility's product knowledge
@@ -313,7 +311,6 @@ export function MedicineAdminSheet({
     setSelectedMedicines(new Set());
     setAdministrationRequests({});
     setUnprescribedMedicines({});
-    setIsPickerOpen(false);
   };
 
   const handleAddUnprescribed = (item: UnprescribedProduct) => {
@@ -407,41 +404,26 @@ export function MedicineAdminSheet({
             </div>
             {canAddUnprescribed && (
               <div className="pt-4">
-                {!isPickerOpen ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsPickerOpen(true)}
-                  >
-                    <Plus className="size-4" />
-                    {isMedication
-                      ? t("add_medication")
-                      : t("add_nutritional_product")}
-                  </Button>
-                ) : isMedication ? (
-                  <ValueSetSelect
-                    system="system-medication"
-                    placeholder={t("search_medications")}
-                    searchPostFix=" clinical drug"
-                    open={isPickerOpen}
-                    onOpenChange={setIsPickerOpen}
+                {isMedication ? (
+                  <MedicationValueSetSelect
+                    productType={ProductKnowledgeType.medication}
+                    placeholder={t("add_medication")}
                     onSelect={(code) =>
                       handleAddUnprescribed(unprescribedFromCode(code))
                     }
-                    className="w-full"
+                    onProductSelect={(product) =>
+                      handleAddUnprescribed(unprescribedFromProduct(product))
+                    }
                   />
                 ) : (
                   <ProductKnowledgeSelect
                     productType={ProductKnowledgeType.nutritional_product}
-                    placeholder={t("search_nutritional_product")}
+                    placeholder={t("add_nutritional_product")}
                     onChange={(product) => {
-                      if (!product) return;
-                      handleAddUnprescribed(unprescribedFromProduct(product));
-                      setIsPickerOpen(false);
+                      if (product)
+                        handleAddUnprescribed(unprescribedFromProduct(product));
                     }}
                     disableFavorites
-                    defaultOpen
                     className="w-full"
                   />
                 )}
@@ -455,7 +437,6 @@ export function MedicineAdminSheet({
             </Button>
             <Button
               type="submit"
-              className="bg-primary-700 hover:bg-primary-700/90"
               disabled={
                 administrationIds.length === 0 || isPending || !isAllFormsValid
               }

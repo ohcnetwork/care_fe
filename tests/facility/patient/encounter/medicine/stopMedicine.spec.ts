@@ -249,9 +249,7 @@ test.describe("Stop, hold or complete a medicine", () => {
       // not offer the order on hold.
       await administerMedicine.click();
       const sheet = page.getByRole("dialog", { name: "Administer Medicines" });
-      await expect(
-        sheet.getByRole("button", { name: "Add Medication" }),
-      ).toBeVisible();
+      await expect(sheet.getByText("Add Medication")).toBeVisible();
       await expect(sheet.getByText(MEDICINES.senna.display)).toHaveCount(0);
       await sheet.getByRole("button", { name: "Cancel" }).click();
       await expect(sheet).toBeHidden();
