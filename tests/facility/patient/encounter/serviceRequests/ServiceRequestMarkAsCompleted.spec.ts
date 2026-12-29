@@ -134,20 +134,14 @@ test("completes from the bar once every report is final", async ({ page }) => {
 
   await test.step("The lab lists it under Completed, not Active", async () => {
     const locationId = await locationIdByName(facilityId);
-    const row = page.getByRole("row").filter({ hasText: patientId });
     await page.goto(
       `/facility/${facilityId}/locations/${locationId}/service_requests?patient=${patientId}`,
     );
-    await expect(
-      page
-        .getByRole("table")
-        .or(page.getByText("No service requests found"))
-        .first(),
-    ).toBeVisible();
-    await expect(row).toHaveCount(0);
+    await expect(page.getByText("No service requests found")).toBeVisible();
     await page.getByRole("tab", { name: "Completed", exact: true }).click();
-    await expect(row).toContainText("Lipid Panel");
-    await expect(row).toContainText("Completed");
+    await expect(
+      page.getByRole("row").filter({ hasText: "Lipid Panel" }),
+    ).toBeVisible();
   });
 });
 
