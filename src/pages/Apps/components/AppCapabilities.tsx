@@ -39,6 +39,7 @@ function describeManifest(
     ...(manifest.userNavItems ?? []),
     ...(manifest.billingNavItems ?? []),
     ...(manifest.customNavItems ?? []),
+    ...(manifest.facilitySettingsNavItems ?? []),
   ].map((link) => link.name);
   const extensions = [
     ...keys(manifest.components),

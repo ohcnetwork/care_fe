@@ -20,6 +20,8 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useUncodedEntries } from "@/hooks/useUncodedEntries";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,7 +45,9 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 
+import { NotCodedBadge } from "@/components/Common/NotCodedBadge";
 import { BodySiteSelect } from "@/components/Questionnaire/BodySiteSelect";
+import { AssignCodeButton } from "@/components/Questionnaire/QuestionTypes/AssignCodeButton";
 import { StickyAddBar } from "@/components/Questionnaire/QuestionTypes/StickyAddBar";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 import {
@@ -89,6 +93,8 @@ interface ConditionQuestionMobileProps {
   onOpenKeyChange: (key: string | null) => void;
   onUpdate: (index: number, updates: ConditionUpdate) => void;
   onRemove: (index: number) => void;
+  onReplaceCode: (index: number, code: Code) => boolean;
+  isAssigned: (condition: ConditionRequest) => boolean;
   addPlaceholder: string;
   /** Shown beside the add field, at its end (the history button). */
   addAction?: ReactNode;
@@ -110,6 +116,8 @@ export function ConditionQuestionMobile({
   onOpenKeyChange,
   onUpdate,
   onRemove,
+  onReplaceCode,
+  isAssigned,
   addPlaceholder,
   addAction,
   addedCodes,
@@ -160,6 +168,7 @@ export function ConditionQuestionMobile({
                 <ConditionListRow
                   number={index + 1}
                   condition={condition}
+                  assigned={isAssigned(condition)}
                   highlighted={highlightedKeys.has(key)}
                   onOpen={() => onOpenKeyChange(key)}
                 />
@@ -213,6 +222,7 @@ export function ConditionQuestionMobile({
               key={cardKey}
               kind={kind}
               condition={conditions[cardIndex]}
+              assigned={isAssigned(conditions[cardIndex])}
               position={cardIndex + 1}
               total={conditions.length}
               onStep={(step) => {
@@ -232,6 +242,19 @@ export function ConditionQuestionMobile({
               onRemove={() => {
                 onOpenKeyChange(null);
                 onRemove(cardIndex);
+              }}
+              onReplaceCode={(code) => {
+                if (!onReplaceCode(cardIndex, code)) return;
+                // An unsaved row is keyed by its code: keep its card open.
+                const key = conditions[cardIndex].id
+                  ? cardKey
+                  : newConditionKey(code);
+                if (!key) return;
+                markChanged(key);
+                if (key !== cardKey) {
+                  setCardKey(key);
+                  onOpenKeyChange(key);
+                }
               }}
             />
           )}
@@ -257,11 +280,14 @@ function StatusLabel({ condition }: { condition: ConditionRequest }) {
 function ConditionListRow({
   number,
   condition,
+  assigned,
   highlighted,
   onOpen,
 }: {
   number: number;
   condition: ConditionRequest;
+  /** Given a code since it was typed in, not saved yet. */
+  assigned: boolean;
   /** Just added or changed in the card: lit up, then fading back. */
   highlighted: boolean;
   onOpen: () => void;
@@ -312,6 +338,13 @@ function ConditionListRow({
               {isNew && (
                 <Badge variant="primary" size="sm" className="me-1.5">
                   {t("new")}
+                </Badge>
+              )}
+              <NotCodedBadge code={condition.code} className="me-1.5" />
+              {assigned && (
+                <Badge variant="success" size="sm" className="me-1.5">
+                  <Check aria-hidden="true" data-icon="inline-start" />
+                  {t("assigned")}
                 </Badge>
               )}
               {[
@@ -370,6 +403,7 @@ function AddConditionSearch({
   footerButton?: boolean;
 }) {
   const { t } = useTranslation();
+  const uncodedEntriesEnabled = useUncodedEntries();
   return (
     <ValueSetSelect
       system={CONDITION_KINDS[kind].system}
@@ -377,6 +411,7 @@ function AddConditionSearch({
       title={t(CONDITION_KINDS[kind].pickerTitle)}
       onSelect={onSelect}
       addedCodes={addedCodes}
+      allowOther={uncodedEntriesEnabled}
       drawerOnly
       mobileTrigger={
         footerButton ? (
@@ -446,9 +481,12 @@ function ConditionCard({
   onClose,
   onUpdate,
   onRemove,
+  onReplaceCode,
+  assigned,
 }: {
   kind: ConditionKind;
   condition: ConditionRequest;
+  assigned: boolean;
   /** Where this row sits in the list, from 1. */
   position: number;
   total: number;
@@ -461,6 +499,7 @@ function ConditionCard({
   onClose: () => void;
   onUpdate: (updates: ConditionUpdate) => void;
   onRemove: () => void;
+  onReplaceCode: (code: Code) => void;
 }) {
   const { t, i18n } = useTranslation();
   const id = useId();
@@ -540,14 +579,30 @@ function ConditionCard({
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-6">
         <div className="mb-3 flex flex-col items-start gap-1">
-          <DrawerTitle
-            className={cn(
-              "text-lg leading-snug font-bold",
-              enteredInError && "text-muted-foreground line-through",
-            )}
-          >
-            {name}
-          </DrawerTitle>
+          <div className="flex w-full items-start gap-3">
+            <DrawerTitle
+              className={cn(
+                "min-w-0 flex-1 text-lg leading-snug font-bold wrap-anywhere",
+                enteredInError && "text-muted-foreground line-through",
+              )}
+            >
+              {name}
+            </DrawerTitle>
+            <AssignCodeButton
+              system={CONDITION_KINDS[kind].system}
+              code={condition.code}
+              onSelect={onReplaceCode}
+              disabled={disabled || enteredInError}
+              size="lg"
+              drawerOnly
+            />
+          </div>
+          {assigned && (
+            <Badge variant="success" size="sm">
+              <Check aria-hidden="true" data-icon="inline-start" />
+              {t("assigned")}
+            </Badge>
+          )}
           {enteredInError && (
             <Badge variant="destructive" size="sm">
               {t("entered_in_error")}

@@ -275,8 +275,8 @@ test.describe("Create an invoice", () => {
       await expect(banner).toBeVisible();
       for (const item of requestItems) {
         await expect(
-          invoiceLines(page).getByRole("row").filter({ hasText: item.title }),
-        ).toHaveCount(1);
+          invoiceLines(page).getByRole("link", { name: item.title }),
+        ).toHaveAttribute("href", requestPath);
       }
       await expect(invoiceLines(page).getByText(otherItem.title)).toHaveCount(
         0,
