@@ -233,6 +233,7 @@ function WorkspaceWidgetContent({
       return (
         <EncounterVitalsWidget
           {...scope}
+          readOnly={readOnly}
           title={title}
           showEmpty={showEmpty}
           config={config}
