@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import {
   clearOtherUsersFillDrafts,
@@ -33,6 +34,7 @@ import { getRouter } from "@/lib/router/routerRef";
 import { isPatientTokenActive } from "@/Utils/patientToken";
 import mutate from "@/Utils/request/mutate";
 import query, { callApi } from "@/Utils/request/query";
+import { HTTPError } from "@/Utils/request/types";
 import { userAtom } from "@/atoms/user-atom";
 import {
   JwtTokenObtainPair,
@@ -106,6 +108,15 @@ export default function AuthUserProvider({ children }: Props) {
     patientTokenRef.current = token;
     setPatientTokenState(token);
   }, []);
+
+  // Set at sign-in and shared by every tab of the session, so a tab can tell
+  // its own session from one that started later.
+  const sessionId = useRef(localStorage.getItem(LocalStorageKeys.sessionId));
+  const startSession = useCallback(() => {
+    sessionId.current = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    localStorage.setItem(LocalStorageKeys.sessionId, sessionId.current);
+  }, []);
+
   useState(() => {
     setAuthStatusResolver(() =>
       readAuthStatus(
@@ -180,12 +191,11 @@ export default function AuthUserProvider({ children }: Props) {
           signal,
         });
       } catch (error) {
-        // Tokens only — this query has retry:false, so a single transient
-        // network blip trips this branch. Clearing drafts here would
-        // destroy exactly the recovery scenario this feature exists for
-        // (a phone call blocking the network mid-refresh); signOut() is the
-        // deliberate, user-initiated place drafts get wiped on session end.
-        if (!signal.aborted && isSameSession()) {
+        // Only on an error response: a page reload or a lost connection also
+        // fails the request, and must not end the session. Drafts stay;
+        // signOut() is the deliberate place they get wiped.
+        if (error instanceof HTTPError && isSameSession()) {
+          localStorage.removeItem(LocalStorageKeys.sessionId);
           localStorage.removeItem(LocalStorageKeys.accessToken);
           localStorage.removeItem(LocalStorageKeys.refreshToken);
         }
@@ -241,6 +251,7 @@ export default function AuthUserProvider({ children }: Props) {
       }
 
       if (isJwtTokenResponse(data)) {
+        startSession();
         setAccessToken(data.access);
         localStorage.setItem(LocalStorageKeys.accessToken, data.access);
         localStorage.setItem(LocalStorageKeys.refreshToken, data.refresh);
@@ -264,6 +275,7 @@ export default function AuthUserProvider({ children }: Props) {
     onSuccess: async (data: JwtTokenObtainPair) => {
       localStorage.removeItem("mfa_temp_token");
 
+      startSession();
       setAccessToken(data.access);
       localStorage.setItem(LocalStorageKeys.accessToken, data.access);
       localStorage.setItem(LocalStorageKeys.refreshToken, data.refresh);
@@ -279,6 +291,7 @@ export default function AuthUserProvider({ children }: Props) {
 
   const patientLogin = useCallback(
     (tokenData: TokenData, redirectUrl: string) => {
+      startSession();
       setPatientToken(tokenData);
       localStorage.setItem(
         LocalStorageKeys.patientTokenKey,
@@ -286,7 +299,7 @@ export default function AuthUserProvider({ children }: Props) {
       );
       navigate({ href: redirectUrl });
     },
-    [setPatientToken],
+    [setPatientToken, startSession],
   );
 
   /**
@@ -295,8 +308,8 @@ export default function AuthUserProvider({ children }: Props) {
    * and must not outlive it) from the involuntary paths that end a session
    * without the user asking for it: the session-expired page and the
    * cross-tab storage listener below, which fires in every OTHER tab off
-   * the token-refresh error branch above (retry:false, so a single network
-   * blip on the current session's refresh trips it). Wiping there destroys
+   * the token-refresh error branch above (retry:false, so a single server
+   * error on the current session's refresh trips it). Wiping there destroys
    * exactly the work fill drafts exist to recover — a draft left at the
    * login form by an expiry survives re-login on purpose. Shared-device
    * protection does not depend on this:
@@ -326,6 +339,7 @@ export default function AuthUserProvider({ children }: Props) {
       // refresh token it rotated to stays valid until it expires. No client
       // holds it, since the response is never saved.
       await queryClient.cancelQueries({ queryKey: ["user-refresh-token"] });
+      localStorage.removeItem(LocalStorageKeys.sessionId);
       localStorage.removeItem(LocalStorageKeys.accessToken);
       localStorage.removeItem(LocalStorageKeys.refreshToken);
       localStorage.removeItem(LocalStorageKeys.patientTokenKey);
@@ -351,7 +365,8 @@ export default function AuthUserProvider({ children }: Props) {
     [endSession],
   );
 
-  // Handles signout from current tab, if signed out from another tab.
+  // Signs this tab out when another tab signs out, or moves it to the session
+  // that another tab has started since.
   useEffect(() => {
     const listener = (event: StorageEvent) => {
       const tokenRemoved =
@@ -371,10 +386,25 @@ export default function AuthUserProvider({ children }: Props) {
 
       if (tokenRemoved || storageCleared) {
         // A token key disappearing elsewhere is not proof of intent: the
-        // token-refresh error branch removes the same keys on one transient
-        // failure. The tab that ACTUALLY ran the deliberate sign-out already
+        // token-refresh error branch removes the same keys on one server
+        // error. The tab that ACTUALLY ran the deliberate sign-out already
         // cleared the drafts.
-        endSessionKeepingDrafts();
+        //
+        // A busy tab can get here after another tab has signed in again. In a
+        // new task, because Chrome shows that sign-in only after this event.
+        setTimeout(() => {
+          const storedId = localStorage.getItem(LocalStorageKeys.sessionId);
+          if (!storedId || storedId === sessionId.current) {
+            endSessionKeepingDrafts();
+            return;
+          }
+          // Unmount the old page first, so unsaved changes can't block leaving.
+          flushSync(() => {
+            setAccessToken(null);
+            setPatientToken(null);
+          });
+          window.location.replace("/");
+        });
       }
     };
 
@@ -383,7 +413,13 @@ export default function AuthUserProvider({ children }: Props) {
     return () => {
       removeEventListener("storage", listener);
     };
-  }, [endSessionKeepingDrafts, accessToken, patientToken]);
+  }, [
+    endSessionKeepingDrafts,
+    setAccessToken,
+    setPatientToken,
+    accessToken,
+    patientToken,
+  ]);
 
   const contextValue = useMemo(
     () => ({

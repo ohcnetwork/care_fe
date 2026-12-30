@@ -14,6 +14,7 @@ import { type Page, type Route, expect, test } from "tests/test";
 const ACCESS_TOKEN_KEY = "care_access_token";
 const REFRESH_TOKEN_KEY = "care_refresh_token";
 const TOKEN_REFRESH_PATH = "/api/v1/auth/token/refresh/";
+const LOGOUT_PATH = "/api/v1/auth/logout/";
 
 function isTokenRefresh(url: string): boolean {
   return new URL(url).pathname === TOKEN_REFRESH_PATH;
@@ -93,18 +94,68 @@ async function holdFirstTokenRefresh(page: Page) {
   };
 }
 
-async function signInAsAdmin(page: Page) {
+function greeting(page: Page) {
+  return page.getByRole("heading", {
+    name: /^Good (Morning|Afternoon|Evening), .+/,
+  });
+}
+
+async function signIn(page: Page, username: string, password: string) {
   // The dashboard shows a "Sign out" button on narrow screens.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/login");
-  await page.getByRole("textbox", { name: /username/i }).fill("admin");
-  await page.getByLabel(/^password$/i).fill("admin");
+  await page.getByRole("textbox", { name: /username/i }).fill(username);
+  await page.getByLabel(/^password$/i).fill(password);
   await page.getByRole("button", { name: /^sign in$/i }).click();
-  await expect(
-    page.getByRole("heading", {
-      name: /^Good (Morning|Afternoon|Evening), .+/,
-    }),
-  ).toBeVisible();
+  await expect(greeting(page)).toBeVisible();
+}
+
+async function signInAsAdmin(page: Page) {
+  await signIn(page, "admin", "admin");
+}
+
+/** Runs `openApp`, then waits until the refresh it starts has saved its tokens. */
+async function waitForSavedRefresh(
+  page: Page,
+  openApp: () => Promise<unknown>,
+) {
+  const refreshed = page.waitForResponse(
+    (res) => isTokenRefresh(res.url()) && res.ok(),
+  );
+  await openApp();
+  const { access } = (await (await refreshed).json()) as { access: string };
+  await expect.poll(async () => (await readTokens(page)).access).toBe(access);
+}
+
+/**
+ * Holds the `storage` events of `page`, as a busy or suspended tab does,
+ * until `deliver()` is called.
+ */
+async function holdStorageEvents(page: Page) {
+  await page.addInitScript(() => {
+    const held: StorageEvent[] = [];
+    let holding = true;
+    window.addEventListener("storage", (event) => {
+      if (!holding) return;
+      event.stopImmediatePropagation();
+      held.push(event);
+    });
+    window.addEventListener("deliver-storage-events", () => {
+      holding = false;
+      for (const { key, newValue, storageArea } of held) {
+        window.dispatchEvent(
+          new StorageEvent("storage", { key, newValue, storageArea }),
+        );
+      }
+    });
+  });
+
+  return {
+    deliver: () =>
+      page.evaluate(() => {
+        window.dispatchEvent(new Event("deliver-storage-events"));
+      }),
+  };
 }
 
 async function expectSignedOut(page: Page) {
@@ -141,16 +192,8 @@ test.describe("Token refresh after sign-out", () => {
     context,
     page,
   }) => {
-    const initialRefresh = page.waitForResponse(
-      (res) => isTokenRefresh(res.url()) && res.ok(),
-    );
-    await signInAsAdmin(page);
-    // Let the first tab's own refresh finish, so the second tab starts from
-    // the tokens it stored.
-    const { access } = (await (await initialRefresh).json()) as {
-      access: string;
-    };
-    await expect.poll(async () => (await readTokens(page)).access).toBe(access);
+    // The second tab starts from the tokens that this refresh stored.
+    await waitForSavedRefresh(page, () => signInAsAdmin(page));
 
     const otherTab = await context.newPage();
     const refresh = await holdFirstTokenRefresh(otherTab);
@@ -199,5 +242,112 @@ test.describe("Token refresh after sign-out", () => {
     await refreshFinished;
 
     await expectSignedOut(page);
+  });
+
+  test("reloading during a token refresh keeps the session", async ({
+    page,
+  }) => {
+    const refresh = await holdFirstTokenRefresh(page);
+    await signInAsAdmin(page);
+    await refresh.held;
+
+    await page.reload();
+
+    await expect(greeting(page)).toBeVisible();
+    expect((await readTokens(page)).refresh).not.toBeNull();
+  });
+
+  test("a rejected token refresh removes the tokens", async ({ page }) => {
+    await page.route(
+      (url) => isTokenRefresh(url.href),
+      (route) => route.fulfill({ status: 403, json: { detail: "Rejected" } }),
+    );
+    await signInAsAdmin(page);
+
+    await expect
+      .poll(() => readTokens(page))
+      .toEqual({ access: null, refresh: null });
+  });
+});
+
+test.describe("Late storage events in another tab", () => {
+  const endings = [
+    {
+      name: "sign-out",
+      endSession: async (page: Page) => {
+        await page.getByRole("button", { name: /^sign out$/i }).click();
+        await expect(
+          page.getByRole("textbox", { name: /username/i }),
+        ).toBeVisible();
+      },
+    },
+    {
+      name: "cleared storage",
+      endSession: (page: Page) => page.evaluate(() => localStorage.clear()),
+    },
+  ];
+
+  for (const { name, endSession } of endings) {
+    test(`a late ${name} event does not end the session started after it`, async ({
+      context,
+      page,
+    }) => {
+      await waitForSavedRefresh(page, () => signInAsAdmin(page));
+      const oldTab = await context.newPage();
+      const storageEvents = await holdStorageEvents(oldTab);
+      await waitForSavedRefresh(oldTab, () => oldTab.goto("/"));
+      await expect(greeting(oldTab)).toBeVisible();
+
+      await endSession(page);
+      await signIn(page, "care-nurse", "Ohcn@123");
+      const nurseGreeting = await greeting(page).innerText();
+      await expect(greeting(oldTab)).not.toHaveText(nurseGreeting);
+
+      const logoutRequests: string[] = [];
+      context.on("request", (request) => {
+        if (new URL(request.url()).pathname === LOGOUT_PATH) {
+          logoutRequests.push(request.url());
+        }
+      });
+      await storageEvents.deliver();
+
+      // The old tab moves to the new session instead of ending it.
+      await expect(greeting(oldTab)).toHaveText(nurseGreeting);
+      expect(logoutRequests).toEqual([]);
+      expect((await readTokens(page)).refresh).not.toBeNull();
+      await page.reload();
+      await expect(greeting(page)).toHaveText(nurseGreeting);
+    });
+  }
+
+  test("a refresh saved just after sign-out is not kept", async ({
+    context,
+    page,
+  }) => {
+    await waitForSavedRefresh(page, () => signInAsAdmin(page));
+    const oldTab = await context.newPage();
+    const storageEvents = await holdStorageEvents(oldTab);
+    await waitForSavedRefresh(oldTab, () => oldTab.goto("/"));
+    // The stored tokens now come from a tab other than the old one.
+    await waitForSavedRefresh(page, () => page.reload());
+
+    // Put the tokens back after the clear, as if a refresh was saved between
+    // the clear and the event.
+    await page.evaluate(
+      ({ accessKey, refreshKey }) => {
+        const access = localStorage.getItem(accessKey)!;
+        const refresh = localStorage.getItem(refreshKey)!;
+        localStorage.clear();
+        localStorage.setItem(accessKey, access);
+        localStorage.setItem(refreshKey, refresh);
+      },
+      { accessKey: ACCESS_TOKEN_KEY, refreshKey: REFRESH_TOKEN_KEY },
+    );
+    await storageEvents.deliver();
+
+    await expect(
+      oldTab.getByRole("textbox", { name: /username/i }),
+    ).toBeVisible();
+    await expectSignedOut(oldTab);
   });
 });

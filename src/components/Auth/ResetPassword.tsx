@@ -50,6 +50,7 @@ const ResetPassword = (props: ResetPasswordProps) => {
   const { mutate: resetPassword, isPending } = useMutation({
     mutationFn: mutate(authApi.resetPassword),
     onSuccess: () => {
+      localStorage.removeItem(LocalStorageKeys.sessionId);
       localStorage.removeItem(LocalStorageKeys.accessToken);
       localStorage.removeItem(LocalStorageKeys.refreshToken);
       toast.success(t("password_reset_success"));
