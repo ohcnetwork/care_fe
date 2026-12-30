@@ -77,6 +77,43 @@ test.describe("Queue Practitioner Search", () => {
     );
   });
 
+  test("filters the same roster as the all-departments search changes", async ({
+    page,
+  }) => {
+    await page.getByRole("combobox").click();
+    const dialog = page.locator("[role='dialog']").last();
+    await dialog.getByRole("button", { name: "My Dept.", exact: true }).click();
+
+    let requests = 0;
+    await page.route(
+      `**/facility/${facilityId}/appointments/available_users/`,
+      (route) => {
+        requests++;
+        return route.fulfill({
+          json: {
+            users: ["Zoran", "Zora"].map((first_name) => ({
+              id: first_name,
+              username: first_name.toLowerCase(),
+              first_name,
+              last_name: "Tester",
+            })),
+          },
+        });
+      },
+    );
+
+    const input = dialog.getByPlaceholder(/search departments and/i);
+    const options = dialog.getByRole("option").filter({ hasText: "Tester" });
+    await input.fill("Zora");
+    await expect(options).toHaveCount(2);
+    await input.fill("Zoran");
+    await expect(options).toHaveCount(1);
+    await expect(options).toContainText("Zoran");
+    await input.fill("Zor");
+    await expect(options).toHaveCount(2);
+    expect(requests).toBe(1);
+  });
+
   test("should navigate through departments", async ({ page }) => {
     await page.getByRole("combobox").click();
 
