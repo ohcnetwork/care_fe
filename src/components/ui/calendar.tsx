@@ -8,6 +8,7 @@ import {
   type DayPickerProps,
   labelNext,
   labelPrevious,
+  TZDate,
   useDayPicker,
 } from "react-day-picker";
 
@@ -85,6 +86,8 @@ function Calendar({
 
   const { onPrevClick, onNextClick, startMonth, endMonth, captionLayout } =
     props;
+  const monthOptions = { month: "short" } as const;
+  const formatMonth = createDateFormatter(props.locale?.code, monthOptions);
 
   const columnsDisplayed = navView === "years" ? 1 : numberOfMonths;
 
@@ -247,9 +250,12 @@ function Calendar({
         className,
       )}
       formatters={{
-        formatMonthDropdown: createDateFormatter(props.locale?.code, {
-          month: "short",
-        }),
+        // DayPicker's TZDate formats in the option's own zone. Using the
+        // browser's zone at midnight can label January as December.
+        formatMonthDropdown: (date) =>
+          date instanceof TZDate
+            ? date.toLocaleString(props.locale?.code, monthOptions)
+            : formatMonth(date),
       }}
       classNames={{
         months: _monthsClassName,
