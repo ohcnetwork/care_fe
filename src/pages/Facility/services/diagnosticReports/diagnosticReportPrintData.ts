@@ -263,6 +263,14 @@ export function buildDiagnosticReportPrintContent({
             : null,
         },
         { label: t("requested_by"), value: formatName(report.requester) },
+        ...(report.created_by
+          ? [
+              {
+                label: t("prepared_by"),
+                value: formatName(report.created_by),
+              },
+            ]
+          : []),
         ...(report.encounter?.current_location
           ? [
               {

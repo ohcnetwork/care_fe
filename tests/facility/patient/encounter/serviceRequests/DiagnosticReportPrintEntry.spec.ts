@@ -31,6 +31,8 @@ async function expectPrintPreview(page: Page, title: string, labTest: LabTest) {
     labTest.result,
     "250",
     CONCLUSION,
+    // The admin user created the report, and is also the one printing it.
+    "Prepared by",
     "Printed by",
     "Admin User",
     "Generated on:",
