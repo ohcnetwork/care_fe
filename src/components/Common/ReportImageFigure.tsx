@@ -9,6 +9,7 @@ import {
   Rows2,
   X,
 } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ import type { ReportImageItem, ReportImageLayout } from "@/Utils/reportImage";
 interface ReportImageFigureProps {
   images: ReportImageItem[];
   onChange?: (images: ReportImageItem[]) => void;
+  onFocusEditor?: () => void;
   onPair?: () => void;
   onSplit?: () => void;
   onMove?: (direction: "up" | "down") => void;
@@ -53,9 +55,55 @@ const MOVE_OPTIONS = [
 const ICON_CONTROL = "max-md:size-11";
 const LABEL_CONTROL = "max-md:h-11";
 
+interface CaptionInputProps {
+  caption: string;
+  paired: boolean;
+  onCommit: (caption: string) => void;
+  onFocusEditor?: () => void;
+}
+
+function CaptionInput({
+  caption,
+  paired,
+  onCommit,
+  onFocusEditor,
+}: CaptionInputProps) {
+  const { t } = useTranslation();
+  // Let the textarea own the caret and IME composition until blur. A single
+  // Lexical update then records the entire caption edit as one undo step.
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <Textarea
+      className="mt-2 min-h-8 resize-none bg-background py-1.5 text-center text-sm"
+      rows={paired ? 2 : 1}
+      maxLength={240}
+      value={draft ?? caption}
+      aria-label={t("report_image_caption")}
+      placeholder={t("report_image_caption")}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => {
+        if (draft !== null && draft !== caption) onCommit(draft);
+        setDraft(null);
+      }}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.nativeEvent.isComposing) return;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          setDraft(null);
+        } else if (event.key === "Enter") {
+          event.preventDefault();
+          onFocusEditor?.();
+        }
+      }}
+    />
+  );
+}
+
 export function ReportImageFigure({
   images,
   onChange,
+  onFocusEditor,
   onPair,
   onSplit,
   onMove,
@@ -132,26 +180,14 @@ export function ReportImageFigure({
             {onChange && (
               <>
                 {paired && removeButton(index)}
-                <Textarea
-                  className="mt-2 min-h-8 resize-none bg-background py-1.5 text-center text-sm"
-                  rows={paired ? 2 : 1}
-                  maxLength={240}
-                  value={caption}
-                  aria-label={t("report_image_caption")}
-                  placeholder={t("report_image_caption")}
-                  onKeyDown={(e) => {
-                    e.stopPropagation();
-                    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                      e.preventDefault();
-                      e.currentTarget.blur();
-                    }
-                  }}
-                  onChange={(e) =>
+                <CaptionInput
+                  caption={caption}
+                  paired={paired}
+                  onFocusEditor={onFocusEditor}
+                  onCommit={(next) =>
                     onChange(
                       images.map((item, i) =>
-                        i === index
-                          ? { ...item, caption: e.target.value }
-                          : item,
+                        i === index ? { ...item, caption: next } : item,
                       ),
                     )
                   }

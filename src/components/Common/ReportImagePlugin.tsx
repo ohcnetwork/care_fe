@@ -32,15 +32,11 @@ import { type ReactNode, useCallback, useSyncExternalStore } from "react";
 import { ReportImageFigure } from "@/components/Common/ReportImageFigure";
 
 import {
+  cleanReportImageCaption,
   parseReportImage,
   type ReportImageItem,
   reportImageSrc,
 } from "@/Utils/reportImage";
-
-function cleanCaption(caption: string) {
-  // The Markdown image serializer escapes brackets in the alt text.
-  return caption.replace(/[\r\n\u2028\u2029]+/g, " ");
-}
 
 class ReportImageNode extends DecoratorNode<ReactNode> {
   __images: ReportImageItem[];
@@ -69,7 +65,7 @@ class ReportImageNode extends DecoratorNode<ReactNode> {
       node.images.map(({ src, caption }) => {
         const layout = parseReportImage(src);
         if (!layout) throw new Error("Invalid report image reference");
-        return { layout, caption: cleanCaption(caption) };
+        return { layout, caption: cleanReportImageCaption(caption) };
       }),
     );
   }
@@ -161,20 +157,23 @@ function EditableReportImage({
         const node = $getNodeByKey(nodeKey);
         if (node instanceof ReportImageNode) change(node);
       },
-      // Keep focus in the figure's caption input during a Lexical update.
-      { tag: [HISTORY_PUSH_TAG, SKIP_DOM_SELECTION_TAG] },
+      // Keep focus on the user’s chosen control when committing a caption on blur.
+      { discrete: true, tag: [HISTORY_PUSH_TAG, SKIP_DOM_SELECTION_TAG] },
     );
   }
 
   return (
     <ReportImageFigure
       images={images}
+      onFocusEditor={() =>
+        editor.getRootElement()?.focus({ preventScroll: true })
+      }
       onChange={(items) =>
         edit((node) => {
           if (!items.length) return node.remove();
           node.getWritable().__images = items.map(({ layout, caption }) => ({
             layout,
-            caption: cleanCaption(caption),
+            caption: cleanReportImageCaption(caption),
           }));
         })
       }
@@ -221,11 +220,7 @@ function EditableReportImage({
   );
 }
 
-export function $insertReportImage(
-  fileId: string,
-  caption: string,
-  target?: { heading?: string },
-) {
+export function $insertReportImage(fileId: string, caption: string) {
   const layout = parseReportImage(
     reportImageSrc({ fileId, width: 75, align: "center" }),
   );
@@ -233,32 +228,10 @@ export function $insertReportImage(
 
   $addUpdateTag(HISTORY_PUSH_TAG);
   const node = new ReportImageNode([
-    { layout, caption: cleanCaption(caption) },
+    { layout, caption: cleanReportImageCaption(caption) },
   ]);
   const selection = $getSelection() ?? $getPreviousSelection();
-  // Externally inserted attachments must not split a stale text selection.
-  // Use the requested section or append at the end of the report.
-  if (target) {
-    const root = $getRoot();
-    const nodes = root.getChildren();
-    const heading = nodes.findIndex(
-      (n) =>
-        n.getType() === "heading" &&
-        n.getTextContent().trim().toLowerCase() ===
-          target.heading?.trim().toLowerCase(),
-    );
-    const boundary =
-      heading < 0
-        ? undefined
-        : nodes.slice(heading + 1).find((n) => n.getType() === "heading");
-    const before = boundary?.getPreviousSibling() ?? root.getLastChild();
-    if ($isParagraphNode(before) && before.isEmpty()) before.insertBefore(node);
-    else if (boundary) boundary.insertBefore(node);
-    else root.append(node);
-  } else if (
-    $isRangeSelection(selection) &&
-    $getNodeByKey(selection.focus.key)
-  ) {
+  if ($isRangeSelection(selection) && $getNodeByKey(selection.focus.key)) {
     // Split at the caret without deleting a range highlighted before opening the picker.
     $insertNodeToNearestRootAtCaret(
       node,
@@ -313,7 +286,10 @@ export const reportImagePlugin = realmPlugin({
           if (image.type !== "image") return actions.nextVisitor();
           const layout = parseReportImage(image.url);
           if (!layout) return actions.nextVisitor();
-          images.push({ layout, caption: cleanCaption(image.alt ?? "") });
+          images.push({
+            layout,
+            caption: cleanReportImageCaption(image.alt ?? ""),
+          });
         }
         lexicalParent.append(new ReportImageNode(images));
         // MDXEditor sees a final Markdown paragraph, but our decorator

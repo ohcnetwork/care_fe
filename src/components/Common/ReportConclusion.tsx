@@ -1,25 +1,26 @@
 import DOMPurify from "dompurify";
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
-import {
-  ReportImageContext,
-  type ReportImages,
-} from "@/components/Common/reportImageContext";
+import { ReportImageContext } from "@/components/Common/reportImageContext";
 import { ReportImageFigure } from "@/components/Common/ReportImageFigure";
 
 import { richTextMarkdown } from "@/Utils/markdown";
-import { reportImageBlocks } from "@/Utils/reportImage";
+import { reportImageBlocks, reportImageCaption } from "@/Utils/reportImage";
 
 interface ReportConclusionProps {
-  sources?: Pick<ReportImages, "sourceIds" | "openSource">;
   reportId: string;
   content: string;
   className?: string;
 }
 
-function renderConclusion(content: string, className?: string) {
+function renderConclusion(
+  content: string,
+  unavailable: string,
+  className?: string,
+) {
   // Resolve references across the entire document before separating figures.
   const env = {};
   const tokens = richTextMarkdown.parse(content, env);
@@ -27,8 +28,20 @@ function renderConclusion(content: string, className?: string) {
   let at = 0;
   function addText(end: number) {
     if (at === end) return;
+    const text = tokens.slice(at, end);
+    // Retain the labels of legacy or unsupported images without fetching
+    // their URLs. The text renderer escapes the caption as plain text.
+    for (const token of text) {
+      for (const child of token.children ?? []) {
+        if (child.type !== "image") continue;
+        child.content = [reportImageCaption(child), `[${unavailable}]`]
+          .filter(Boolean)
+          .join(" ");
+        child.type = "text";
+      }
+    }
     const html = richTextMarkdown.renderer.render(
-      tokens.slice(at, end),
+      text,
       richTextMarkdown.options,
       env,
     );
@@ -57,16 +70,12 @@ export function ReportConclusion({
   reportId,
   content,
   className,
-  sources,
 }: ReportConclusionProps) {
-  const { sourceIds, openSource } = sources ?? {};
-  const context = useMemo(
-    () => ({ reportId, sourceIds, openSource }),
-    [reportId, sourceIds, openSource],
-  );
+  const { t } = useTranslation();
+  const context = useMemo(() => ({ reportId }), [reportId]);
   const parts = useMemo(
-    () => renderConclusion(content, className),
-    [content, className],
+    () => renderConclusion(content, t("report_image_unavailable"), className),
+    [content, className, t],
   );
   return (
     <ReportImageContext.Provider value={context}>

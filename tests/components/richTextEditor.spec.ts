@@ -464,37 +464,86 @@ test.describe("report images", () => {
   const attachment = (page: Page) =>
     page.getByRole("button", { name: "Frontal view" });
 
-  test("preserves literal brackets in captions after reopening", async ({
+  test("edits a caption in place with a single undo step", async ({ page }) => {
+    await open(page, "report&md=" + encodeURIComponent(image));
+    const caption = page.getByRole("textbox", { name: "Image caption" });
+
+    await test.step("Cancel an uncommitted caption", async () => {
+      await caption.fill("Discard me");
+      await caption.press("Escape");
+      await expect(caption).toHaveValue("Frontal view");
+    });
+
+    await test.step("Keep the caret and composing text local", async () => {
+      await caption.evaluate((input: HTMLTextAreaElement) => {
+        input.setSelectionRange(8, 8);
+      });
+      await page.keyboard.type("chest ");
+      await expect(caption).toHaveValue("Frontal chest view");
+      await caption.dispatchEvent("keydown", {
+        key: "Enter",
+        isComposing: true,
+      });
+      await expect(caption).toBeFocused();
+      await expect(value(page)).toHaveText(image);
+    });
+
+    await test.step("Commit on Enter and undo the entire edit", async () => {
+      await caption.press("Enter");
+      await expect(content(page)).toBeFocused();
+      await expect(value(page)).toHaveText(image.replace("view", "chest view"));
+      await control(page, "Undo").click();
+      await expect(value(page)).toHaveText(image);
+      await expect(caption).toHaveValue("Frontal view");
+    });
+  });
+
+  test("preserves escaped captions and renders formatted labels as plain text", async ({
     page,
   }) => {
     await open(page, "report&md=" + encodeURIComponent(image));
     const caption = page.getByRole("textbox", { name: "Image caption" });
     const text = "AP [supine] ==dense==";
-    await caption.fill(text);
     const saved = image.replace(
       "Frontal view",
       "AP \\[supine\\] \\=\\=dense\\=\\=",
     );
-    await expect(value(page)).toHaveText(saved);
-    await open(page, "report&md=" + encodeURIComponent(saved));
-    await expect(caption).toHaveValue(text);
-    // Plain Markdown input can also contain unescaped highlight markers.
-    for (const markdown of [saved, saved.replaceAll("\\=", "=")]) {
-      await page.goto(
-        `/__rich-text-test/index.html?preview&md=${encodeURIComponent(markdown)}`,
-      );
-      await expect(page.locator("figcaption")).toHaveText(text);
-      await expect(page.locator("img")).toHaveAttribute("alt", text);
-    }
+
+    await test.step("Save a caption with literal Markdown punctuation", async () => {
+      await caption.fill(text);
+      await caption.blur();
+      await expect(value(page)).toHaveText(saved);
+    });
+
+    await test.step("Compare editor and preview captions", async () => {
+      for (const [markdown, expected] of [
+        [saved, text],
+        [
+          image.replace("Frontal view", "*AP* \\[supine\\] ==dense=="),
+          "AP [supine] dense",
+        ],
+      ]) {
+        await open(page, "report&md=" + encodeURIComponent(markdown));
+        await expect(caption).toHaveValue(expected);
+        await page.goto(
+          `/__rich-text-test/index.html?preview&md=${encodeURIComponent(markdown)}`,
+        );
+        await expect(page.locator("figcaption")).toHaveText(expected);
+        await expect(page.locator("img")).toHaveAttribute("alt", expected);
+      }
+    });
   });
 
   test("a reopened image row leaves room to type below it", async ({
     page,
   }) => {
     await open(page, "report&md=" + encodeURIComponent(image + image));
-    await content(page).locator(":scope > p:last-child").click();
-    await page.keyboard.type("Comparison");
-    await expect(value(page)).toHaveText(image + image + "\n\nComparison");
+
+    await test.step("Type after the final paired row", async () => {
+      await content(page).locator(":scope > p:last-child").click();
+      await page.keyboard.type("Comparison");
+      await expect(value(page)).toHaveText(image + image + "\n\nComparison");
+    });
   });
 
   test("copying a figure includes only its captions in HTML", async ({
@@ -502,22 +551,28 @@ test.describe("report images", () => {
   }) => {
     const pair = image + image.replace("Frontal view", "Lateral <view>");
     await open(page, "report&md=" + encodeURIComponent("Views\n\n" + pair));
-    await caretIn(page, "Views");
-    await page.keyboard.press("ControlOrMeta+a");
-    const html = await content(page).evaluate((editor) => {
-      const clipboardData = new DataTransfer();
-      editor.dispatchEvent(
-        new ClipboardEvent("copy", {
-          clipboardData,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-      return clipboardData.getData("text/html");
+
+    await test.step("Select the full report", async () => {
+      await caretIn(page, "Views");
+      await page.keyboard.press("ControlOrMeta+a");
     });
-    expect(html).toContain("Frontal view");
-    expect(html).toContain("Lateral &lt;view&gt;");
-    expect(html).not.toMatch(/<img|care-report-image:|data:image/);
+
+    await test.step("Check the clipboard for caption text and absence of image URLs", async () => {
+      const html = await content(page).evaluate((editor) => {
+        const clipboardData = new DataTransfer();
+        editor.dispatchEvent(
+          new ClipboardEvent("copy", {
+            clipboardData,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+        return clipboardData.getData("text/html");
+      });
+      expect(html).toContain("Frontal view");
+      expect(html).toContain("Lateral &lt;view&gt;");
+      expect(html).not.toMatch(/<img|care-report-image:|data:image/);
+    });
   });
 
   test("a failed thumbnail can be retried before inserting it", async ({
@@ -526,45 +581,40 @@ test.describe("report images", () => {
     await open(page, "report");
     await control(page, "Insert image").click();
     const thumbnail = attachment(page).getByRole("img");
-    await thumbnail.dispatchEvent("error");
     const retry = page.getByRole("button", { name: "Try Again" });
-    await expect(retry).toBeVisible();
-    await expect(attachment(page)).toHaveCount(0);
-    await page.route("**/api/v1/files/*/", (route) =>
-      route.fulfill({
-        json: {
-          id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-          file_type: "diagnostic_report",
-          associating_id: "test-report",
-          upload_completed: true,
-          extension: "gif",
-          read_signed_url:
-            "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=",
-        },
-      }),
-    );
-    await retry.click();
-    await expect(thumbnail).toBeVisible();
-    await expect(value(page)).toBeEmpty();
-    await attachment(page).click();
-    await expect(value(page)).toHaveText(image);
-  });
 
-  test("can keep a pending image as an attachment in plain text mode", async ({
-    page,
-  }) => {
-    const text = "Findings\n\n    12 mm x 13 mm";
-    await page.goto(
-      "/__rich-text-test/index.html?report&pending&md=" +
-        encodeURIComponent(text),
-    );
-    const keep = page.getByRole("button", {
-      name: "Keep image as attachment only",
+    await test.step("Simulate a broken thumbnail and check its retry control", async () => {
+      await thumbnail.dispatchEvent("error");
+      await expect(retry).toBeVisible();
+      await expect(
+        page.getByRole("status").filter({ hasText: "Image unavailable" }),
+      ).toBeVisible();
+      await page.emulateMedia({ media: "print" });
+      await expect(retry).toBeHidden();
+      await page.emulateMedia({ media: "screen" });
+      await expect(attachment(page)).toHaveCount(0);
     });
-    await keep.click();
-    await expect(keep).toHaveCount(0);
-    await expect(page.getByRole("textbox", { name: "Note" })).toHaveValue(text);
-    await expect(value(page)).toHaveText(text);
+
+    await test.step("Fetch a new image URL and insert the recovered thumbnail", async () => {
+      await page.route("**/api/v1/files/*/", (route) =>
+        route.fulfill({
+          json: {
+            id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            file_type: "diagnostic_report",
+            associating_id: "test-report",
+            upload_completed: true,
+            extension: "gif",
+            read_signed_url:
+              "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=",
+          },
+        }),
+      );
+      await retry.click();
+      await expect(thumbnail).toBeVisible();
+      await expect(value(page)).toBeEmpty();
+      await attachment(page).click();
+      await expect(value(page)).toHaveText(image);
+    });
   });
 
   test("preserves reference links across figures and suppresses external images", async ({
@@ -576,15 +626,54 @@ test.describe("report images", () => {
       "After **review** ![external](https://example.com/image.png)",
       "[ref]: https://example.com/evidence",
     ].join("\n\n");
-    await page.goto(
-      `/__rich-text-test/index.html?preview&md=${encodeURIComponent(markdown)}`,
-    );
-    await expect(page.getByRole("link", { name: "Evidence" })).toHaveAttribute(
-      "href",
-      "https://example.com/evidence",
-    );
-    await expect(page.locator("img")).toHaveAttribute("alt", "Frontal view");
-    await expect(page.locator("strong")).toHaveText("review");
+
+    await test.step("Render a report with a reference link and an external image", async () => {
+      await page.goto(
+        `/__rich-text-test/index.html?preview&md=${encodeURIComponent(markdown)}`,
+      );
+    });
+
+    await test.step("Display only the report attachment and label the unsupported image", async () => {
+      await expect(
+        page.getByRole("link", { name: "Evidence" }),
+      ).toHaveAttribute("href", "https://example.com/evidence");
+      await expect(page.locator("img")).toHaveAttribute("alt", "Frontal view");
+      await expect(page.locator("strong")).toHaveText("review");
+      await expect(
+        page.getByText("external [Image unavailable]"),
+      ).toBeVisible();
+    });
+  });
+
+  test("an open preview stops displaying an archived image", async ({
+    page,
+  }) => {
+    await test.step("Display a cached report figure", async () => {
+      await page.goto(
+        `/__rich-text-test/index.html?preview&md=${encodeURIComponent(image)}`,
+      );
+      await expect(
+        page.getByRole("img", { name: "Frontal view" }),
+      ).toBeVisible();
+    });
+
+    await test.step("Refresh attachments after archiving the file", async () => {
+      await page.route("**/api/v1/files/*/", (route) =>
+        route.fulfill({
+          json: {
+            id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            file_type: "diagnostic_report",
+            associating_id: "test-report",
+            upload_completed: true,
+            extension: "gif",
+            is_archived: true,
+          },
+        }),
+      );
+      await page.getByRole("button", { name: "Refresh attachments" }).click();
+      await expect(page.getByRole("img")).toHaveCount(0);
+      await expect(page.getByRole("status")).toContainText("Image unavailable");
+    });
   });
 
   test("undo restores a figure removed before text focus after enabling editing", async ({
@@ -595,39 +684,38 @@ test.describe("report images", () => {
       name: "Remove from text and keep attachment",
     });
     await expect(content(page).locator("img")).toHaveCount(1);
-    await expect(remove).toHaveCount(0);
-    await page.getByRole("button", { name: "Enable editing" }).click();
-    await remove.click();
-    await expect(value(page)).toHaveText("");
-    await control(page, "Undo").click();
-    await expect(value(page)).toHaveText(image);
-    await expect(content(page).locator("img")).toHaveCount(1);
-  });
 
-  test("inserts an incoming image just once when editing becomes enabled", async ({
-    page,
-  }) => {
-    await open(page, "report&pending&disabled&md=Findings");
-    await expect(value(page)).toHaveText("Findings");
-    await page.getByRole("button", { name: "Enable editing" }).click();
-    await expect(value(page)).toContainText(image);
-    await page.getByRole("button", { name: "Disable editing" }).click();
-    await page.getByRole("button", { name: "Enable editing" }).click();
-    await expect(content(page)).toHaveAttribute("contenteditable", "true");
-    await expect(content(page).locator("[data-report-row]")).toHaveCount(1);
+    await test.step("Enable editing and remove the read-only figure", async () => {
+      await expect(remove).toHaveCount(0);
+      await page.getByRole("button", { name: "Enable editing" }).click();
+      await remove.click();
+      await expect(value(page)).toHaveText("");
+    });
+
+    await test.step("Undo the removal and check the restored image", async () => {
+      await control(page, "Undo").click();
+      await expect(value(page)).toHaveText(image);
+      await expect(content(page).locator("img")).toHaveCount(1);
+    });
   });
 
   test("can enable image editing after mount without losing typed text", async ({
     page,
   }) => {
     await open(page, "late");
-    await content(page).click();
-    await page.keyboard.type("New findings");
-    await expect(value(page)).toHaveText("New findings");
-    await page.getByRole("button", { name: "Enable report images" }).click();
-    await control(page, "Insert image").click();
-    await attachment(page).click();
-    await expect(value(page)).toHaveText(`New findings\n\n${image}`);
+
+    await test.step("Type before report support is enabled", async () => {
+      await content(page).click();
+      await page.keyboard.type("New findings");
+      await expect(value(page)).toHaveText("New findings");
+    });
+
+    await test.step("Enable attachments and insert after the existing text", async () => {
+      await page.getByRole("button", { name: "Enable report images" }).click();
+      await control(page, "Insert image").click();
+      await attachment(page).click();
+      await expect(value(page)).toHaveText(`New findings\n\n${image}`);
+    });
   });
 
   test("keyboard opening after cancellation inserts at the new caret", async ({
@@ -638,17 +726,25 @@ test.describe("report images", () => {
       "report&md=" + encodeURIComponent("First\n\nSecond\n\nLast"),
     );
     const trigger = control(page, "Insert image");
-    await caretIn(page, "First");
-    await trigger.click();
-    await expect(attachment(page)).toBeVisible();
-    await attachment(page).press("Escape");
-    await expect(attachment(page)).toBeHidden();
-    await expect(trigger).toBeFocused();
-    await caretIn(page, "Second");
-    await trigger.press("Enter");
-    await attachment(page).press("Enter");
-    await expect(value(page)).toHaveText(`First\n\nSecond\n\n${image}\n\nLast`);
-    await expect(content(page)).toBeFocused();
+
+    await test.step("Cancel the picker on the first line", async () => {
+      await caretIn(page, "First");
+      await trigger.click();
+      await expect(attachment(page)).toBeVisible();
+      await attachment(page).press("Escape");
+      await expect(attachment(page)).toBeHidden();
+      await expect(trigger).toBeFocused();
+    });
+
+    await test.step("Reopen the picker from the keyboard on the second line", async () => {
+      await caretIn(page, "Second");
+      await trigger.press("Enter");
+      await attachment(page).press("Enter");
+      await expect(value(page)).toHaveText(
+        `First\n\nSecond\n\n${image}\n\nLast`,
+      );
+      await expect(content(page)).toBeFocused();
+    });
   });
 });
 
