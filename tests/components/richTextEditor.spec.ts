@@ -605,7 +605,7 @@ test.describe("report images", () => {
             upload_completed: true,
             extension: "gif",
             read_signed_url:
-              "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=",
+              "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==",
           },
         }),
       );

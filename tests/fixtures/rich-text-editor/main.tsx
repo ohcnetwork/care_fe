@@ -35,7 +35,7 @@ const id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 const name = "Frontal view";
 client.setQueryData(
   reportImageQuery(reportId, id).queryKey,
-  "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=",
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==",
 );
 
 const reportImages: ReportImages = {
