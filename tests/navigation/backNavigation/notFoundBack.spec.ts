@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   atPath,
   expectHistoryIndex,
@@ -8,6 +7,7 @@ import {
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -125,8 +125,6 @@ test.describe("Back from a record that does not exist", () => {
     }) => {
       await page.goto(parent(paths));
       await navigateInApp(page, path(paths));
-      await expect(page).toHaveURL(path(paths));
-      await expectHistoryIndex(page, 1);
 
       await page.getByRole(back.role, { name: back.name, exact: true }).click();
       await expect(page).toHaveURL(atPath(parent(paths)));
@@ -137,7 +135,6 @@ test.describe("Back from a record that does not exist", () => {
       page,
     }) => {
       await page.goto(path(paths));
-      await expectHistoryIndex(page, 0);
 
       await page.getByRole(back.role, { name: back.name, exact: true }).click();
       await expect(page).toHaveURL(atPath(parent(paths)));

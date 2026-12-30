@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { format, parseISO } from "date-fns";
+import { expect, test, type Page } from "tests/test";
 
 import type { TokenRead } from "@/types/tokens/token/token";
 import type { TokenCategoryRead } from "@/types/tokens/tokenCategory/tokenCategory";
@@ -252,9 +252,6 @@ test.describe("A patient's tokens", () => {
 });
 
 test.describe("Generate Token on Patient Home", () => {
-  // page.route() can't intercept requests a service worker answers.
-  test.use({ serviceWorkers: "block" });
-
   let practitioner: Practitioner;
 
   test.beforeAll(async ({ request }) => {

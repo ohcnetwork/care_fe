@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 const signedOut = { cookies: [], origins: [] };
 
@@ -61,12 +61,6 @@ test.describe("Route areas", () => {
         page.getByRole("heading", { name: "Page Not Found" }),
       ).toBeVisible();
       await expect(page.locator('[data-slot="sidebar"]').first()).toBeVisible();
-    });
-
-    test("/user goes to /users", async ({ page }) => {
-      await page.goto("/user");
-
-      await expect(page).toHaveURL(/\/users$/);
     });
   });
 

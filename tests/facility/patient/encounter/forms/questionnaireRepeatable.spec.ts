@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fillDraftCount } from "tests/helper/fillDrafts";
 import { pickCalendarDay, submitForm } from "tests/helper/questionnaire";
 import {
@@ -21,6 +20,7 @@ import {
 } from "tests/helper/questionnaireStudio";
 import { questionBlock } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

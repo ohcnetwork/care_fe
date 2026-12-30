@@ -1,7 +1,8 @@
-import { expect, test } from "@playwright/test";
-import { apiRequest } from "tests/helper/api";
+import { patientName } from "tests/helper/devices";
+import { adminDisplayName } from "tests/helper/files";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import { openFacilityService } from "../helpers";
 
@@ -28,13 +29,11 @@ test("finds a new lab order from Services and opens it under the location", asyn
     LAB_TESTS.lipidPanel,
   );
   await orderLabTest(facilityId, second.encounterId, LAB_TESTS.urinalysis);
-  const { name: patientName } = await apiRequest<{ name: string }>(
-    "GET",
-    `/api/v1/patient/${first.patientId}/`,
-  );
+  const firstName = await patientName(first.patientId);
+  const secondName = await patientName(second.patientId);
   const locationId = await locationIdByName(facilityId);
-  const rowOf = (patientId: string) =>
-    page.getByRole("row").filter({ hasText: patientId });
+  const rowOf = (name: string) =>
+    page.getByRole("row").filter({ hasText: name });
 
   await test.step("Services → Pathology Lab → View Requests opens the lab's list", async () => {
     await openFacilityService(
@@ -67,21 +66,28 @@ test("finds a new lab order from Services and opens it under the location", asyn
   });
 
   await test.step("The new orders are listed as active", async () => {
-    const row = rowOf(first.patientId);
-    await expect(row).toContainText(patientName);
-    await expect(row).toContainText("Lipid Panel");
-    await expect(row).toContainText("ActiveRoutine");
-    await expect(rowOf(second.patientId)).toContainText("Urinalysis");
+    await expect(page.getByRole("columnheader")).toHaveText([
+      "Patient Name",
+      "Service Type",
+      "Encounter / Priority / Location",
+      "Tags",
+      "Actions",
+    ]);
+    const cells = rowOf(firstName).getByRole("cell");
+    await expect(cells.nth(0)).toContainText(
+      `${firstName}${await adminDisplayName()} · `,
+    );
+    await expect(cells.nth(1)).toContainText("Lipid Panel");
+    await expect(cells.nth(2)).toHaveText("AmbulatoryRoutine");
+    await expect(rowOf(secondName)).toContainText("Urinalysis");
   });
 
   await test.step("Clicking the patient's name lists only their requests", async () => {
-    await rowOf(first.patientId)
-      .getByRole("cell", { name: patientName })
-      .click();
+    await rowOf(firstName).getByRole("cell", { name: firstName }).click();
     await expect(page).toHaveURL(
       new RegExp(`[?&]patient=${first.patientId}(&|$)`),
     );
-    await expect(rowOf(second.patientId)).toHaveCount(0);
+    await expect(rowOf(secondName)).toHaveCount(0);
     const rows = page.locator(
       '[data-slot="table-body"] [data-slot="table-row"]',
     );
@@ -90,7 +96,7 @@ test("finds a new lab order from Services and opens it under the location", asyn
   });
 
   await test.step("See Details opens the request under the location", async () => {
-    await rowOf(first.patientId)
+    await rowOf(firstName)
       .getByRole("button", { name: "See Details", exact: true })
       .click();
     await expect(page).toHaveURL(

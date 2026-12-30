@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import { createFacility } from "tests/helper/facilitySeed";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, Page, test } from "tests/test";
 import {
   createHealthcareService,
   openFacilityService,
@@ -160,23 +160,9 @@ test.describe("Services list search", () => {
     await expect(serviceCards(page)).toHaveCount(PAGE_SIZE);
   });
 
-  test("should show only services matching the search", async ({ page }) => {
-    const target = serviceNames[3];
-
-    await test.step("Search for a service by name", async () => {
-      await searchInput(page).fill(target);
-    });
-
-    await test.step("Verify the URL and results reflect the search", async () => {
-      await expect(page).toHaveURL(
-        (url) => url.searchParams.get("search") === target,
-      );
-      await expect(serviceCards(page)).toHaveCount(1);
-      await expect(serviceCards(page)).toContainText(target);
-    });
-  });
-
-  test("should show empty state when no service matches", async ({ page }) => {
+  test("clearing an unmatched search restores the paginated list", async ({
+    page,
+  }) => {
     await test.step("Search for a non-existent service", async () => {
       await searchInput(page).fill(`nomatch-${faker.string.alphanumeric(12)}`);
     });
@@ -184,15 +170,6 @@ test.describe("Services list search", () => {
     await test.step("Verify the empty state is shown", async () => {
       await expect(page.getByText("No services found")).toBeVisible();
       await expect(serviceCards(page)).toHaveCount(0);
-    });
-  });
-
-  test("should restore the full list when the search is cleared", async ({
-    page,
-  }) => {
-    await test.step("Filter the list to a single service", async () => {
-      await searchInput(page).fill(serviceNames[0]);
-      await expect(serviceCards(page)).toHaveCount(1);
     });
 
     await test.step("Clear the search input", async () => {

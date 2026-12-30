@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import { format, set, subDays, subHours } from "date-fns";
 import {
   openEncounterActions,
@@ -16,6 +15,7 @@ import {
   openConsentDetail,
 } from "tests/helper/consent";
 import { expectToast } from "tests/helper/ui";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "tests/test";
 
 import {
   createActivityDefinition,
@@ -9,7 +9,6 @@ import {
   RESOURCE_CATEGORY_SLUG,
 } from "tests/facility/settings/activityDefinition/activityDefinition";
 import {
-  applyTableFilter,
   clearFilter,
   selectFromFilterSelect,
   verifyTableBadges,
@@ -26,145 +25,62 @@ test.beforeAll(() => {
   categorySlug = `f-${facilityId}-${RESOURCE_CATEGORY_SLUG}`;
 });
 
-/**
- * Convenience wrapper to filter and verify activity definition table content
- * in the created definition's own category
- */
-async function filterAndVerify(
-  page: Page,
-  filterType: "status" | "classification",
-  filterValue: string,
-  createdAD: { title: string; categorySlug: string },
-) {
-  const url = `/facility/${facilityId}/settings/activity_definitions/categories/${createdAD.categorySlug}`;
-  const filterLabel = filterType === "status" ? /status/i : /category/i;
-  await applyTableFilter(page, url, filterLabel, filterValue);
-  await verifyTableBadges(page, filterValue, createdAD.title);
-}
-
 test.describe("Activity Definition List", () => {
-  test.describe("Status Filter", () => {
-    test("should filter activity definitions by draft status", async ({
-      page,
-    }) => {
-      const draftAD = await createActivityDefinition(page, facilityId, false, {
-        status: "Draft",
-      });
+  const filters = [
+    {
+      label: "Status",
+      choices: [
+        { badge: "Draft", status: "draft" },
+        { badge: "Active", status: "active" },
+        { badge: "Retired", status: "retired" },
+        { badge: "Unknown", status: "unknown" },
+      ],
+    },
+    {
+      label: "Category",
+      choices: [
+        { badge: "Laboratory", classification: "laboratory" },
+        { badge: "Imaging", classification: "imaging" },
+        { badge: "Procedure", classification: "surgical_procedure" },
+        { badge: "Counselling", classification: "counselling" },
+      ],
+    },
+  ] as const;
 
-      await filterAndVerify(page, "status", "Draft", draftAD);
-    });
-
-    test("should filter activity definitions by active status", async ({
-      page,
-    }) => {
-      const activeAD = await createActivityDefinition(page, facilityId, false, {
-        status: "Active",
-      });
-
-      await filterAndVerify(page, "status", "Active", activeAD);
-    });
-
-    test("should filter activity definitions by retired status", async ({
-      page,
-    }) => {
-      const retiredAD = await createActivityDefinition(
-        page,
+  for (const { label, choices } of filters) {
+    test(`filters activity definitions by ${label}`, async ({ page }) => {
+      const prefix = faker.string.alphanumeric(8);
+      const category = await createActivityDefinitionCategory(
         facilityId,
-        false,
-        {
-          status: "Retired",
-        },
+        `E2E filters ${prefix}`,
       );
+      for (const { badge, ...attributes } of choices) {
+        await createActivityDefinitionViaApi(facilityId, {
+          title: `${prefix} ${badge}`,
+          category: category.slug,
+          ...attributes,
+        });
+      }
 
-      await filterAndVerify(page, "status", "Retired", retiredAD);
+      await page.goto(
+        `/facility/${facilityId}/settings/activity_definitions/categories/${category.slug}`,
+      );
+      await clearFilter(page);
+      const rows = page.locator(
+        '[data-slot="table-body"] [data-slot="table-row"]',
+      );
+      await expect(rows).toHaveCount(choices.length);
+
+      for (const { badge } of choices) {
+        await test.step(`Show only ${badge}`, async () => {
+          await selectFromFilterSelect(page, new RegExp(label, "i"), badge);
+          await expect(rows).toHaveCount(1);
+          await expect(rows).toContainText(`${prefix} ${badge}`);
+          await verifyTableBadges(page, badge);
+        });
+      }
     });
-
-    test("should filter activity definitions by unknown status", async ({
-      page,
-    }) => {
-      const unknownAD = await createActivityDefinition(
-        page,
-        facilityId,
-        false,
-        {
-          status: "Unknown",
-        },
-      );
-
-      await filterAndVerify(page, "status", "Unknown", unknownAD);
-    });
-  });
-
-  test.describe("Classification Filter", () => {
-    test("should filter activity definitions by laboratory classification", async ({
-      page,
-    }) => {
-      const laboratoryAD = await createActivityDefinition(
-        page,
-        facilityId,
-        false,
-        {
-          classification: "Laboratory",
-          status: "Active",
-        },
-      );
-
-      await filterAndVerify(page, "classification", "Laboratory", laboratoryAD);
-    });
-
-    test("should filter activity definitions by imaging classification", async ({
-      page,
-    }) => {
-      const imagingAD = await createActivityDefinition(
-        page,
-        facilityId,
-        false,
-        {
-          classification: "Imaging",
-          status: "Active",
-        },
-      );
-
-      await filterAndVerify(page, "classification", "Imaging", imagingAD);
-    });
-
-    test("should filter activity definitions by procedure classification", async ({
-      page,
-    }) => {
-      const surgicalAD = await createActivityDefinition(
-        page,
-        facilityId,
-        false,
-        {
-          classification: "Procedure",
-          status: "Active",
-        },
-      );
-
-      await filterAndVerify(page, "classification", "Procedure", surgicalAD);
-    });
-
-    test("should filter activity definitions by counselling classification", async ({
-      page,
-    }) => {
-      const counsellingAD = await createActivityDefinition(
-        page,
-        facilityId,
-        false,
-        {
-          classification: "Counselling",
-          status: "Active",
-        },
-      );
-
-      await filterAndVerify(
-        page,
-        "classification",
-        "Counselling",
-        counsellingAD,
-      );
-    });
-  });
+  }
 
   test("should verify row content and navigation to view and edit pages", async ({
     page,
@@ -295,26 +211,13 @@ test.describe("Activity Definition List", () => {
     await expect(
       page.locator('[data-slot="table-row"]', { hasText: testAD.title }),
     ).toBeHidden();
+    await expect(page.getByText(/no activity definition found/i)).toBeVisible();
 
     await searchInput.clear();
 
     await expect(
       page.locator('[data-slot="table-row"]', { hasText: testAD.title }),
     ).toBeVisible();
-  });
-
-  test("should show no results message when searching for non-existent activity definition", async ({
-    page,
-  }) => {
-    await page.goto(
-      `/facility/${facilityId}/settings/activity_definitions/categories/${categorySlug}`,
-    );
-
-    await page
-      .getByPlaceholder(/search activity definition/i)
-      .fill(faker.string.alphanumeric(10));
-
-    await expect(page.getByText(/no activity definition found/i)).toBeVisible();
   });
 
   test("a parent category offers no Add Activity Definition; a Draft is hidden until Status = Draft", async ({

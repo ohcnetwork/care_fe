@@ -1,9 +1,5 @@
 import { faker } from "@faker-js/faker";
-import {
-  expect,
-  type APIRequestContext,
-  type APIResponse,
-} from "@playwright/test";
+import { expect, type APIRequestContext, type APIResponse } from "tests/test";
 
 import type {
   DeviceAvailabilityStatus,

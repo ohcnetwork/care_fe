@@ -101,6 +101,13 @@ export const get = (name) => {
         },
         extends: [],
         components: {},
+        facilitySettingsNavItems: [
+          {
+            id: "care_test_plugin.settings",
+            name: "Test plugin settings",
+            url: "settings/test-plugin",
+          },
+        ],
       },
     };
   });

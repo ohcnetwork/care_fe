@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "tests/test";
 
 import {
   applyOptionFilter,
@@ -77,6 +77,7 @@ test.describe("Invoice List search params", () => {
     );
     await page.goto(listUrl({ page: "2" }));
     await secondPage;
+    await expect(page).toHaveURL(/[?&]page=2(&|$)/);
 
     await applyInvoiceStatusFilter(page, /^issued$/i);
 
@@ -87,30 +88,14 @@ test.describe("Invoice List search params", () => {
     await expectAllRowsWithStatus(page, "Issued");
   });
 
-  test("restores the status filter from a bookmarked URL", async ({ page }) => {
+  test("restores the bookmarked status and keeps it while searching", async ({
+    page,
+  }) => {
     await page.goto(listUrl({ status: "issued" }));
 
     await expect(statusFilterBar(page)).toContainText(/issued/i);
     await expectAllRowsWithStatus(page, "Issued");
     await expect(page).toHaveURL(/[?&]status=issued(&|$)/);
-  });
-
-  test("opens the bookmarked page number", async ({ page }) => {
-    const secondPage = invoiceListRequest(
-      page,
-      (params) => params.get("offset") === String(PAGE_SIZE),
-    );
-    await page.goto(listUrl({ page: "2" }));
-    await secondPage;
-
-    await expect(page).toHaveURL(/[?&]page=2(&|$)/);
-  });
-
-  test("keeps the status filter as is when the user searches", async ({
-    page,
-  }) => {
-    await page.goto(listUrl({ status: "issued" }));
-    await waitForInvoiceRows(page);
 
     await page.getByRole("textbox", { name: /search invoices/i }).fill("1");
 

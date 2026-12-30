@@ -1,11 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "tests/test";
 
 // A deployment can serve its own /runtime-env.js; care.config.ts lets its
 // REACT_* values override the values from the build.
 test.describe("Runtime env overrides", () => {
-  // page.route() can't intercept requests a service worker answers.
-  test.use({ serviceWorkers: "block" });
-
   test("uses the build's values when runtime-env.js is empty", async ({
     page,
   }) => {

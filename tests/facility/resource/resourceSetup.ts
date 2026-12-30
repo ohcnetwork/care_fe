@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page } from "@playwright/test";
 import { apiRequest } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Locator, type Page } from "tests/test";
 
 /**
  * Setup for the resource request specs: requests created and changed

@@ -1,11 +1,5 @@
 import { faker } from "@faker-js/faker";
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Locator,
-  type Page,
-} from "@playwright/test";
+import { addDays } from "date-fns";
 import {
   createDepartment,
   createFacility,
@@ -20,6 +14,13 @@ import {
 import { createSchedule } from "tests/helper/scheduling";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -141,13 +142,16 @@ test.describe("Book the referred patient's visit", () => {
       name: `Referral clinic ${referral.suffix}`,
       internalType: "scheduling",
     });
-    const start = new Date();
+    // The backend can be a calendar day ahead of the UTC runner, so a
+    // schedule starting on the runner's current date can be rejected.
+    const today = new Date();
+    const appointmentDate = addDays(today, 2);
     await createSchedule(request, {
       facilityId: facility.id,
       resourceType: "healthcare_service",
       resourceId: service.id,
-      day: start,
-      until: new Date(start.getTime() + 7 * 86400000),
+      day: addDays(today, 1),
+      until: addDays(today, 7),
       start: "08:00",
       end: "18:00",
       slotMinutes: 60,
@@ -199,10 +203,7 @@ test.describe("Book the referred patient's visit", () => {
       await page
         .getByRole("option", { name: new RegExp(service.name) })
         .click();
-      // Choose a complete future schedule day, clear of time-zone boundaries.
-      const appointmentDate = new Date(start);
-      appointmentDate.setDate(appointmentDate.getDate() + 2);
-      if (appointmentDate.getMonth() !== start.getMonth())
+      if (appointmentDate.getMonth() !== today.getMonth())
         await booking
           .getByRole("button", { name: "Next Month", exact: true })
           .click();

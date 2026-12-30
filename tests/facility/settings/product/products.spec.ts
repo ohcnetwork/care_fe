@@ -1,31 +1,17 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import {
   createProductKnowledgeCategory,
   seedProductKnowledge,
 } from "tests/helper/productKnowledge";
 import { createProduct } from "tests/helper/supply";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });
 
 test.describe("Product List", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto(`/facility/${getFacilityId()}/settings/product`);
-  });
-
-  test("should display product categories in dropdown", async ({ page }) => {
-    await test.step("Open product search dropdown", async () => {
-      await page
-        .getByRole("combobox")
-        .filter({ hasText: "Search Product Knowledge" })
-        .click();
-
-      // Verify categories are available
-      await expect(page.getByText("Consumables")).toBeVisible();
-    });
-  });
+  const listUrl = () => `/facility/${getFacilityId()}/settings/product`;
 
   test("should filter products by category and show suggestions", async ({
     page,
@@ -40,9 +26,7 @@ test.describe("Product List", () => {
     const otherLot = `E2E-SKIP-${stamp}`;
     await createProduct({ productKnowledge: chosen, lotNumber: chosenLot });
     await createProduct({ productKnowledge: other, lotNumber: otherLot });
-    // The picker loads its categories on mount and does not refetch them on
-    // open, so load the page again to list the new category.
-    await page.reload();
+    await page.goto(listUrl());
     const rows = page.getByRole("table").locator("tbody tr");
 
     await test.step("Open the category in the product knowledge picker", async () => {
@@ -91,6 +75,11 @@ test.describe("Product List", () => {
   test("should reopen product categories with an existing selection", async ({
     page,
   }) => {
+    await page.goto(listUrl());
+    await expect(
+      page.getByRole("heading", { name: /products/i }),
+    ).toBeVisible();
+
     await test.step("Select first category", async () => {
       await page
         .getByRole("combobox")
@@ -118,6 +107,8 @@ test.describe("Product List", () => {
   test("should clear category selection and reset suggestions", async ({
     page,
   }) => {
+    await page.goto(listUrl());
+
     await test.step("Select a category and product", async () => {
       // Open dropdown and select category
       await page
@@ -135,9 +126,6 @@ test.describe("Product List", () => {
       // Click the "Clear Selection" button
       await page.getByRole("button", { name: "Clear Selection" }).click();
 
-      // Verify the selection is cleared
-      // Note: This verification may need adjustment based on actual UI behavior
-      // You might need to check that the dropdown returns to initial state
       await expect(
         page
           .getByRole("combobox")
@@ -159,6 +147,8 @@ test.describe("Product List", () => {
   test("should reset product selection when returning through settings navigation", async ({
     page,
   }) => {
+    await page.goto(listUrl());
+
     await test.step("Select category and product", async () => {
       await page
         .getByRole("combobox")
@@ -190,32 +180,6 @@ test.describe("Product List", () => {
           .getByRole("combobox")
           .filter({ hasText: "Search Product Knowledge" }),
       ).toBeVisible();
-    });
-  });
-
-  test("should display product search interface correctly", async ({
-    page,
-  }) => {
-    await test.step("Verify main elements are present", async () => {
-      // Check that the main product search interface is loaded
-      await expect(
-        page
-          .getByRole("combobox")
-          .filter({ hasText: "Search Product Knowledge" }),
-      ).toBeVisible();
-
-      // Verify page title or heading
-      await expect(
-        page.getByRole("heading", { name: /products/i }),
-      ).toBeVisible();
-    });
-
-    await test.step("Verify interactive elements", async () => {
-      // Ensure the combobox is clickable
-      const combobox = page
-        .getByRole("combobox")
-        .filter({ hasText: "Search Product Knowledge" });
-      await expect(combobox).toBeEnabled();
     });
   });
 });

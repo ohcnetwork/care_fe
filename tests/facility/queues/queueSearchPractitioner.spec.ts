@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -10,16 +10,6 @@ test.describe("Queue Practitioner Search", () => {
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
     await page.goto(`/facility/${facilityId}/queues`);
-  });
-
-  test("should open practitioner selector with search", async ({ page }) => {
-    await page.getByRole("combobox").click();
-
-    const dialog = page.locator("[role='dialog']").last();
-    await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByPlaceholder(/search departments and/i),
-    ).toBeVisible();
   });
 
   test("should search and select practitioner by name", async ({

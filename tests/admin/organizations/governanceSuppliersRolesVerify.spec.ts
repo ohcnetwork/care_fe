@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { deleteOrganizationIfPresent } from "tests/helper/governmentOrganization";
 import { apiRequest } from "tests/helper/roleUser";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -448,7 +448,7 @@ test.describe("Admin organization lists", () => {
     if (rootOrgName) await deleteRootOrganization(rootOrgName);
   });
 
-  test("should open govt, suppliers, and responsibilities list routes", async ({
+  test("shows the correct directory for each organization type", async ({
     page,
   }) => {
     for (const type of ORGANIZATION_TYPES) {
@@ -458,14 +458,6 @@ test.describe("Admin organization lists", () => {
         page.getByRole("heading", { name: typeHeadingPattern(type) }),
       ).toBeVisible();
       if (type !== "govt") await expect(searchInput(page, type)).toBeVisible();
-    }
-  });
-
-  test("should show govt cards or flat sidebar rows per org type", async ({
-    page,
-  }) => {
-    for (const type of ORGANIZATION_TYPES) {
-      await gotoOrgTypeList(page, type);
 
       if (type === "govt") {
         await openGovtOrgDetailByName(page, rootOrgName, type);

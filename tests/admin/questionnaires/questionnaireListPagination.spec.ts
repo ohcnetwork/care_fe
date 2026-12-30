@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import { atPath } from "tests/helper/history";
 import {
   ADMIN_LIST_ENCOUNTER_COUNT,
@@ -17,6 +16,7 @@ import {
   type QuestionnaireListResult,
 } from "tests/helper/questionnaireV2";
 import { filterSelectButton, queryParam } from "tests/helper/searchParams";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

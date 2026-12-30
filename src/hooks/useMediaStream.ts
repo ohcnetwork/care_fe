@@ -13,16 +13,12 @@ const getCameraDevices = async () => {
   return await navigator.mediaDevices.enumerateDevices();
 };
 
-const stopTracks = (stream: MediaStream | null) =>
-  stream?.getTracks().forEach((track) => track.stop());
-
 export const useMediaStream = ({
   constraints,
   onError,
 }: useMediaStreamProps) => {
+  const requestId = useRef(0);
   const streamRef = useRef<MediaStream | null>(null);
-  // Bumped by every start/stop so a getUserMedia that resolves late is dropped.
-  const generationRef = useRef(0);
   const { requestPermission } = useMediaDevicePermission();
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [cameraPermission, setcameraPermission] =
@@ -45,16 +41,32 @@ export const useMediaStream = ({
     };
   }, [updateDevices]);
 
+  const stopStream = useCallback(() => {
+    // Permission and device discovery can finish after a close or camera switch.
+    requestId.current++;
+    if (!streamRef.current) return;
+
+    try {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    } catch (err) {
+      console.error("Error stopping stream:", err);
+    }
+  }, []);
+
   const startStream = useCallback(async () => {
-    const generation = ++generationRef.current;
+    stopStream();
+    const id = requestId.current;
+    const isCurrent = () => id === requestId.current;
     try {
       setcameraPermission("loading");
-      const { hasPermission, mediaStream } =
-        await requestPermission(constraints);
+      const { hasPermission, mediaStream } = await requestPermission(
+        constraints,
+        isCurrent,
+      );
 
-      if (generation !== generationRef.current) {
-        // stopStream/startStream/unmount ran while we were waiting.
-        stopTracks(mediaStream);
+      if (!isCurrent()) {
+        mediaStream?.getTracks().forEach((track) => track.stop());
         return;
       }
 
@@ -64,35 +76,20 @@ export const useMediaStream = ({
         return;
       }
 
-      stopTracks(streamRef.current);
       streamRef.current = mediaStream;
-      const devices = await getCameraDevices();
-      // A newer start or stopStream ran while devices were listed.
-      if (generation !== generationRef.current) {
-        stopTracks(mediaStream);
-        if (streamRef.current === mediaStream) streamRef.current = null;
-        return;
-      }
-      setDevices(devices);
+      const list = await getCameraDevices();
+      if (!isCurrent()) return;
+
+      setDevices(list);
       setcameraPermission("accepted");
 
       return mediaStream;
     } catch (err) {
+      if (!isCurrent()) return;
+      stopStream();
       console.error("Error starting stream:", err);
     }
-  }, [constraints, onError]);
-
-  const stopStream = useCallback(() => {
-    generationRef.current++;
-    try {
-      stopTracks(streamRef.current);
-      streamRef.current = null;
-    } catch (err) {
-      console.error("Error stopping stream:", err);
-    }
-  }, []);
-
-  useEffect(() => stopStream, [stopStream]);
+  }, [constraints, onError, requestPermission, stopStream]);
 
   return {
     startStream,

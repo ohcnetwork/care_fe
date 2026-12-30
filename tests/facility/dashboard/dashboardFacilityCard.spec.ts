@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import { createFacility } from "tests/helper/facilitySeed";
 import {
   createRoleUser,
   newSignedInPage,
   setFacilityOrganizationRole,
 } from "tests/helper/roleUser";
+import { expect, test } from "tests/test";
 
 // Flow: "View a facility" (flows/facility/facility/view-facility.mdx), step
 // 1: the dashboard's Facilities tab lists the facilities where you belong to
@@ -54,9 +54,10 @@ test.describe("Dashboard facility cards", () => {
         await expect(
           page.getByRole("heading", { name: "Quick links" }),
         ).toBeVisible();
-        // The facility switcher at the top of the Overview names the facility.
         await expect(
-          page.getByRole("main").getByRole("button", { name: second.name }),
+          page
+            .locator("[data-cui-app-header]")
+            .getByText(second.name, { exact: true }),
         ).toBeVisible();
       });
     } finally {
