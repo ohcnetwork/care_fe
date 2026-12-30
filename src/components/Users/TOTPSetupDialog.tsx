@@ -21,6 +21,10 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 
+import { Muted } from "@/components/ui/typography";
+
+import useAuthUser from "@/hooks/useAuthUser";
+
 import { TotpSetupResponse } from "@/types/auth/auth";
 
 interface TotpSetupDialogProps {
@@ -41,6 +45,7 @@ export function TOTPSetupDialog({
   isVerifying,
 }: TotpSetupDialogProps) {
   const { t } = useTranslation();
+  const { passkey_enabled } = useAuthUser();
   const [verificationCode, setVerificationCode] = useState("");
   const [showSecretKey, setShowSecretKey] = useState(false);
 
@@ -158,6 +163,7 @@ export function TOTPSetupDialog({
               {verificationError && (
                 <p className="text-sm text-red-500">{verificationError}</p>
               )}
+              {passkey_enabled && <Muted>{t("passkey_confirm_next")}</Muted>}
             </div>
             <DialogFooter className="mt-4">
               <Button

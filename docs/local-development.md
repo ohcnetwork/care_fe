@@ -53,6 +53,18 @@ The frontend is configured via `.env.local` to use the local backend:
 REACT_CARE_API_URL=http://127.0.0.1:9000
 ```
 
+## Passkeys
+
+Passkey sign-in and the Passkeys settings (Security tab of your own profile) only show when the backend reports them as on at `GET /api/v1/auth/passkey/status/`. To turn them on, start the backend with:
+
+```bash
+WEBAUTHN_ENABLED=true
+```
+
+A passkey belongs to one domain, so the browser and the backend must agree on it. The backend defaults (`WEBAUTHN_RP_ID=localhost`, `WEBAUTHN_ALLOWED_ORIGINS=["http://localhost:4000"]`) work when you open the app at `http://localhost:4000` (`npm run dev`). `http://127.0.0.1:4000` does not work. For another port, set `WEBAUTHN_ALLOWED_ORIGINS`. For a `portless` URL, set both: the RP ID is the hostname, and the origin is the full `https://` URL.
+
+Playwright tests use a virtual authenticator (`tests/helper/passkey.ts`), so they need no device. The tests that need passkeys skip when the backend has them turned off.
+
 ## Build/Lint Commands
 
 - `portless` — Preferred way to start the dev server; see [Dev Servers](../AGENTS.md#dev-servers-portless) in `AGENTS.md`

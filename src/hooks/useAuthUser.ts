@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 
 import {
+  JwtTokenObtainPair,
   LoginRequest,
   LoginResponse,
   MfaLoginRequest,
@@ -11,8 +12,11 @@ import { CurrentUserRead } from "@/types/user/user";
 export interface AuthContextType {
   user: CurrentUserRead | undefined;
   signIn: (creds: LoginRequest) => Promise<LoginResponse>;
+  /** Opens the browser's passkey prompt. Call it from a click handler. */
+  signInWithPasskey: () => Promise<JwtTokenObtainPair>;
   verifyMFA: (data: MfaLoginRequest) => Promise<LoginResponse>;
   isAuthenticating: boolean;
+  isAuthenticatingWithPasskey: boolean;
   isVerifyingMFA: boolean;
   /** Deliberate sign-out — also clears local questionnaire fill drafts. */
   signOut: () => Promise<void>;

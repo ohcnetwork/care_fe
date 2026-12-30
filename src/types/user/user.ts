@@ -71,6 +71,10 @@ export interface CurrentUserRead extends UserRead, Permissions {
   alt_phone_number?: string;
   date_of_birth?: string;
   is_superuser: boolean;
+  // Missing on backends without passkeys. There, `mfa_enabled` means TOTP.
+  totp_enabled?: boolean;
+  passkey_enabled?: boolean;
+  allow_passwordless?: boolean;
   facilities: FacilityBareMinimum[];
   organizations: Organization[];
   pf_endpoint: string | null;

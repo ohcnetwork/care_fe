@@ -182,6 +182,8 @@ Detailed plugin references:
 
 JWT tokens in localStorage. `AuthUserProvider` (outside the router, in `src/App.tsx`) handles login/logout, token refresh (every 5 minutes), 2FA, and cross-tab session sync. It registers the session status that the route guards read, and calls `router.invalidate()` when the status changes. Patients sign in with an OTP; their pages are in the `_patient` area.
 
+Staff can also sign in with a passkey (WebAuthn), either instead of the password or as the second factor on `/2fa`. `src/Utils/passkey.ts` runs the browser prompts, and `usePasskeysAvailable()` hides passkeys when the backend or the browser does not support them. Changes to passkeys go through `PasskeyReauthForm`, which asks for the proof that the backend needs (a passkey, or the password and an authenticator app code). See [Passkeys](local-development.md#passkeys) for the local setup.
+
 ## Key Directories
 
 - `src/components/` — Feature-organized components (Auth, Facility, Patient, Encounter, Medicine, etc.)

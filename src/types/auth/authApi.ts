@@ -11,6 +11,7 @@ import {
   PasswordResetResponse,
   ResetPasswordRequest,
   TokenRefreshRequest,
+  TotpDisableRequest,
   TotpSetupResponse,
   TotpVerifyRequest,
   UpdatePasswordRequest,
@@ -96,7 +97,7 @@ export default {
     disable: {
       path: "/api/v1/mfa/totp/disable/",
       method: HttpMethod.POST,
-      TBody: Type<PasswordRequest>(),
+      TBody: Type<TotpDisableRequest>(),
       TRes: Type<void>(),
     },
   },

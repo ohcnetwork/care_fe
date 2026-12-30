@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Muted, SectionTitle } from "@/components/ui/typography";
 
 import { userChildProps } from "@/components/Common/UserColumns";
+import { PasskeySection } from "@/components/Users/PasskeySection";
 import { TwoFactorAuth } from "@/components/Users/TwoFactorAuth";
 import UserDeleteDialog from "@/components/Users/UserDeleteDialog";
 import { UserProfileSection } from "@/components/Users/UserProfileSection";
@@ -35,6 +36,7 @@ export default function UserSecurityTab(props: userChildProps) {
           >
             <UserResetPassword userData={props.userData} />
           </UserProfileSection>
+          <PasskeySection />
           <TwoFactorAuth {...props} />
         </>
       )}

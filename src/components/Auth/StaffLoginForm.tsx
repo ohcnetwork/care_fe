@@ -1,4 +1,5 @@
 import careConfig from "@careConfig";
+import { UserKey } from "lucide-react";
 import { useState } from "react";
 import ReCaptcha from "react-google-recaptcha";
 import { useTranslation } from "react-i18next";
@@ -12,13 +13,24 @@ import { Spinner } from "@/components/ui/spinner";
 import { AuthCard } from "@/components/Auth/AuthCard";
 
 import { useAuthContext } from "@/hooks/useAuthUser";
+import { usePasskeysAvailable } from "@/hooks/usePasskeysAvailable";
 
 import FiltersCache from "@/Utils/FiltersCache";
 import ViewCache from "@/Utils/ViewCache";
+import { passkeyErrorMessage } from "@/Utils/passkey";
 import { clearQueryPersistenceCache } from "@/Utils/request/queryClient";
 import { HTTPError } from "@/Utils/request/types";
 import { invalidateAllPaymentReconcilationLocationCaches } from "@/atoms/paymentReconcilationLocationAtom";
 import { clearQueuePractitionerCache } from "@/atoms/queuePractitionerAtom";
+
+/** Drops what the last user of this browser left in its client-side caches. */
+function clearClientCaches() {
+  ViewCache.invalidateAll();
+  FiltersCache.invalidateAll();
+  invalidateAllPaymentReconcilationLocationCaches();
+  clearQueuePractitionerCache();
+  clearQueryPersistenceCache();
+}
 
 interface StaffLoginFormProps {
   username: string;
@@ -32,7 +44,14 @@ export function StaffLoginForm({
   onForgotPassword,
 }: StaffLoginFormProps) {
   const { t } = useTranslation();
-  const { signIn, isAuthenticating } = useAuthContext();
+  const {
+    signIn,
+    isAuthenticating,
+    signInWithPasskey,
+    isAuthenticatingWithPasskey,
+  } = useAuthContext();
+  const passkeysAvailable = usePasskeysAvailable();
+  const [passkeyError, setPasskeyError] = useState("");
   const [password, setPassword] = useState("");
   const [captchaRequired, setCaptchaRequired] = useState(false);
   const [captchaResponse, setCaptchaResponse] = useState<string | null>(null);
@@ -50,11 +69,8 @@ export function StaffLoginForm({
     setErrors(nextErrors);
     if (nextErrors.username || nextErrors.password) return;
 
-    ViewCache.invalidateAll();
-    FiltersCache.invalidateAll();
-    invalidateAllPaymentReconcilationLocationCaches();
-    clearQueuePractitionerCache();
-    clearQueryPersistenceCache();
+    setPasskeyError("");
+    clearClientCaches();
     try {
       await signIn({
         username,
@@ -69,6 +85,25 @@ export function StaffLoginForm({
       }
     }
   };
+
+  const handlePasskeySignIn = async () => {
+    setErrors({});
+    setPasskeyError("");
+    clearClientCaches();
+    try {
+      await signInWithPasskey();
+    } catch (error) {
+      // The server gives one answer for an unknown passkey and for an account
+      // that has passwordless sign-in turned off.
+      setPasskeyError(
+        error instanceof HTTPError && error.status === 400
+          ? t("passkey_sign_in_refused")
+          : passkeyErrorMessage(error),
+      );
+    }
+  };
+
+  const isBusy = isAuthenticating || isAuthenticatingWithPasskey;
 
   return (
     <AuthCard
@@ -129,12 +164,28 @@ export function StaffLoginForm({
         )}
 
         <div className="flex flex-col gap-4">
-          <Button type="submit" disabled={isAuthenticating}>
+          <Button type="submit" disabled={isBusy}>
             {isAuthenticating && (
               <Spinner data-icon="inline-start" aria-hidden="true" />
             )}
             {t("sign_in")}
           </Button>
+          {passkeysAvailable && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isBusy}
+              onClick={handlePasskeySignIn}
+            >
+              {isAuthenticatingWithPasskey ? (
+                <Spinner data-icon="inline-start" aria-hidden="true" />
+              ) : (
+                <UserKey data-icon="inline-start" aria-hidden="true" />
+              )}
+              {t("sign_in_with_passkey")}
+            </Button>
+          )}
+          {passkeyError && <FieldError>{passkeyError}</FieldError>}
           <Button type="button" variant="tertiary" onClick={onForgotPassword}>
             {t("forgot_password")}
           </Button>

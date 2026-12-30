@@ -1,0 +1,392 @@
+import {
+  homeGreeting,
+  staffSignInCard,
+  submitSignIn,
+  withSignedOutPage,
+} from "tests/helper/accountSecurity";
+import { backendHasPasskeys, VirtualAuthenticator } from "tests/helper/passkey";
+import {
+  createRoleUser,
+  newSignedInPage,
+  type Credentials,
+} from "tests/helper/roleUser";
+import { freshTotp } from "tests/helper/totp";
+import { expectToast } from "tests/helper/ui";
+import { expect, test, type Locator, type Page } from "tests/test";
+
+const STATUS_URL = "**/api/v1/auth/passkey/status/";
+
+const PASSKEY_SIGN_IN = "Sign in with a passkey";
+
+function passkeySection(page: Page) {
+  return page.getByRole("region", { name: "Passkeys", exact: true });
+}
+
+/** Opens the dialog from the empty state, or from the section's header. */
+async function openAddPasskeyDialog(page: Page) {
+  await page.getByRole("button", { name: "Add passkey", exact: true }).click();
+  return page.getByRole("dialog", { name: "Add passkey", exact: true });
+}
+
+async function openSecurityTab(page: Page, { username }: Credentials) {
+  await page.goto(`/users/${username}/security`);
+  await expect(passkeySection(page)).toBeVisible();
+}
+
+/** Adds the user's first passkey, confirmed with their password. */
+async function addFirstPasskey(
+  page: Page,
+  user: Credentials,
+  { name, passwordless }: { name: string; passwordless: boolean },
+) {
+  await openSecurityTab(page, user);
+  const dialog = await openAddPasskeyDialog(page);
+  await dialog.getByLabel("Password", { exact: true }).fill(user.password);
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByLabel("Name", { exact: true }).fill(name);
+  await dialog
+    .getByRole("switch", { name: "Sign in without a password" })
+    .setChecked(passwordless);
+  await dialog
+    .getByRole("button", { name: "Create passkey", exact: true })
+    .click();
+  await expectToast(page, "Passkey added");
+  await expect(dialog).toBeHidden();
+  await expect(passkeySection(page).getByRole("listitem")).toContainText(name);
+}
+
+async function chooseRowAction(page: Page, passkey: string, action: string) {
+  await passkeySection(page)
+    .getByRole("button", { name: `More actions for ${passkey}`, exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
+}
+
+/** Signs out by dropping the session; the page keeps its authenticator. */
+async function signOut(page: Page) {
+  await page.evaluate(() => localStorage.clear());
+  await page.goto("/login");
+  await expect(staffSignInCard(page)).toBeVisible();
+}
+
+function twoFactorCard(page: Page) {
+  return page.getByRole("region", {
+    name: "Authenticate Your Account",
+    exact: true,
+  });
+}
+
+/** The password box of a two-factor dialog, whose label isn't linked to it. */
+function dialogPassword(dialog: Locator) {
+  return dialog.locator('input[type="password"]');
+}
+
+test.describe("Passkeys", () => {
+  test.beforeEach(async () => {
+    test.skip(
+      !(await backendHasPasskeys()),
+      "This backend has no passkeys, or WEBAUTHN_ENABLED is off",
+    );
+  });
+
+  test("adds a passkey and signs in with it instead of a password", async ({
+    browser,
+  }) => {
+    const user = await createRoleUser({ role: "Staff" });
+    const { context, page } = await newSignedInPage(browser, user);
+    const authenticator = await VirtualAuthenticator.attach(page);
+
+    try {
+      await test.step("Care asks for the right password first", async () => {
+        await openSecurityTab(page, user);
+        await expect(passkeySection(page)).toContainText("No passkeys yet");
+        const dialog = await openAddPasskeyDialog(page);
+        const proceed = dialog.getByRole("button", {
+          name: "Continue",
+          exact: true,
+        });
+        await proceed.click();
+        await expect(dialog.getByRole("alert")).toHaveText(
+          "This field is required",
+        );
+        await dialog.getByLabel("Password", { exact: true }).fill("wrong");
+        await proceed.click();
+        await expect(dialog.getByRole("alert")).toHaveText(
+          "Incorrect password",
+        );
+        await dialog
+          .getByRole("button", { name: "Cancel", exact: true })
+          .click();
+      });
+
+      await test.step("Add the first passkey", async () => {
+        await addFirstPasskey(page, user, {
+          name: "Ward laptop",
+          passwordless: true,
+        });
+        // Losing the only passkey would lock the user out.
+        await expect(passkeySection(page).getByRole("note")).toContainText(
+          "This is your only passkey",
+        );
+      });
+
+      await test.step("The same device can't be added twice", async () => {
+        const dialog = await openAddPasskeyDialog(page);
+        await dialog
+          .getByRole("button", { name: "Continue", exact: true })
+          .click();
+        await expect(dialog.getByRole("switch")).toHaveCount(0);
+        await dialog
+          .getByRole("button", { name: "Create passkey", exact: true })
+          .click();
+        await expect(dialog.getByRole("alert")).toHaveText(
+          "This device already has a passkey for your account.",
+        );
+        await dialog
+          .getByRole("button", { name: "Cancel", exact: true })
+          .click();
+      });
+
+      await test.step("Sign in with the passkey, back to the page that was asked for", async () => {
+        await signOut(page);
+        const redirect = new URL(`/users/${user.username}/security`, page.url())
+          .href;
+        await page.goto(`/login?redirect=${encodeURIComponent(redirect)}`);
+        const card = staffSignInCard(page);
+        await authenticator.setUserVerified(false);
+        await card.getByRole("button", { name: PASSKEY_SIGN_IN }).click();
+        await expect(card.getByRole("alert")).toHaveText(
+          "The passkey prompt was closed or timed out. Try again when you're ready.",
+        );
+
+        await authenticator.setUserVerified(true);
+        await card.getByRole("button", { name: PASSKEY_SIGN_IN }).click();
+        await expect(passkeySection(page).getByRole("listitem")).toContainText(
+          "Used for this sign-in",
+        );
+      });
+
+      await test.step("Rename the passkey", async () => {
+        await chooseRowAction(page, "Ward laptop", "Rename");
+        const dialog = page.getByRole("dialog", {
+          name: "Rename passkey",
+          exact: true,
+        });
+        await dialog.getByLabel("Name", { exact: true }).fill("Clinic laptop");
+        await dialog
+          .getByRole("button", { name: "Rename passkey", exact: true })
+          .click();
+        await expectToast(page, "Passkey renamed");
+        await expect(passkeySection(page).getByRole("listitem")).toContainText(
+          "Clinic laptop",
+        );
+      });
+
+      await test.step("Revoking the passkey of this session signs out", async () => {
+        await chooseRowAction(page, "Clinic laptop", "Revoke");
+        const dialog = page.getByRole("dialog", {
+          name: 'Revoke "Clinic laptop"?',
+          exact: true,
+        });
+        await expect(dialog).toContainText("also signs you out here");
+        await dialog
+          .getByRole("button", { name: "Revoke passkey", exact: true })
+          .click();
+        await expect(staffSignInCard(page)).toBeVisible();
+
+        await submitSignIn(page, user);
+        await expect(homeGreeting(page)).toBeVisible();
+      });
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("asks for the passkey after the password when passwordless sign-in is off", async ({
+    browser,
+  }) => {
+    const user = await createRoleUser({ role: "Staff" });
+    const { context, page } = await newSignedInPage(browser, user);
+    await VirtualAuthenticator.attach(page);
+
+    try {
+      await addFirstPasskey(page, user, {
+        name: "Ward laptop",
+        passwordless: false,
+      });
+
+      await test.step("The passkey alone is refused", async () => {
+        await signOut(page);
+        const card = staffSignInCard(page);
+        await card.getByRole("button", { name: PASSKEY_SIGN_IN }).click();
+        await expect(card.getByRole("alert")).toContainText(
+          "You can't sign in with this passkey alone.",
+        );
+      });
+
+      await test.step("The password and then the passkey sign in", async () => {
+        await submitSignIn(page, user);
+        const card = twoFactorCard(page);
+        // The user has no authenticator app, so there is no other method.
+        await expect(card.getByRole("button")).toHaveCount(1);
+        await card
+          .getByRole("button", { name: "Continue with a passkey", exact: true })
+          .click();
+        await expect(homeGreeting(page)).toBeVisible();
+      });
+
+      await test.step("Turn on passwordless sign-in and use it", async () => {
+        await openSecurityTab(page, user);
+        const toggle = passkeySection(page).getByRole("switch", {
+          name: "Sign in without a password",
+        });
+        await expect(toggle).not.toBeChecked();
+        await toggle.click();
+        await page
+          .getByRole("dialog", { name: "Turn on passwordless sign-in?" })
+          .getByRole("button", { name: "Turn on", exact: true })
+          .click();
+        await expect(toggle).toBeChecked();
+
+        await signOut(page);
+        await staffSignInCard(page)
+          .getByRole("button", { name: PASSKEY_SIGN_IN })
+          .click();
+        await expect(homeGreeting(page)).toBeVisible();
+      });
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("works together with an authenticator app", async ({ browser }) => {
+    test.slow(); // Waits for fresh authenticator app codes.
+    const user = await createRoleUser({ role: "Staff" });
+    const { context, page } = await newSignedInPage(browser, user);
+    await VirtualAuthenticator.attach(page);
+    const twoFactor = page.getByRole("region", {
+      name: "Two Factor Authentication",
+      exact: true,
+    });
+    let secret = "";
+
+    try {
+      await addFirstPasskey(page, user, {
+        name: "Ward laptop",
+        passwordless: true,
+      });
+
+      await test.step("Turn on the authenticator app, confirmed with the passkey", async () => {
+        await twoFactor
+          .getByRole("button", { name: "Enable two-factor authentication" })
+          .click();
+        const confirm = page.getByRole("dialog", { name: "Confirm Password" });
+        await dialogPassword(confirm).fill(user.password);
+        await confirm.getByRole("button", { name: "Continue" }).click();
+        const setup = page.getByRole("dialog", {
+          name: "Two Factor Authentication",
+          exact: true,
+        });
+        await setup.getByText("Copy setup key", { exact: true }).click();
+        secret = (await setup.locator("code").textContent()) ?? "";
+        await setup.getByRole("textbox").fill(await freshTotp(secret));
+        await setup.getByRole("button", { name: "Verify Code" }).click();
+        await page
+          .getByRole("dialog", {
+            name: "Two factor authentication is now enabled for your account",
+          })
+          .getByRole("button", { name: "Done", exact: true })
+          .click();
+        await expect(passkeySection(page).getByRole("note")).toHaveCount(0);
+      });
+
+      await test.step("Another device signs in with an app code and revokes the lost passkey", async () => {
+        await withSignedOutPage(browser, async (otherPage) => {
+          await submitSignIn(otherPage, user);
+          const card = twoFactorCard(otherPage);
+          await expect(
+            card.getByRole("button", { name: "Continue with a passkey" }),
+          ).toBeVisible();
+          await card
+            .getByRole("button", { name: "Use authenticator app", exact: true })
+            .click();
+          await card
+            .getByRole("textbox", { name: "Code", exact: true })
+            .fill(await freshTotp(secret));
+          await card.getByRole("button", { name: "Verify" }).click();
+          await expect(homeGreeting(otherPage)).toBeVisible();
+
+          // The passkey is lost, so confirm with the password and an app code.
+          await openSecurityTab(otherPage, user);
+          await chooseRowAction(otherPage, "Ward laptop", "Revoke");
+          const dialog = otherPage.getByRole("dialog");
+          await dialog
+            .getByRole("button", {
+              name: "Use your password and authenticator app instead",
+            })
+            .click();
+          await dialog
+            .getByLabel("Password", { exact: true })
+            .fill(user.password);
+          await dialog
+            .getByLabel("Authenticator app code")
+            .fill(await freshTotp(secret));
+          await dialog
+            .getByRole("button", { name: "Revoke passkey", exact: true })
+            .click();
+          await expectToast(otherPage, "Passkey revoked");
+          await expect(passkeySection(otherPage)).toContainText(
+            "No passkeys yet",
+          );
+        });
+      });
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+test.describe("Without passkeys", () => {
+  for (const [name, response] of [
+    ["a backend that doesn't know passkeys", { status: 404, json: {} }],
+    ["passkeys turned off", { json: { enabled: false } }],
+  ] as const) {
+    test(`hides passkey sign-in with ${name}`, async ({ page }) => {
+      await page.route(STATUS_URL, (route) => route.fulfill(response));
+      const status = page.waitForResponse(STATUS_URL);
+      await page.goto("/login");
+      await status;
+      const card = staffSignInCard(page);
+      await expect(
+        card.getByRole("button", { name: "Sign in", exact: true }),
+      ).toBeVisible();
+      await expect(
+        card.getByRole("button", { name: PASSKEY_SIGN_IN }),
+      ).toHaveCount(0);
+    });
+  }
+
+  test("explains a refused passkey sign-in next to the button", async ({
+    page,
+  }) => {
+    await page.route(STATUS_URL, (route) =>
+      route.fulfill({ json: { enabled: true } }),
+    );
+    await page.route("**/api/v1/auth/passkey/login/options/", (route) =>
+      route.fulfill({
+        status: 429,
+        json: { detail: "Request was throttled." },
+      }),
+    );
+    await page.goto("/login");
+    const card = staffSignInCard(page);
+    await card.getByRole("button", { name: PASSKEY_SIGN_IN }).click();
+    await expect(card.getByRole("alert")).toHaveText(
+      "Too many passkey attempts. Wait a few minutes and try again.",
+    );
+    // The password form still works.
+    await expect(
+      card.getByRole("button", { name: "Sign in", exact: true }),
+    ).toBeEnabled();
+  });
+});

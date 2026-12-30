@@ -1,3 +1,5 @@
+import { PasskeyAssertion } from "@/types/auth/passkey";
+
 export enum RequestStatus {
   NOT_FOUND = "not_found",
   EXPIRED = "expired",
@@ -47,7 +49,7 @@ export interface UpdatePasswordRequest {
 
 /** MFA related types */
 
-export type MfaMethod = "totp" | "backup";
+export type MfaMethod = "totp" | "backup" | "passkey";
 
 export interface MfaOption {
   id: MfaMethod;
@@ -63,20 +65,27 @@ export interface TotpSetupResponse {
   secret_key: string;
 }
 
+/** `passkey` is required to change TOTP once the user has a passkey. */
 export interface TotpVerifyRequest {
   code: string;
+  passkey?: PasskeyAssertion;
+}
+
+export interface TotpDisableRequest extends PasswordRequest {
+  passkey?: PasskeyAssertion;
 }
 
 export interface BackupCodesResponse {
   backup_codes: string[];
 }
 
-export interface MfaLoginRequest {
-  method: MfaMethod;
-  code: string;
-  temp_token: string;
-}
+export type MfaLoginRequest = { temp_token: string } & (
+  | { method: Exclude<MfaMethod, "passkey">; code: string }
+  | ({ method: "passkey" } & PasskeyAssertion)
+);
 
 export interface MfaAuthenticationToken {
   temp_token: string;
+  /** Missing on backends without passkeys, where it is TOTP or a backup code. */
+  methods?: MfaMethod[];
 }

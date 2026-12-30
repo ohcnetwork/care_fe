@@ -14,8 +14,19 @@ import { userChildProps } from "@/components/Common/UserColumns";
 import { BackupCodesDialog } from "@/components/Users/BackupCodesDialog";
 import { TOTPSetupDialog } from "@/components/Users/TOTPSetupDialog";
 
-import { BackupCodesResponse, TotpSetupResponse } from "@/types/auth/auth";
+import useAuthUser from "@/hooks/useAuthUser";
+
+import {
+  BackupCodesResponse,
+  TotpDisableRequest,
+  TotpSetupResponse,
+  TotpVerifyRequest,
+} from "@/types/auth/auth";
 import authApi from "@/types/auth/authApi";
+import {
+  passkeyErrorMessage,
+  reauthenticateWithPasskey,
+} from "@/Utils/passkey";
 import mutate from "@/Utils/request/mutate";
 import { HTTPError, StructuredError } from "@/Utils/request/types";
 
@@ -30,6 +41,10 @@ interface DialogState {
 export const TwoFactorAuth = ({ userData }: userChildProps) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const authUser = useAuthUser();
+  const hasPasskey = !!authUser.passkey_enabled;
+  // `mfa_enabled` is also true for a user who only has a passkey.
+  const totpEnabled = authUser.totp_enabled ?? userData.mfa_enabled;
   const [dialogState, setDialogState] = useState<DialogState>({
     password: false,
     setup: false,
@@ -69,6 +84,15 @@ export const TwoFactorAuth = ({ userData }: userChildProps) => {
     regenerateConfirm: showRegenerateConfirm,
   } = dialogState;
 
+  const refreshUser = () => {
+    queryClient.invalidateQueries({ queryKey: ["getUserDetails"] });
+    queryClient.invalidateQueries({ queryKey: ["currentUser"] });
+  };
+
+  // A user with a passkey must also confirm a TOTP change with it.
+  const passkeyProof = async () =>
+    hasPasskey ? await reauthenticateWithPasskey() : undefined;
+
   const handleSetup = () => {
     openPasswordDialog();
   };
@@ -93,7 +117,8 @@ export const TwoFactorAuth = ({ userData }: userChildProps) => {
   });
 
   const { mutate: verifyTOTP, isPending: isVerifying } = useMutation({
-    mutationFn: mutate(authApi.totp.verify),
+    mutationFn: async (body: TotpVerifyRequest) =>
+      mutate(authApi.totp.verify)({ ...body, passkey: await passkeyProof() }),
     onSuccess: (data: BackupCodesResponse) => {
       if (data.backup_codes && Array.isArray(data.backup_codes)) {
         setBackupCodes(data.backup_codes);
@@ -101,10 +126,14 @@ export const TwoFactorAuth = ({ userData }: userChildProps) => {
         openBackupCodes();
         setVerificationError("");
         toast.success(t("two_factor_authentication_enabled"));
-        queryClient.invalidateQueries({ queryKey: ["getUserDetails"] });
+        refreshUser();
       }
     },
-    onError: (error: HTTPError) => {
+    onError: (error: Error) => {
+      if (!(error instanceof HTTPError)) {
+        setVerificationError(passkeyErrorMessage(error));
+        return;
+      }
       const errors = error.cause as StructuredError;
       const errorMessage =
         errors?.code?.[0] || t("two_factor_authentication_verify_error");
@@ -113,14 +142,19 @@ export const TwoFactorAuth = ({ userData }: userChildProps) => {
   });
 
   const { mutate: disableTOTP, isPending: isDisabling } = useMutation({
-    mutationFn: mutate(authApi.totp.disable),
+    mutationFn: async (body: TotpDisableRequest) =>
+      mutate(authApi.totp.disable)({ ...body, passkey: await passkeyProof() }),
     onSuccess: () => {
       toast.success(t("two_factor_authentication_disabled_success"));
       closeDisableDialog();
       setDisableError("");
-      queryClient.invalidateQueries({ queryKey: ["getUserDetails"] });
+      refreshUser();
     },
-    onError: (error: HTTPError) => {
+    onError: (error: Error) => {
+      if (!(error instanceof HTTPError)) {
+        setDisableError(passkeyErrorMessage(error));
+        return;
+      }
       const errors = error.cause as StructuredError;
       const errorMessage =
         errors?.password?.[0] || t("two_factor_authentication_disable_error");
@@ -149,15 +183,15 @@ export const TwoFactorAuth = ({ userData }: userChildProps) => {
 
   // Update local state when MFA status changes
   useEffect(() => {
-    if (!userData.mfa_enabled) {
-      // Close all dialogs if MFA is not enabled
+    if (!totpEnabled) {
+      // Close all dialogs if TOTP is not enabled
       closePasswordDialog();
       closeSetupDialog();
       closeRegenerateConfirm();
       closeBackupCodes();
       closeDisableDialog();
     }
-  }, [userData.mfa_enabled]);
+  }, [totpEnabled]);
 
   return (
     <>
@@ -166,10 +200,12 @@ export const TwoFactorAuth = ({ userData }: userChildProps) => {
         icon={ShieldCheck}
       >
         <div className="space-y-3">
-          {!userData.mfa_enabled ? (
+          {!totpEnabled ? (
             <>
               <p className="text-sm text-soft-foreground">
-                {t("two_factor_authentication_not_active")}
+                {hasPasskey
+                  ? t("two_factor_authentication_not_active_with_passkey")
+                  : t("two_factor_authentication_not_active")}
               </p>
               <Button
                 onClick={handleSetup}
@@ -286,7 +322,11 @@ export const TwoFactorAuth = ({ userData }: userChildProps) => {
         }}
         onSubmit={(password) => disableTOTP({ password })}
         title={t("disable_two_factor_authentication")}
-        description={t("disable_2fa_confirmation")}
+        description={
+          hasPasskey
+            ? t("disable_2fa_confirmation_with_passkey")
+            : t("disable_2fa_confirmation")
+        }
         error={disableError}
         isLoading={isDisabling}
         buttonText={t("confirm")}
