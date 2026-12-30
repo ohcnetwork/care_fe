@@ -35,7 +35,7 @@ test("records and edits processing steps until a report is started", async ({
     dialog.getByRole("textbox", {
       name: "Enter the specimen processing step details here",
     });
-  const processingUpdated = `Processing updated for ${specimen.id}`;
+  const processingUpdated = `Processing updated for ${specimen.accession_identifier}`;
 
   await test.step("Add on the collected row opens the step picker", async () => {
     await openServiceRequest(page, order);
@@ -138,4 +138,38 @@ test("records and edits processing steps until a report is started", async ({
       `${STEP} at 2000 rpm`,
     ]);
   });
+});
+
+test("a failed processing update shows the server's reason once", async ({
+  page,
+}) => {
+  const facilityId = getFacilityId();
+  const { encounterId } = await createQuestionnaireEncounter(facilityId);
+  const order = await orderLabTest(
+    facilityId,
+    encounterId,
+    LAB_TESTS.lipidPanel,
+  );
+  const { id } = await collectSpecimenViaApi(order);
+  const specimens = specimensSection(page);
+  const reason = "This specimen cannot be processed";
+  await page.route(
+    `**/api/v1/facility/${facilityId}/specimen/${id}/`,
+    (route) =>
+      route.fulfill({
+        status: 400,
+        json: { errors: [{ type: "validation_error", msg: reason }] },
+      }),
+  );
+
+  await openServiceRequest(page, order);
+  await specimens.getByRole("button", { name: "Process Specimen" }).click();
+  await page.getByRole("option", { name: STEP, exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Add Processing Step" })
+    .getByRole("button", { name: /^Add/ })
+    .click();
+
+  await expectToast(page, reason);
+  await expect(page.locator("li[data-sonner-toast]")).toHaveCount(1);
 });
