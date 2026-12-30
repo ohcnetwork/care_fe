@@ -96,10 +96,9 @@ export function createMedicationAdministrationRequest(
   };
 }
 
-export function isTimeInSlot(
-  date: Date,
-  slot: { date: Date; start: string; end: string },
-): boolean {
+type Slot = { date: Date; start: string; end: string };
+
+function slotBounds(slot: Slot) {
   const slotStartDate = new Date(slot.date);
   const [startHour] = slot.start.split(":").map(Number);
   const [endHour] = slot.end.split(":").map(Number);
@@ -108,7 +107,30 @@ export function isTimeInSlot(
   const slotEndDate = new Date(slotStartDate);
   slotEndDate.setHours(endHour, 0, 0, 0);
 
-  return date >= slotStartDate && date < slotEndDate;
+  return { start: slotStartDate.getTime(), end: slotEndDate.getTime() };
+}
+
+export function isTimeInSlot(date: Date, slot: Slot): boolean {
+  const { start, end } = slotBounds(slot);
+  return date.getTime() >= start && date.getTime() < end;
+}
+
+/** Split the history once for the whole chart. Keep API order for the
+ * group preview and the individual rows, including non-completed doses. */
+export function administrationsBySlot<
+  S extends Slot,
+  T extends Pick<MedicationAdministrationRead, "occurrence_period_start">,
+>(slots: S[], administrations: T[]) {
+  const bounds = slots.map(slotBounds);
+  const result = slots.map((slot) => ({ ...slot, administrations: [] as T[] }));
+  for (const admin of administrations) {
+    const time = new Date(admin.occurrence_period_start).getTime();
+    bounds.forEach(({ start, end }, index) => {
+      if (time >= start && time < end)
+        result[index].administrations.push(admin);
+    });
+  }
+  return result;
 }
 
 /**
@@ -219,26 +241,6 @@ export function getLatestActiveRequest(
     const latestDate = new Date(latest.authored_on || latest.created_date);
     const currentDate = new Date(current.authored_on || current.created_date);
     return currentDate > latestDate ? current : latest;
-  });
-}
-
-/**
- * Gets administrations for all medications in a group within a time slot
- */
-export function getGroupAdministrationsForTimeSlot(
-  administrations: MedicationAdministrationRead[],
-  group: GroupedMedication,
-  slotDate: Date,
-  start: string,
-  end: string,
-): MedicationAdministrationRead[] {
-  const requestIds = new Set(group.requests.map((r) => r.id));
-
-  return administrations.filter((admin) => {
-    if (!requestIds.has(admin.request)) return false;
-
-    const adminDate = new Date(admin.occurrence_period_start);
-    return isTimeInSlot(adminDate, { date: slotDate, start, end });
   });
 }
 
