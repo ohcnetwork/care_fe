@@ -37,13 +37,25 @@ export function responseMap(
   );
 }
 
-export function getResponsesAtPath(
+function responseInRow(row: QuestionnaireResponse[], questionId: string) {
+  // Match responseMap's last-entry-wins behavior for duplicate IDs.
+  for (let i = row.length - 1; i >= 0; i--) {
+    if (row[i].question_id === questionId) return row[i];
+  }
+}
+
+/** Read one answer without rebuilding the whole row for each input and note. */
+export function getResponseAtPath(
   responses: Record<string, QuestionnaireResponse>,
   path: ResponsePath,
-): Record<string, QuestionnaireResponse> {
-  let current = responses;
-  for (const { questionId, rowIndex } of path) {
-    current = responseMap(current[questionId]?.sub_results?.[rowIndex] ?? []);
+  questionId: string,
+): QuestionnaireResponse | undefined {
+  let current: QuestionnaireResponse | undefined =
+    responses[path[0]?.questionId ?? questionId];
+  for (let i = 0; i < path.length; i++) {
+    const row = current?.sub_results?.[path[i].rowIndex];
+    if (!row) return undefined;
+    current = responseInRow(row, path[i + 1]?.questionId ?? questionId);
   }
   return current;
 }

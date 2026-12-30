@@ -7,7 +7,7 @@ import { FormSkeleton } from "@/components/Common/SkeletonLoading";
 
 import { initializeStructuredResponse } from "@/components/QuestionnaireV2/fill/draft/structuredDraft";
 import {
-  getResponsesAtPath,
+  getResponseAtPath,
   useResponseScope,
 } from "@/components/QuestionnaireV2/form/engine/responseScope";
 import {
@@ -64,9 +64,11 @@ export function StructuredSlot({
   );
   const handleInitializeResponse = useCallback(
     (values: ResponseValue[]) => {
-      const current = getResponsesAtPath(store.get(responsesAtom), path)[
-        question.id
-      ];
+      const current = getResponseAtPath(
+        store.get(responsesAtom),
+        path,
+        question.id,
+      );
       if (current)
         updateResponse(initializeStructuredResponse(current, values));
     },

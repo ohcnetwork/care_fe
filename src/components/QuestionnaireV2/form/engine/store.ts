@@ -19,7 +19,7 @@ import { QuestionnaireRead } from "@/types/questionnaire/questionnaire";
 
 import { entryIsAnswered } from "./inputs/answeredEntry";
 import {
-  getResponsesAtPath,
+  getResponseAtPath,
   getScopedResponses,
   responseMap,
   sameResponsePath,
@@ -275,10 +275,10 @@ export function useQuestionResponse(questionId: string) {
   const responseAtom = useMemo(
     () =>
       atom(
-        (get) => getResponsesAtPath(get(responsesAtom), path)[questionId],
+        (get) => getResponseAtPath(get(responsesAtom), path, questionId),
         (get, set, update: Partial<QuestionnaireResponse>) => {
           const previous = get(responsesAtom);
-          const current = getResponsesAtPath(previous, path)[questionId];
+          const current = getResponseAtPath(previous, path, questionId);
           if (!current) return;
           set(
             responsesAtom,

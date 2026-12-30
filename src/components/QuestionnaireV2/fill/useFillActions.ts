@@ -35,7 +35,7 @@ import {
 
 import { entryIsAnswered } from "@/components/QuestionnaireV2/form/engine/inputs/answeredEntry";
 import {
-  getResponsesAtPath,
+  getResponseAtPath,
   getScopedResponses,
   responseMap,
   updateResponsesAtPath,
@@ -346,7 +346,7 @@ function resolveRows(
   for (const [depth, group] of groups.entries()) {
     const rowIndex = rowPath[depth] ?? 0;
     const rows =
-      getResponsesAtPath(responses, scope)[group.id]?.sub_results ?? [];
+      getResponseAtPath(responses, scope, group.id)?.sub_results ?? [];
     if (rowIndex > rows.length) {
       return {
         ok: false,
@@ -468,7 +468,7 @@ async function applySetResponse(
   );
   if (!rows.ok) return rows;
   const { responses, scope } = rows;
-  const current = getResponsesAtPath(responses, scope)[question.id];
+  const current = getResponseAtPath(responses, scope, question.id);
   if (!current) {
     // Every non-group question is seeded by `initializeResponses`, so a
     // miss means the form was swapped underneath us — writing a partial
