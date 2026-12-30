@@ -16,6 +16,7 @@ import {
   getPharmacyLocation,
   type PharmacyLocation,
 } from "tests/helper/pharmacy";
+import { guardRoute } from "tests/helper/route";
 import { getFacilityId } from "tests/support/facilityId";
 import { expect, type Locator, type Page } from "tests/test";
 
@@ -296,7 +297,7 @@ export async function retryLockedBillingWrites(
     (url) =>
       url.pathname === `/api/v1/facility/${facilityId}/invoice/` ||
       url.pathname === "/api/v1/batch_requests/",
-    async (route) => {
+    guardRoute(async (route) => {
       if (route.request().method() !== "POST") return route.fallback();
       for (let attempt = 1; ; attempt++) {
         const response = await route.fetch();
@@ -315,7 +316,7 @@ export async function retryLockedBillingWrites(
           setTimeout(resolve, 250 * attempt + Math.random() * 250),
         );
       }
-    },
+    }),
   );
 }
 

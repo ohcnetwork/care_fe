@@ -12,6 +12,7 @@ import type { TokenRead } from "@/types/tokens/token/token";
 import { isCreateLocked, retryOnCreateLock } from "tests/helper/createLock";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { ApiError, createRoleUser, type RoleUser } from "tests/helper/roleUser";
+import { guardRoute } from "tests/helper/route";
 import {
   getSlots,
   tokenUrl,
@@ -220,29 +221,32 @@ export async function createAppointmentEncounter(
  * encounter create on that refusal, as the API helpers do.
  */
 export async function retryEncounterCreateOnLock(page: Page) {
-  await page.route("**/api/v1/encounter/", async (route) => {
-    if (route.request().method() !== "POST") return route.fallback();
-    try {
-      await route.fulfill(
-        await retryOnCreateLock(async () => {
-          const response = await route.fetch();
-          const body = await response.text();
-          if (isCreateLocked(response.status(), body)) {
-            throw new ApiError(response.status(), body, body);
-          }
-          return { response, body };
-        }),
-      );
-    } catch (error) {
-      // Still refused once the retries are used up: the page gets that.
-      if (!(error instanceof ApiError)) throw error;
-      await route.fulfill({
-        status: error.status,
-        contentType: "application/json",
-        body: error.body,
-      });
-    }
-  });
+  await page.route(
+    "**/api/v1/encounter/",
+    guardRoute(async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      try {
+        await route.fulfill(
+          await retryOnCreateLock(async () => {
+            const response = await route.fetch();
+            const body = await response.text();
+            if (isCreateLocked(response.status(), body)) {
+              throw new ApiError(response.status(), body, body);
+            }
+            return { response, body };
+          }),
+        );
+      } catch (error) {
+        // Still refused once the retries are used up: the page gets that.
+        if (!(error instanceof ApiError)) throw error;
+        await route.fulfill({
+          status: error.status,
+          contentType: "application/json",
+          body: error.body,
+        });
+      }
+    }),
+  );
 }
 
 // ---------------------------------------------------------------------------

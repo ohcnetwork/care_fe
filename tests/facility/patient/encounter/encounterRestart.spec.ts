@@ -10,6 +10,7 @@ import {
   sidePanelTab,
   statusBadge,
 } from "tests/facility/patient/encounter/encounterLifecycle";
+import { guardRoute } from "tests/helper/route";
 import { expectToast } from "tests/helper/ui";
 import { expect, test } from "tests/test";
 
@@ -27,6 +28,12 @@ const createCompletedEncounter = () =>
     start: addHours(new Date(), -2),
     end: addHours(new Date(), -1),
   });
+
+// Stop route handlers before the page closes. "wait" would hang on a route a
+// handler leaves unanswered on purpose, so errors after the test are ignored.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
 
 test.describe("Restart an encounter", () => {
   test("Restart Encounter is offered only for a completed encounter", async ({
@@ -112,7 +119,7 @@ test.describe("Restart an encounter", () => {
     );
     await page.route(
       (url) => url.pathname === encounterPath,
-      async (route) => {
+      guardRoute(async (route) => {
         if (!restarted || route.request().method() !== "GET") {
           await route.fallback();
           return;
@@ -122,7 +129,7 @@ test.describe("Restart an encounter", () => {
           response,
           json: { ...(await response.json()), status: "in_progress" },
         });
-      },
+      }),
     );
 
     await openEncounter(page, encounter, "notes");

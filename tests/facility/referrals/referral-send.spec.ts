@@ -15,6 +15,7 @@ import {
   updateReferralAvailability,
 } from "tests/helper/referrals";
 import { createRoleUser } from "tests/helper/roleUser";
+import { guardRoute } from "tests/helper/route";
 import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 import { expect, test, type Locator, type Page } from "tests/test";
@@ -51,6 +52,12 @@ async function chooseDepartmentUnit(page: Page, name: string) {
     .fill(name);
   await page.getByRole("option").filter({ hasText: name }).click();
 }
+
+// Stop route handlers before the page closes. "wait" would hang on a route a
+// handler leaves unanswered on purpose, so errors after the test are ignored.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
 
 test.describe("Send a referral", () => {
   test("sends to a destination with a default care team and shows it at both ends", async ({
@@ -294,14 +301,17 @@ test.describe("Send a referral", () => {
 
     let posts = 0;
     const isReferralCreate = (url: URL) => url.pathname === "/api/v1/referral/";
-    await page.route(isReferralCreate, async (route) => {
-      if (route.request().method() !== "POST") return route.continue();
-      posts++;
-      // The backend saves the referral; only its response is lost.
-      const saved = await route.fetch();
-      expect(saved.ok(), await saved.text()).toBeTruthy();
-      await route.abort("failed");
-    });
+    await page.route(
+      isReferralCreate,
+      guardRoute(async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        posts++;
+        // The backend saves the referral; only its response is lost.
+        const saved = await route.fetch();
+        expect(saved.ok(), await saved.text()).toBeTruthy();
+        await route.abort("failed");
+      }),
+    );
     await dialog
       .getByRole("button", { name: "Send referral", exact: true })
       .click();

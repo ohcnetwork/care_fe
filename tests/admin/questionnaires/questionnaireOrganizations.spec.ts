@@ -47,6 +47,11 @@ test.describe("Questionnaire v2 organizations field", () => {
 
     await test.step("Add the Health Department role organization", async () => {
       await page.getByRole("button", { name: "Search Organizations" }).click();
+      // Other specs create role organizations, which can push this fixture
+      // off the unfiltered first page: search for it by name.
+      await page
+        .getByPlaceholder("Search Organizations")
+        .fill("Health Department");
       await page.getByRole("option", { name: "Health Department" }).click();
       await expect(chip).toBeVisible();
       expect(writes).toHaveLength(0);

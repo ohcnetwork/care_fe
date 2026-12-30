@@ -4,10 +4,17 @@ import {
   questionBlock,
 } from "tests/helper/questionnaireV2";
 import { createReferralFixture } from "tests/helper/referrals";
+import { guardRoute } from "tests/helper/route";
 import { expectAndDismissToast } from "tests/helper/ui";
 import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
+
+// Stop route handlers before the page closes. "wait" would hang on a route a
+// handler leaves unanswered on purpose, so errors after the test are ignored.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
 
 test("coordinates a referral with persisted status, team, response, and conversation", async ({
   page,
@@ -261,21 +268,24 @@ test("coordinates a referral with persisted status, team, response, and conversa
       `/api/v1/referral/${fixture.referralId}/questionnaire_responses/`;
     let responsePosts = 0;
     let savedResponseId: string;
-    await page.route(responseUrl, async (route) => {
-      if (route.request().method() === "POST") {
-        responsePosts++;
-        if (responsePosts === 1) {
-          // Let the real backend save the reply, then lose only its network
-          // response. Recovery must read that saved reply, never resubmit it.
-          const saved = await route.fetch();
-          expect(saved.ok(), await saved.text()).toBeTruthy();
-          savedResponseId = (await saved.json()).id;
-          await route.abort("failed");
-          return;
+    await page.route(
+      responseUrl,
+      guardRoute(async (route) => {
+        if (route.request().method() === "POST") {
+          responsePosts++;
+          if (responsePosts === 1) {
+            // Let the real backend save the reply, then lose only its network
+            // response. Recovery must read that saved reply, never resubmit it.
+            const saved = await route.fetch();
+            expect(saved.ok(), await saved.text()).toBeTruthy();
+            savedResponseId = (await saved.json()).id;
+            await route.abort("failed");
+            return;
+          }
         }
-      }
-      await route.continue();
-    });
+        await route.continue();
+      }),
+    );
     let interruptedCompletion = false;
     await page.route(referralUrl, async (route) => {
       if (
