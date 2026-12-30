@@ -75,10 +75,7 @@ export const DispenseButton = ({
       onOpenChange={setOpen}
       patientId={selectedEncounter.patient.id}
       encounterId={selectedEncounter.id}
-      onDispenseComplete={(chargeItems) => {
-        setOpen(false);
-        invoice(chargeItems);
-      }}
+      onDispenseComplete={(chargeItems) => invoice(chargeItems)}
       onCreateInvoice={(chargeItems) => invoice(chargeItems, true)}
       isCreatingInvoice={isIssuingInvoice}
     />

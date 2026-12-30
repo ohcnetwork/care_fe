@@ -473,7 +473,7 @@ test.describe("Dispense from an encounter", () => {
     expect(await stockOf(medicine)).toBe(3);
   });
 
-  test("a category lists its items without typing, and All goes back to the search", async ({
+  test("a category lists its items without typing, and clearing it goes back to the search", async ({
     page,
     request,
   }) => {
@@ -492,24 +492,28 @@ test.describe("Dispense from an encounter", () => {
     const panel = await openDispenseHistory(page);
     const drawer = await openDrawer(page, panel, dispensary);
     await drawer.getByRole("combobox", { name: "Add Item" }).click();
-    const filter = page.getByRole("group", { name: "Filter by category" });
-    await expect(filter.getByRole("button", { name: "All" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    // The field-end button opens the categories, listed as options.
+    const pickCategory = async () => {
+      await drawer
+        .getByRole("button", { name: "Filter by category", exact: true })
+        .click();
+      await page
+        .getByRole("option", { name: category.title, exact: true })
+        .click();
+    };
 
-    await filter.getByRole("button", { name: category.title }).click();
+    await pickCategory();
     const option = page.getByRole("option", {
       name: inCategory.productKnowledge.name,
     });
     await expect(option).toContainText("2 available");
 
-    await filter.getByRole("button", { name: "All" }).click();
+    await drawer.getByRole("button", { name: "Clear all filters" }).click();
     // The category's results go; the item may still be in Recently Used,
     // which other tests share in this facility.
     await expect(page.getByRole("listbox")).not.toContainText(category.title);
 
-    await filter.getByRole("button", { name: category.title }).click();
+    await pickCategory();
     await option.click();
     await expect(
       drawer

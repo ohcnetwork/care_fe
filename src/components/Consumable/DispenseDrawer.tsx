@@ -78,7 +78,8 @@ interface Props {
   /** Skips choosing a location. Without it, the drawer uses the last one
    *  used (or the user's only one), else asks first. */
   initialLocation?: LocationRead;
-  /** With auto-invoicing on, called instead of showing the summary. */
+  /** With auto-invoicing on, called instead of showing the summary; the
+   *  drawer then closes itself. */
   onDispenseComplete?: (chargeItems: ChargeItemRead[]) => void;
   /** The summary's "Create invoice". */
   onCreateInvoice?: (chargeItems: ChargeItemRead[]) => void;
@@ -111,6 +112,12 @@ export default function DispenseDrawer({
   const [alternateIdentifier, setAlternateIdentifier] = useState(() =>
     generateAlternateIdentifier(encounterId),
   );
+  // Each opening gets a new identifier, so it also tells sessions apart: a
+  // dispense finishing after a reopen must not touch the new session.
+  const sessionRef = useRef(alternateIdentifier);
+  useEffect(() => {
+    sessionRef.current = alternateIdentifier;
+  }, [alternateIdentifier]);
   const [chosenLocation, setChosenLocation] = useState(initialLocation);
   const [items, setItems] = useState<DispenseItem[]>([]);
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
@@ -226,44 +233,56 @@ export default function DispenseDrawer({
       })({ status }),
   });
 
-  const { mutate: dispense, isPending } = useBatchRequest({
-    onSuccess: (response) => {
-      if (!location) return;
-      queryClient.invalidateQueries({ queryKey: ["inventory", location.id] });
-      queryClient.invalidateQueries({ queryKey: ["medication_dispense"] });
+  const { mutate: dispense, isPending } = useBatchRequest({});
 
-      const chargeItems = extractChargeItemsFromBatchResponse(
-        response as ChargeItemBatchResponse,
-      );
-      const dispenseOrder = extractDispenseOrderFromBatchResponse(
-        response as DispenseOrderBatchResponse,
-      );
-      if (dispenseOrder) {
-        updateDispenseOrder({
-          dispenseOrderId: dispenseOrder.id,
-          status: DispenseOrderStatus.completed,
-        });
-      }
-      remember(location);
-
-      if (
-        careConfig.enableAutoInvoiceAfterDispense &&
-        chargeItems.length > 0 &&
-        onDispenseComplete
-      ) {
-        onDispenseComplete(chargeItems);
-        return;
-      }
-      setSummary({
-        count: items.length,
-        total,
-        location,
-        dispenseOrderId: dispenseOrder?.id,
-        chargeItems,
-      });
-      setItems([]);
+  /** Completes a dispense from what was submitted, not the live draft. */
+  const completeDispense = (
+    response: unknown,
+    submitted: {
+      session: string;
+      location: LocationRead;
+      count: number;
+      total?: string;
     },
-  });
+  ) => {
+    const { location } = submitted;
+    queryClient.invalidateQueries({ queryKey: ["inventory", location.id] });
+    queryClient.invalidateQueries({ queryKey: ["medication_dispense"] });
+
+    const chargeItems = extractChargeItemsFromBatchResponse(
+      response as ChargeItemBatchResponse,
+    );
+    const dispenseOrder = extractDispenseOrderFromBatchResponse(
+      response as DispenseOrderBatchResponse,
+    );
+    if (dispenseOrder) {
+      updateDispenseOrder({
+        dispenseOrderId: dispenseOrder.id,
+        status: DispenseOrderStatus.completed,
+      });
+    }
+    remember(location);
+
+    const current = submitted.session === sessionRef.current;
+    if (
+      careConfig.enableAutoInvoiceAfterDispense &&
+      chargeItems.length > 0 &&
+      onDispenseComplete
+    ) {
+      onDispenseComplete(chargeItems);
+      if (current) onOpenChange(false);
+      return;
+    }
+    if (!current) return;
+    setSummary({
+      count: submitted.count,
+      total: submitted.total,
+      location,
+      dispenseOrderId: dispenseOrder?.id,
+      chargeItems,
+    });
+    setItems([]);
+  };
 
   const handleDispense = () => {
     if (!location || !valid) return;
@@ -290,7 +309,15 @@ export default function DispenseDrawer({
           },
         })),
       );
-    dispense(requests);
+    const submitted = {
+      session: alternateIdentifier,
+      location,
+      count: items.length,
+      total,
+    };
+    dispense(requests, {
+      onSuccess: (response) => completeDispense(response, submitted),
+    });
   };
 
   // Closing with items in the dispense asks first.
@@ -303,6 +330,7 @@ export default function DispenseDrawer({
   };
 
   const handleLocationPickerOpenChange = (next: boolean) => {
+    if (next && isPending) return;
     if (next && items.length > 0) {
       setSwitchWarningOpen(true);
       return;
@@ -428,27 +456,30 @@ export default function DispenseDrawer({
                   </p>
                 )}
                 {items.length > 0 && (
-                  <DispenseItemList
-                    rows={rows}
-                    highlightKey={highlightKey}
-                    focusKey={focusKey}
-                    onFocused={clearFocusKey}
-                    onQuantityEnter={() =>
-                      searchRef.current?.focus({ preventScroll: true })
-                    }
-                    onChange={(key, patch) =>
-                      setItems((current) =>
-                        current.map((item) =>
-                          item.key === key ? { ...item, ...patch } : item,
-                        ),
-                      )
-                    }
-                    onRemove={(key) =>
-                      setItems((current) =>
-                        current.filter((item) => item.key !== key),
-                      )
-                    }
-                  />
+                  // The submitted dispense owns the draft until it completes.
+                  <div inert={isPending} className="contents">
+                    <DispenseItemList
+                      rows={rows}
+                      highlightKey={highlightKey}
+                      focusKey={focusKey}
+                      onFocused={clearFocusKey}
+                      onQuantityEnter={() =>
+                        searchRef.current?.focus({ preventScroll: true })
+                      }
+                      onChange={(key, patch) =>
+                        setItems((current) =>
+                          current.map((item) =>
+                            item.key === key ? { ...item, ...patch } : item,
+                          ),
+                        )
+                      }
+                      onRemove={(key) =>
+                        setItems((current) =>
+                          current.filter((item) => item.key !== key),
+                        )
+                      }
+                    />
+                  </div>
                 )}
                 {!isMobile && (
                   <DispenseItemSearch

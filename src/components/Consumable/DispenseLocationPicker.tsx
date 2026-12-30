@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Command as CommandPrimitive } from "cmdk";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -157,6 +157,22 @@ export function DispenseLocationList({
   const backName = trail.at(-2)?.name ?? t("my_locations");
   const id = useId();
 
+  // A stored recent may since be deleted, retired or out of reach: offer
+  // only those the API still returns as active.
+  const recentChecks = useQueries({
+    queries: recents.map(({ id }) => ({
+      queryKey: ["location", facilityId, id],
+      queryFn: query(locationApi.get, {
+        pathParams: { facility_id: facilityId, id },
+        silent: true,
+      }),
+      retry: false,
+    })),
+  });
+  const liveRecents = recents.filter(
+    (_, index) => recentChecks[index]?.data?.status === "active",
+  );
+
   // Pages of 50, the next loaded as the list scrolls to its end.
   const {
     data,
@@ -179,7 +195,7 @@ export function DispenseLocationList({
   });
 
   const atTop = !search && !parent;
-  const recentIds = new Set(atTop ? recents.map(({ id }) => id) : []);
+  const recentIds = new Set(atTop ? liveRecents.map(({ id }) => id) : []);
   const locations = (data?.results ?? []).filter(
     ({ id }) => !recentIds.has(id),
   );
@@ -349,10 +365,10 @@ export function DispenseLocationList({
             </p>
           </CommandEmpty>
         )}
-        {atTop && recents.length > 0 && (
+        {atTop && liveRecents.length > 0 && (
           <CommandGroup className={groupClassName}>
             <div className={popoverListLabel}>{t("recent")}</div>
-            {recents.map((location) =>
+            {liveRecents.map((location) =>
               row(location, { showPath: true, pickOnly: true }),
             )}
           </CommandGroup>

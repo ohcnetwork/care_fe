@@ -70,13 +70,15 @@ const lot = {
 
 const page = (results: unknown[]) => ({ count: results.length, results });
 
-async function serve(browser: Page) {
+/** Answers the API; a dispense waits for `holdDispense` when given. */
+async function serve(browser: Page, holdDispense?: Promise<void>) {
   const counts = { batchRequests: 0 };
-  await browser.route("**/api/v1/**", (route) => {
+  await browser.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const { pathname } = new URL(request.url());
     if (pathname.endsWith("/batch_requests/")) {
       counts.batchRequests++;
+      await holdDispense;
       return route.fulfill({
         json: {
           results: [
@@ -144,6 +146,39 @@ test("a dispense completes once when the recent location can't be saved", async 
   ).toHaveCount(0);
   expect(counts.batchRequests).toBe(1);
   expect(pageErrors).toEqual([]);
+});
+
+test("the draft can't change while its dispense is in flight", async ({
+  page: browser,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await serve(browser, held);
+  await browser.goto(`http://localhost${BASE}index.html`);
+
+  await browser
+    .getByRole("option", { name: /Paracetamol 500mg/ })
+    .first()
+    .click();
+  const quantity = browser.getByRole("spinbutton", { name: "Quantity" });
+  await expect(quantity).toHaveValue("1");
+  await browser.getByRole("button", { name: "Dispense 1 item" }).click();
+  await expect(
+    browser.getByRole("button", { name: "Dispense 1 item" }),
+  ).toBeDisabled();
+
+  // The submitted rows take no input, and the location stays.
+  await quantity.focus();
+  await browser.keyboard.type("5");
+  await expect(quantity).toHaveValue("1");
+  await browser.getByRole("button", { name: /^From:/ }).click();
+  await expect(browser.getByPlaceholder("Search locations")).toHaveCount(0);
+
+  release();
+  await expect(browser.getByRole("button", { name: "Done" })).toBeVisible();
+  await expect(browser.getByRole("status")).toContainText(
+    "1 item · Main Pharmacy",
+  );
 });
 
 test.describe("on a phone", () => {
