@@ -82,6 +82,9 @@ test.describe("Activity definition requirements", () => {
 
     await test.step("Create New opens the specimen form in a panel", async () => {
       await section.getByRole("combobox").click();
+      // Ensure a list item is rendered behind the sheet so pressing Enter
+      // inside the sheet would select it if keydown leaked into Command.
+      await expect(openPicker(page).getByRole("option").first()).toBeVisible();
       await page.getByRole("button", { name: "Create New" }).click();
       const panel = page.getByRole("dialog").filter({
         has: page.getByRole("heading", {
@@ -92,9 +95,13 @@ test.describe("Activity definition requirements", () => {
         panel.getByRole("heading", { name: "Create Specimen Definition" }),
       ).toBeVisible();
       await panel.getByRole("textbox", { name: "Title *" }).fill(specimenTitle);
-      await panel
-        .getByRole("textbox", { name: "Description *" })
-        .fill(faker.lorem.sentence());
+      const description = panel.getByRole("textbox", {
+        name: "Description *",
+      });
+      await description.fill("First line");
+      await description.press("Enter");
+      await description.pressSequentially("Second line");
+      await expect(description).toHaveValue("First line\nSecond line");
       await panel.getByRole("combobox", { name: "Type Collected *" }).click();
       await page.getByRole("option", { name: "Abscess", exact: true }).click();
       await panel.getByRole("button", { name: /save/i }).click();
