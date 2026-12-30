@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { addDays, differenceInDays } from "date-fns";
 import { TFunction } from "i18next";
 import { Check as CheckIcon, FilterIcon, InfoIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -610,6 +610,7 @@ function AppointmentColumn(props: {
   });
 
   const appointments = appointmentsData?.results ?? [];
+  const displayDay = appointmentDisplayDay();
 
   const toggleStatus = (status: AppointmentStatus) => {
     setSelectedStatuses((prev) =>
@@ -734,6 +735,12 @@ function AppointmentColumn(props: {
                 >
                   <AppointmentCard
                     appointment={appointment}
+                    // Relative tag labels must refresh on every poll.
+                    displayDay={
+                      appointment.tags.some((tag) => tag.expiry)
+                        ? new Date()
+                        : displayDay
+                    }
                     showStatus={props.statusGroup.statuses.length > 1}
                     showPractitioner={props.resourceIds.length > 1}
                   />
@@ -762,7 +769,15 @@ function OfficialIdentifiers({ patient }: { patient: PatientRead }) {
   ));
 }
 
-function AppointmentCard({
+// Patient ages and local slot labels can change even when the server returns
+// the same rows. Refresh them on the next render after midnight or a zone change.
+function appointmentDisplayDay() {
+  return (
+    new Date().toDateString() + Intl.DateTimeFormat().resolvedOptions().timeZone
+  );
+}
+
+const AppointmentCard = memo(function AppointmentCard({
   appointment,
   showStatus,
   showPractitioner,
@@ -770,6 +785,7 @@ function AppointmentCard({
   appointment: AppointmentRead;
   showStatus: boolean;
   showPractitioner: boolean;
+  displayDay: string | Date;
 }) {
   const { patient } = appointment;
   const { t } = useTranslation();
@@ -839,7 +855,7 @@ function AppointmentCard({
         )}
     </div>
   );
-}
+});
 
 function AppointmentRow(props: {
   page?: number;
@@ -908,6 +924,7 @@ function AppointmentRow(props: {
   });
 
   const appointments = data?.results ?? [];
+  const displayDay = appointmentDisplayDay();
 
   return (
     <div className="overflow-x-auto">
@@ -994,7 +1011,10 @@ function AppointmentRow(props: {
                     })
                   }
                 >
-                  <AppointmentRowItem appointment={appointment} />
+                  <AppointmentRowItem
+                    appointment={appointment}
+                    displayDay={displayDay}
+                  />
                 </TableRow>
               ))}
             </TableBody>
@@ -1006,7 +1026,12 @@ function AppointmentRow(props: {
   );
 }
 
-function AppointmentRowItem({ appointment }: { appointment: AppointmentRead }) {
+const AppointmentRowItem = memo(function AppointmentRowItem({
+  appointment,
+}: {
+  appointment: AppointmentRead;
+  displayDay: string;
+}) {
   const { patient } = appointment;
   const { t } = useTranslation();
 
@@ -1049,4 +1074,4 @@ function AppointmentRowItem({ appointment }: { appointment: AppointmentRead }) {
       </TableCell>
     </>
   );
-}
+});
