@@ -27,8 +27,8 @@ import mutate from "@/Utils/request/mutate";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { BadgeInfo } from "lucide-react";
+import { memo } from "react";
 import { useTranslation } from "react-i18next";
-import { Fragment } from "react/jsx-runtime";
 import { toast } from "sonner";
 
 const EDITABLE_STATUSES: MedicationDispenseStatus[] = [
@@ -123,140 +123,157 @@ function DispenseItemsTable({
         </div>
       )}
 
-      {dispenses.map((dispense) => {
-        const instructions = dispense.dosage_instruction ?? [];
-        const batchNumber = dispense.item.product.batch?.lot_number;
-        const expiryDate = dispense.item.product.expiration_date;
-
-        const isCancelled = MEDICATION_DISPENSE_CANCELLED_STATUSES.includes(
-          dispense.status,
-        );
-
-        return (
-          <Fragment key={dispense.id}>
-            {/* Medicine */}
-            <div
-              className={cn(
-                "bg-white flex flex-col justify-center py-2 px-3 col-start-1",
-                isCancelled && "text-red-500 line-through decoration-1",
-              )}
-            >
-              <div className="flex items-center gap-1.5">
-                <span className="text-gray-900 font-semibold wrap-anywhere">
-                  {dispense.item.product.product_knowledge.name}
-                </span>
-                <DispenseInfoPopover
-                  dispense={dispense}
-                  trigger={
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      type="button"
-                      className="size-6 text-gray-500"
-                      title={t("dispense_details")}
-                    >
-                      <BadgeInfo className="size-4" />
-                    </Button>
-                  }
-                />
-              </div>
-              <div className="flex gap-2">
-                <span
-                  className={cn(
-                    "text-sm text-gray-700",
-                    !batchNumber && "hidden",
-                  )}
-                >
-                  <span>{t("batch")}: </span>
-                  <span className="font-medium text-gray-900">
-                    {batchNumber}
-                  </span>
-                </span>
-                <span
-                  className={cn(
-                    "text-sm text-gray-700",
-                    !expiryDate && "hidden",
-                  )}
-                >
-                  <span>{t("expiry_abbreviated")}: </span>
-                  {expiryDate && (
-                    <span className="font-medium text-gray-900">
-                      {format(new Date(expiryDate), "dd/MM/yyyy")}
-                    </span>
-                  )}
-                </span>
-              </div>
-            </div>
-
-            {/* Instructions */}
-            <div className="bg-white flex flex-col justify-center py-2 px-3 col-start-2">
-              <DosageInstructionList
-                instructions={instructions}
-                gap="sm"
-                itemClassName="text-sm font-medium text-gray-950 flex items-center gap-1 capitalize"
-                renderItem={(di) => {
-                  const rest = [formatFrequency(di), formatDuration(di)]
-                    .filter(Boolean)
-                    .join(" × ");
-                  return (
-                    <>
-                      <FormattedDosage instruction={di} fallback="-" />
-                      {rest && <span> × {rest}</span>}
-                    </>
-                  );
-                }}
-              />
-            </div>
-
-            {/* Quantity */}
-            <div className="bg-white flex flex-col justify-center py-2 px-3 col-start-3">
-              <span className="text-gray-900 font-medium">
-                {dispense.quantity ? roundWhole(dispense.quantity) : "-"}
-              </span>
-            </div>
-
-            {/* Status */}
-            <div
-              className={cn(
-                "bg-white flex flex-col justify-center py-2 px-3 col-start-4",
-                !readOnly && "xl:min-w-48",
-              )}
-            >
-              {readOnly ? (
-                <Badge
-                  variant={MEDICATION_DISPENSE_STATUS_COLORS[dispense.status]}
-                  className="self-start"
-                >
-                  {t(dispense.status)}
-                </Badge>
-              ) : (
-                <DispenseStatusSelect
-                  dispense={dispense}
-                  disabled={orderClosed}
-                />
-              )}
-            </div>
-
-            {/* Actions */}
-            {edit && (
-              <div className="bg-white flex items-center justify-center py-2 px-3 col-start-5">
-                {canEditDispense(dispense) && (
-                  <EditDispenseSheet
-                    facilityId={edit.facilityId}
-                    locationId={edit.locationId}
-                    draftInvoiceId={edit.draftInvoiceId}
-                    dispense={dispense}
-                  />
-                )}
-              </div>
-            )}
-          </Fragment>
-        );
-      })}
+      {dispenses.map((dispense) => (
+        <DispenseRow
+          key={dispense.id}
+          dispense={dispense}
+          expiryLabel={
+            dispense.item.product.expiration_date
+              ? format(
+                  new Date(dispense.item.product.expiration_date),
+                  "dd/MM/yyyy",
+                )
+              : ""
+          }
+          edit={edit}
+          orderClosed={orderClosed}
+          readOnly={readOnly}
+        />
+      ))}
     </div>
   );
 }
 
+const DispenseRow = memo(function DispenseRow({
+  dispense,
+  expiryLabel,
+  edit,
+  orderClosed,
+  readOnly,
+}: {
+  dispense: MedicationDispenseRead;
+  expiryLabel: string;
+  edit?: DispenseEditContext;
+  orderClosed?: boolean;
+  readOnly?: boolean;
+}) {
+  const { t } = useTranslation();
+  const instructions = dispense.dosage_instruction ?? [];
+  const batchNumber = dispense.item.product.batch?.lot_number;
+  const expiryDate = dispense.item.product.expiration_date;
+
+  const isCancelled = MEDICATION_DISPENSE_CANCELLED_STATUSES.includes(
+    dispense.status,
+  );
+
+  return (
+    <>
+      {/* Medicine */}
+      <div
+        className={cn(
+          "bg-white flex flex-col justify-center py-2 px-3 col-start-1",
+          isCancelled && "text-red-500 line-through decoration-1",
+        )}
+      >
+        <div className="flex items-center gap-1.5">
+          <span className="text-gray-900 font-semibold wrap-anywhere">
+            {dispense.item.product.product_knowledge.name}
+          </span>
+          <DispenseInfoPopover
+            dispense={dispense}
+            trigger={
+              <Button
+                variant="ghost"
+                size="icon"
+                type="button"
+                className="size-6 text-gray-500"
+                title={t("dispense_details")}
+              >
+                <BadgeInfo className="size-4" />
+              </Button>
+            }
+          />
+        </div>
+        <div className="flex gap-2">
+          <span
+            className={cn("text-sm text-gray-700", !batchNumber && "hidden")}
+          >
+            <span>{t("batch")}: </span>
+            <span className="font-medium text-gray-900">{batchNumber}</span>
+          </span>
+          <span
+            className={cn("text-sm text-gray-700", !expiryDate && "hidden")}
+          >
+            <span>{t("expiry_abbreviated")}: </span>
+            {expiryDate && (
+              <span className="font-medium text-gray-900">{expiryLabel}</span>
+            )}
+          </span>
+        </div>
+      </div>
+
+      {/* Instructions */}
+      <div className="bg-white flex flex-col justify-center py-2 px-3 col-start-2">
+        <DosageInstructionList
+          instructions={instructions}
+          gap="sm"
+          itemClassName="text-sm font-medium text-gray-950 flex items-center gap-1 capitalize"
+          renderItem={(di) => {
+            const rest = [formatFrequency(di), formatDuration(di)]
+              .filter(Boolean)
+              .join(" × ");
+            return (
+              <>
+                <FormattedDosage instruction={di} fallback="-" />
+                {rest && <span> × {rest}</span>}
+              </>
+            );
+          }}
+        />
+      </div>
+
+      {/* Quantity */}
+      <div className="bg-white flex flex-col justify-center py-2 px-3 col-start-3">
+        <span className="text-gray-900 font-medium">
+          {dispense.quantity ? roundWhole(dispense.quantity) : "-"}
+        </span>
+      </div>
+
+      {/* Status */}
+      <div
+        className={cn(
+          "bg-white flex flex-col justify-center py-2 px-3 col-start-4",
+          !readOnly && "xl:min-w-48",
+        )}
+      >
+        {readOnly ? (
+          <Badge
+            variant={MEDICATION_DISPENSE_STATUS_COLORS[dispense.status]}
+            className="self-start"
+          >
+            {t(dispense.status)}
+          </Badge>
+        ) : (
+          <DispenseStatusSelect dispense={dispense} disabled={orderClosed} />
+        )}
+      </div>
+
+      {/* Actions */}
+      {edit && (
+        <div className="bg-white flex items-center justify-center py-2 px-3 col-start-5">
+          {canEditDispense(dispense) && (
+            <EditDispenseSheet
+              facilityId={edit.facilityId}
+              locationId={edit.locationId}
+              draftInvoiceId={edit.draftInvoiceId}
+              dispense={dispense}
+            />
+          )}
+        </div>
+      )}
+    </>
+  );
+});
 const DispenseStatusSelect = ({
   dispense,
   disabled,
