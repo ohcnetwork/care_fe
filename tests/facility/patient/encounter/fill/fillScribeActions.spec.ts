@@ -23,7 +23,9 @@ import { initReactI18next } from "react-i18next";
 import { QuestionnaireFormProvider } from "@/components/QuestionnaireV2/form/FormContext";
 import { QuestionBlock } from "@/components/QuestionnaireV2/form/QuestionBlock";
 import { useFillActions } from "@/components/QuestionnaireV2/fill/useFillActions";
-import { responsesAtom } from "@/components/QuestionnaireV2/form/engine/store";
+import { collectStructuredErrors } from "@/components/QuestionnaireV2/fill/submit/validateStructured";
+import { responsesAtom, structuredRenderFailedAtom } from "@/components/QuestionnaireV2/form/engine/store";
+import { AuthUserContext } from "@/hooks/useAuthUser";
 import { setRouter } from "@/lib/router/routerRef";
 
 await i18n.use(initReactI18next).init({
@@ -38,7 +40,9 @@ const questions = [
   { id: "diagnosis", link_id: "diagnosis", text: "Diagnoses", type: "structured", structured_type: "diagnosis" },
   { id: "symptom", link_id: "symptom", text: "Symptoms", type: "structured", structured_type: "symptom" },
   { id: "allergy_intolerance", link_id: "allergy_intolerance", text: "Allergies", type: "structured", structured_type: "allergy_intolerance" },
+  { id: "medication_request", link_id: "medication_request", text: "Medications", type: "structured", structured_type: "medication_request" },
 ];
+const user = { id: "scribe-user", username: "scribe-user", first_name: "Scribe", last_name: "User" };
 const questionnaire = { id: "scribe", slug: "scribe", title: "Scribe integration", version: "1", status: "active", subject_type: "encounter", questions };
 const forms = [{ key: "scribe", isPrimary: true, questionnaire }];
 function Form() {
@@ -50,6 +54,7 @@ function Form() {
       invoke: (input) => actions.invoke("questionnaire.response.set", input),
       list: () => actions.invoke("questionnaire.forms.list", {}),
       responses: () => store.get(responsesAtom),
+      submitErrors: () => collectStructuredErrors(questionnaire, store.get(responsesAtom), subject, store.get(structuredRenderFailedAtom), i18n.t),
     };
   }, [actions.invoke, store]);
   return <main>{questions.map((question, index) => <QuestionBlock key={question.id} question={question} index={index} siblingCount={questions.length} parentId={null} depth={0} />)}</main>;
@@ -62,7 +67,9 @@ const router = createRouter({
 setRouter(router);
 createRoot(document.getElementById("root")).render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <QuestionnaireFormProvider questionnaire={questionnaire} subject={subject} mode="fill"><RouterProvider router={router} /></QuestionnaireFormProvider>
+    <AuthUserContext.Provider value={{ user }}>
+      <QuestionnaireFormProvider questionnaire={questionnaire} subject={subject} mode="fill"><RouterProvider router={router} /></QuestionnaireFormProvider>
+    </AuthUserContext.Provider>
   </QueryClientProvider>
 );
 `;
@@ -87,6 +94,7 @@ interface HarnessWindow extends Window {
       string,
       { values: { type: string; value: unknown }[] }
     >;
+    submitErrors: () => { question_id: string; field_key?: string }[];
   };
 }
 
@@ -119,6 +127,35 @@ async function setAnswer(page: Page, linkId: string, values: unknown[]) {
   return page.evaluate(
     (input) => (window as HarnessWindow).fillActionHarness.invoke(input),
     { link_id: linkId, values },
+  );
+}
+
+const tablet = { code: "{tbl}", system: "test", display: "Tablet" };
+
+function medicationRow(
+  instruction: Record<string, unknown> = {},
+  row: Record<string, unknown> = {},
+) {
+  return {
+    medication: { code: "scribe-med", system: "test", display: "Scribe med" },
+    status: "active",
+    intent: "order",
+    category: "outpatient",
+    priority: "routine",
+    do_not_perform: false,
+    authored_on: "2026-09-08T00:00:00Z",
+    requester: { id: "scribe-user", username: "scribe-user" },
+    dosage_instruction: [{ as_needed_boolean: false, ...instruction }],
+    ...row,
+  };
+}
+
+async function getSubmitErrorFields(page: Page) {
+  return page.evaluate(() =>
+    (window as HarnessWindow).fillActionHarness
+      .submitErrors()
+      .filter((error) => error.question_id === "medication_request")
+      .map((error) => error.field_key),
   );
 }
 
@@ -254,6 +291,116 @@ for (const timezoneId of ["America/Los_Angeles", "Asia/Kolkata"]) {
     });
   });
 }
+
+const omittedDoses: Record<string, Record<string, unknown>> = {
+  "no dose": {},
+  "an empty dose": { dose_and_rate: {} },
+  "an empty dose quantity": {
+    dose_and_rate: { type: "ordered", dose_quantity: {} },
+  },
+  "an empty dose range": {
+    dose_and_rate: { type: "calculated", dose_range: { low: {}, high: {} } },
+  },
+};
+
+for (const [name, instruction] of Object.entries(omittedDoses)) {
+  test(`Scribe medication with ${name} is filled for the prescriber to complete`, async ({
+    page,
+  }) => {
+    // Only the narrow layout has the collapsed card that formats the dose.
+    await page.setViewportSize({ width: 390, height: 900 });
+    const block = page.locator('[data-question-id="medication_request"]');
+
+    await test.step("Fill the medication and render its collapsed card", async () => {
+      expect(
+        await setAnswer(page, "medication_request", [
+          medicationRow(instruction),
+        ]),
+      ).toEqual({ ok: true });
+      await expect(
+        block.getByText("Scribe med", { exact: true }),
+      ).toBeVisible();
+    });
+
+    await test.step("Open the card to an editable dose", async () => {
+      await block.getByText("Scribe med", { exact: true }).click();
+      await expect(
+        block.getByPlaceholder("Enter a number").first(),
+      ).toBeEditable();
+    });
+
+    await test.step("Block submission until dose and frequency are complete", async () => {
+      expect(await getSubmitErrorFields(page)).toEqual([
+        "dosage_instruction[0].dose",
+        "dosage_instruction[0].frequency",
+      ]);
+      expect(
+        await setAnswer(page, "medication_request", [
+          medicationRow({
+            text: "1-0-1",
+            dose_and_rate: {
+              type: "ordered",
+              dose_quantity: { value: "1", unit: tablet },
+            },
+          }),
+        ]),
+      ).toEqual({ ok: true });
+      expect(await getSubmitErrorFields(page)).toEqual([]);
+    });
+  });
+}
+
+test("Scribe medication with an invalid dose is rejected without replacing the answer", async ({
+  page,
+}) => {
+  const quantity = { value: "1", unit: tablet };
+  const invalidDoses: Record<string, unknown> = {
+    "quantity without a value": { dose_quantity: { unit: tablet } },
+    "quantity without a unit": { dose_quantity: { value: "1" } },
+    "zero quantity": { dose_quantity: { value: "0", unit: tablet } },
+    "text quantity": { dose_quantity: "500 mg" },
+    "range without a low": { dose_range: { high: quantity } },
+    "quantity and range together": {
+      dose_quantity: quantity,
+      dose_range: { low: quantity, high: quantity },
+    },
+    "misplaced value": quantity,
+  };
+
+  expect(
+    await setAnswer(page, "medication_request", [
+      medicationRow({ dose_and_rate: { dose_quantity: quantity } }),
+    ]),
+  ).toEqual({ ok: true });
+  const before = await getClinicalRows(page, "medication_request");
+
+  for (const [name, dose] of Object.entries(invalidDoses)) {
+    await test.step(`Reject a ${name}`, async () => {
+      expect(
+        (
+          await setAnswer(page, "medication_request", [
+            medicationRow({ dose_and_rate: dose }),
+          ])
+        ).ok,
+      ).toBe(false);
+      expect(await getClinicalRows(page, "medication_request")).toEqual(before);
+    });
+  }
+
+  await test.step("Reject a partial dose on a record entered in error", async () => {
+    expect(
+      (
+        await setAnswer(page, "medication_request", [
+          medicationRow(
+            { dose_and_rate: { dose_quantity: { unit: tablet } } },
+            { status: "entered_in_error" },
+          ),
+        ])
+      ).ok,
+    ).toBe(false);
+    expect(await getClinicalRows(page, "medication_request")).toEqual(before);
+  });
+});
 
 for (const type of clinicalTypes) {
   test(`Scribe ${type} rows append and update without replacing other answers`, async ({
