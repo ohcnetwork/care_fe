@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type Dispatch, type SetStateAction, useMemo, useState } from "react";
 
 import { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
 import { ObservationStatus } from "@/types/emr/observation/observation";
@@ -27,21 +27,66 @@ export function useDiagnosticReportDraft(
     ObservationDefinitionRead[]
   >([]);
   const [conclusionDraft, setConclusion] = useState<string | undefined>();
-  const observations = observationDraft ?? getReportObservations(fullReport);
+  const savedObservations = useMemo(
+    () => getReportObservations(fullReport),
+    [fullReport],
+  );
+  const observations = observationDraft ?? savedObservations;
   const conclusion = conclusionDraft ?? fullReport?.conclusion ?? "";
-  const definitionsById = getReportDefinitions(
-    observationDefinitions,
-    addedDefinitions,
-    fullReport,
+  const definitionsById = useMemo(
+    () =>
+      getReportDefinitions(
+        observationDefinitions,
+        addedDefinitions,
+        fullReport,
+      ),
+    [observationDefinitions, addedDefinitions, fullReport],
   );
   const reportDefinitions = [...definitionsById.values()];
 
+  // Editing a result replaces only its definition's array. Keep the actions
+  // stable so other groups can reuse their inputs and menus.
+  const actions = useMemo(
+    () =>
+      createObservationActions(
+        savedObservations,
+        observationDefinitions,
+        setObservationDraft,
+        setAddedDefinitions,
+      ),
+    [savedObservations, observationDefinitions],
+  );
+
+  function resetDraft() {
+    setObservationDraft(null);
+    setAddedDefinitions([]);
+    setConclusion(undefined);
+  }
+
+  return {
+    observations,
+    conclusion,
+    setConclusion,
+    addedDefinitions,
+    definitionsById,
+    reportDefinitions,
+    actions,
+    resetDraft,
+  };
+}
+
+function createObservationActions(
+  savedObservations: ObservationsByDefinition,
+  observationDefinitions: ObservationDefinitionRead[],
+  setObservationDraft: Dispatch<
+    SetStateAction<ObservationsByDefinition | null>
+  >,
+  setAddedDefinitions: Dispatch<SetStateAction<ObservationDefinitionRead[]>>,
+) {
   function setObservations(
     update: (previous: ObservationsByDefinition) => ObservationsByDefinition,
   ) {
-    setObservationDraft((previous) =>
-      update(previous ?? getReportObservations(fullReport)),
-    );
+    setObservationDraft((previous) => update(previous ?? savedObservations));
   }
 
   function updateObservation(
@@ -137,8 +182,11 @@ export function useDiagnosticReportDraft(
     });
   }
 
-  function handleDeleteObservation(definitionId: string, index: number) {
-    const values = observations[definitionId];
+  function handleDeleteObservation(
+    definitionId: string,
+    index: number,
+    values: ObservationValue[] | undefined,
+  ) {
     const observation = values?.[index];
     if (!observation) return;
     const isRequired = observationDefinitions.some(
@@ -166,19 +214,7 @@ export function useDiagnosticReportDraft(
     });
   }
 
-  function resetDraft() {
-    setObservationDraft(null);
-    setAddedDefinitions([]);
-    setConclusion(undefined);
-  }
-
   return {
-    observations,
-    conclusion,
-    setConclusion,
-    addedDefinitions,
-    definitionsById,
-    reportDefinitions,
     handleValueChange,
     handleUnitChange,
     handleComponentValueChange,
@@ -186,7 +222,6 @@ export function useDiagnosticReportDraft(
     handleAddDefinition,
     handleAddResult,
     handleDeleteObservation,
-    resetDraft,
   };
 }
 

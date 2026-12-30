@@ -38,7 +38,8 @@ export function DiagnosticReportObservations({
             key={definition.id}
             reportId={reportId}
             definition={definition}
-            draft={draft}
+            handlers={draft.actions}
+            values={draft.observations[definition.id]}
             isReadOnly={isReadOnly}
             isRequired={observationDefinitions.some(
               (required) => required.id === definition.id,
@@ -58,7 +59,7 @@ export function DiagnosticReportObservations({
             (definition) => definition.id,
           )}
           disabled={isReadOnly}
-          onSelect={draft.handleAddDefinition}
+          onSelect={draft.actions.handleAddDefinition}
         />
       </div>
     </section>
