@@ -1,5 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
+import { useMutation } from "@tanstack/react-query";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
+import { UserKey } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -28,17 +31,45 @@ import { otpErrorMessages } from "@/components/Auth/otpErrorMessages";
 
 import { useAuthContext } from "@/hooks/useAuthUser";
 
+import { readMfaChallenge } from "@/Utils/mfaChallenge";
+import { getPasskeyAssertion, passkeyErrorMessage } from "@/Utils/passkey";
+import { silentUnlessSignedOut } from "@/Utils/patientToken";
+import mutate from "@/Utils/request/mutate";
 import { navigate } from "@/lib/router/navigate";
 import { MfaMethod, MfaOption } from "@/types/auth/auth";
+import passkeyApi from "@/types/auth/passkeyApi";
+
+/** A passkey is the quickest method, so start with it when it can work. */
+function initialMethod(methods: MfaMethod[]): MfaMethod {
+  if (methods.includes("passkey") && browserSupportsWebAuthn()) {
+    return "passkey";
+  }
+  return methods.find((method) => method !== "passkey") ?? "passkey";
+}
 
 export const Authenticate = () => {
   const { t } = useTranslation();
   const [error, setError] = useState<string>("");
-  const [currentMethod, setCurrentMethod] = useState<MfaMethod>("totp");
+  const [challenge] = useState(readMfaChallenge);
+  const temp_token = challenge?.temp_token;
+  const methods = challenge?.methods ?? ["totp", "backup"];
+  const [currentMethod, setCurrentMethod] = useState(() =>
+    initialMethod(methods),
+  );
+  const [isPromptOpen, setIsPromptOpen] = useState(false);
   const { verifyMFA, isVerifyingMFA } = useAuthContext();
+  const { mutateAsync: getPasskeyOptions } = useMutation({
+    mutationFn: mutate(passkeyApi.mfaOptions, {
+      silent: silentUnlessSignedOut,
+    }),
+  });
 
   // Available MFA methods configuration
   const mfaOptions: MfaOption[] = [
+    {
+      id: "passkey",
+      label: t("use_passkey"),
+    },
     {
       id: "totp",
       label: t("use_auth_app"),
@@ -66,9 +97,6 @@ export const Authenticate = () => {
 
   const codeValue = form.watch("code");
 
-  // Get temp token from localStorage
-  const temp_token = localStorage.getItem("mfa_temp_token");
-
   useEffect(() => {
     if (!temp_token) {
       navigate({ to: "/login" });
@@ -77,11 +105,7 @@ export const Authenticate = () => {
 
   // Handle form submission
   const handleSubmit = form.handleSubmit(async (values) => {
-    if (!temp_token) {
-      setError(t("session_expired"));
-      navigate({ to: "/login" });
-      return;
-    }
+    if (!temp_token || currentMethod === "passkey") return;
 
     try {
       await verifyMFA({
@@ -95,9 +119,25 @@ export const Authenticate = () => {
     }
   });
 
+  const handlePasskey = async () => {
+    if (!temp_token) return;
+    setError("");
+    setIsPromptOpen(true);
+    try {
+      const assertion = await getPasskeyAssertion(
+        await getPasskeyOptions({ temp_token }),
+      );
+      await verifyMFA({ method: "passkey", temp_token, ...assertion });
+    } catch (err) {
+      setError(passkeyErrorMessage(err));
+    } finally {
+      setIsPromptOpen(false);
+    }
+  };
+
   // Get available alternative methods based on current method
   const alternativeMethods = mfaOptions.filter(
-    (option) => option.id !== currentMethod,
+    ({ id }) => id !== currentMethod && methods.includes(id),
   );
 
   // Handle method change
@@ -108,74 +148,99 @@ export const Authenticate = () => {
   };
 
   const codeLength = currentMethod === "backup" ? 8 : 6;
+  const description = {
+    passkey: t("passkey_second_factor_description"),
+    backup: t("enter_recovery_code"),
+    totp: t("enter_2fa_code"),
+  }[currentMethod];
 
   return (
     <AuthLayout>
       <AuthCard
         title={t("authenticate_your_account")}
-        description={
-          currentMethod === "backup"
-            ? t("enter_recovery_code")
-            : t("enter_2fa_code")
-        }
+        description={description}
       >
-        <Form {...form}>
-          <form onSubmit={handleSubmit} className="grid gap-6">
-            <FormField
-              control={form.control}
-              name="code"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("code")}</FormLabel>
-                  <FormControl>
-                    <InputOTP
-                      key={`otp-input-${currentMethod}`}
-                      maxLength={codeLength}
-                      pattern={REGEXP_ONLY_DIGITS}
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      pushPasswordManagerStrategy="none"
-                      autoFocus
-                      value={field.value}
-                      onChange={field.onChange}
-                      containerClassName="w-full"
-                      className="w-full"
-                    >
-                      <InputOTPGroup className="w-full justify-between">
-                        {Array.from({ length: codeLength }, (_, index) => (
-                          <InputOTPSlot
-                            key={index}
-                            index={index}
-                            className="h-12 min-w-0 flex-1 font-mono text-lg"
-                          />
-                        ))}
-                      </InputOTPGroup>
-                    </InputOTP>
-                  </FormControl>
-                </FormItem>
-              )}
-            />
+        {currentMethod === "passkey" ? (
+          <div className="grid gap-4">
             {error && <FieldError>{error}</FieldError>}
             <Button
-              type="submit"
-              disabled={isVerifyingMFA || codeValue.length < codeLength}
+              type="button"
+              autoFocus
+              focusableWhenDisabled
+              disabled={isPromptOpen}
+              onClick={handlePasskey}
             >
-              {isVerifyingMFA && (
+              {isPromptOpen ? (
                 <Spinner data-icon="inline-start" aria-hidden="true" />
+              ) : (
+                <UserKey data-icon="inline-start" aria-hidden="true" />
               )}
-              {t("verify")}
+              {t("continue_with_passkey")}
             </Button>
-          </form>
-        </Form>
+          </div>
+        ) : (
+          <>
+            <Form {...form}>
+              <form onSubmit={handleSubmit} className="grid gap-6">
+                <FormField
+                  control={form.control}
+                  name="code"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t("code")}</FormLabel>
+                      <FormControl>
+                        <InputOTP
+                          key={`otp-input-${currentMethod}`}
+                          maxLength={codeLength}
+                          pattern={REGEXP_ONLY_DIGITS}
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          pushPasswordManagerStrategy="none"
+                          autoFocus
+                          value={field.value}
+                          onChange={field.onChange}
+                          containerClassName="w-full"
+                          className="w-full"
+                        >
+                          <InputOTPGroup className="w-full justify-between">
+                            {Array.from({ length: codeLength }, (_, index) => (
+                              <InputOTPSlot
+                                key={index}
+                                index={index}
+                                className="h-12 min-w-0 flex-1 font-mono text-lg"
+                              />
+                            ))}
+                          </InputOTPGroup>
+                        </InputOTP>
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                {error && <FieldError>{error}</FieldError>}
+                <Button
+                  type="submit"
+                  disabled={isVerifyingMFA || codeValue.length < codeLength}
+                >
+                  {isVerifyingMFA && (
+                    <Spinner data-icon="inline-start" aria-hidden="true" />
+                  )}
+                  {t("verify")}
+                </Button>
+              </form>
+            </Form>
 
-        <Alert variant="warning" role="note">
-          <AlertDescription>{t("dont_share_code")}</AlertDescription>
-        </Alert>
+            <Alert variant="warning" role="note">
+              <AlertDescription>{t("dont_share_code")}</AlertDescription>
+            </Alert>
+          </>
+        )}
 
         <div className="flex flex-col items-center gap-1 pb-2">
-          {currentMethod !== "backup" && (
+          {currentMethod !== "backup" && alternativeMethods.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              {t("cant_access_code")}
+              {currentMethod === "passkey"
+                ? t("cant_use_passkey")
+                : t("cant_access_code")}
             </p>
           )}
           {alternativeMethods.map((method) => (

@@ -30,7 +30,12 @@ import { usePathname } from "@/lib/router/location";
 import { navigate } from "@/lib/router/navigate";
 import { getRouter } from "@/lib/router/routerRef";
 
-import { isPatientTokenActive } from "@/Utils/patientToken";
+import { clearMfaChallenge, storeMfaChallenge } from "@/Utils/mfaChallenge";
+import { getPasskeyAssertion } from "@/Utils/passkey";
+import {
+  isPatientTokenActive,
+  silentUnlessSignedOut,
+} from "@/Utils/patientToken";
 import mutate from "@/Utils/request/mutate";
 import query, { callApi } from "@/Utils/request/query";
 import { userAtom } from "@/atoms/user-atom";
@@ -38,8 +43,10 @@ import {
   JwtTokenObtainPair,
   LoginResponse,
   MfaAuthenticationToken,
+  MfaLoginRequest,
 } from "@/types/auth/auth";
 import authApi from "@/types/auth/authApi";
+import passkeyApi from "@/types/auth/passkeyApi";
 import { TokenData } from "@/types/otp/otp";
 import { CurrentUserRead } from "@/types/user/user";
 import userApi from "@/types/user/userApi";
@@ -211,12 +218,32 @@ export default function AuthUserProvider({ children }: Props) {
     }
   }, []);
 
+  const startSession = async ({ access, refresh }: JwtTokenObtainPair) => {
+    setAccessToken(access);
+    localStorage.setItem(LocalStorageKeys.accessToken, access);
+    localStorage.setItem(LocalStorageKeys.refreshToken, refresh);
+    // Credentials are accepted — a draft left at the login form by a
+    // DIFFERENT account (e.g. a session expiry on a shared machine)
+    // must not survive into this session. A draft belonging to the
+    // account that just signed in is the recovery case this feature
+    // exists for, so it must survive.
+    await clearOtherUsersDrafts();
+
+    await queryClient.invalidateQueries({ queryKey: ["currentUser"] });
+  };
+
+  const leaveLoginPage = () => {
+    if (path === "/" || path === "/login") {
+      navigate({ href: getRedirectOr("/") });
+    }
+  };
+
   const { mutateAsync: signIn, isPending: isAuthenticating } = useMutation({
     mutationFn: mutate(authApi.login),
     onSuccess: async (data: LoginResponse) => {
       queryClient.invalidateQueries({ queryKey: ["enabled-plugins"] });
       if (isMFAResponse(data)) {
-        localStorage.setItem("mfa_temp_token", data.temp_token);
+        storeMfaChallenge(data);
         const redirectURL = getRedirectURL();
         const directURL = path !== "/login" ? window.location.href : null;
         navigate({
@@ -230,38 +257,40 @@ export default function AuthUserProvider({ children }: Props) {
       }
 
       if (isJwtTokenResponse(data)) {
-        setAccessToken(data.access);
-        localStorage.setItem(LocalStorageKeys.accessToken, data.access);
-        localStorage.setItem(LocalStorageKeys.refreshToken, data.refresh);
-        // Credentials are accepted — a draft left at the login form by a
-        // DIFFERENT account (e.g. a session expiry on a shared machine)
-        // must not survive into this session. A draft belonging to the
-        // account that just signed in is the recovery case this feature
-        // exists for, so it must survive.
-        await clearOtherUsersDrafts();
-
-        await queryClient.invalidateQueries({ queryKey: ["currentUser"] });
-        if (path === "/" || path === "/login") {
-          navigate({ href: getRedirectOr("/") });
-        }
+        await startSession(data);
+        leaveLoginPage();
       }
     },
   });
 
+  const {
+    mutateAsync: signInWithPasskey,
+    isPending: isAuthenticatingWithPasskey,
+  } = useMutation({
+    // Silent: the sign-in form shows these errors.
+    mutationFn: async () => {
+      const options = await mutate(passkeyApi.loginOptions, {
+        silent: true,
+      })();
+      const assertion = await getPasskeyAssertion(options);
+      return mutate(passkeyApi.loginVerify, { silent: true })(assertion);
+    },
+    onSuccess: async (data) => {
+      queryClient.invalidateQueries({ queryKey: ["enabled-plugins"] });
+      await startSession(data);
+      leaveLoginPage();
+    },
+  });
+
   const { mutateAsync: verifyMFA, isPending: isVerifyingMFA } = useMutation({
-    mutationFn: mutate(authApi.mfa.login),
+    mutationFn: (request: MfaLoginRequest) =>
+      mutate(authApi.mfa.login, {
+        // The passkey card shows its own errors.
+        silent: request.method === "passkey" && silentUnlessSignedOut,
+      })(request),
     onSuccess: async (data: JwtTokenObtainPair) => {
-      localStorage.removeItem("mfa_temp_token");
-
-      setAccessToken(data.access);
-      localStorage.setItem(LocalStorageKeys.accessToken, data.access);
-      localStorage.setItem(LocalStorageKeys.refreshToken, data.refresh);
-      // Same rule as the direct JWT success branch above — the 2FA step
-      // just completed, so this is the first point credentials are fully
-      // accepted.
-      await clearOtherUsersDrafts();
-
-      await queryClient.invalidateQueries({ queryKey: ["currentUser"] });
+      clearMfaChallenge();
+      await startSession(data);
       navigate({ href: getRedirectOr("/") });
     },
   });
@@ -365,10 +394,12 @@ export default function AuthUserProvider({ children }: Props) {
   const contextValue = useMemo(
     () => ({
       signIn,
+      signInWithPasskey,
       signOut,
       endSessionKeepingDrafts,
       verifyMFA,
       isAuthenticating,
+      isAuthenticatingWithPasskey,
       isVerifyingMFA,
       user,
       patientLogin,
@@ -377,10 +408,12 @@ export default function AuthUserProvider({ children }: Props) {
     }),
     [
       signIn,
+      signInWithPasskey,
       signOut,
       endSessionKeepingDrafts,
       verifyMFA,
       isAuthenticating,
+      isAuthenticatingWithPasskey,
       isVerifyingMFA,
       user,
       patientLogin,
