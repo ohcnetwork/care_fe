@@ -12,6 +12,7 @@ import {
   sidePanelTab,
 } from "tests/facility/patient/encounter/encounterLifecycle";
 import { setEncounterStatus } from "tests/helper/encounter";
+import { userDisplayName } from "tests/helper/files";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { apiRequest } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
@@ -64,6 +65,40 @@ const pickRole = async (page: Page, role: string) => {
   await page.keyboard.type(role);
   await expect(page.getByPlaceholder("Select Role")).toHaveValue(role);
   await page.getByRole("option", { name: role, exact: true }).click();
+};
+
+const pickWithLateDepartments = async (page: Page, username: string) => {
+  const name = userDisplayName(await apiRequest(`/api/v1/users/${username}/`));
+  let showDepartments = () => {};
+  const held = new Promise<void>((resolve) => {
+    showDepartments = resolve;
+  });
+  await page.route(
+    new RegExp(`/organizations/\\?.*name=${username}`),
+    async (route) => {
+      const response = await route.fetch({
+        url: route.request().url().replace(`name=${username}`, "name="),
+      });
+      await held;
+      await route.fulfill({ response });
+    },
+  );
+
+  await page.getByPlaceholder("Search staff or departments").fill(username);
+  const person = staffOption(page, username);
+  await expect(person).toHaveAttribute("aria-selected", "true");
+
+  showDepartments();
+  await expect(
+    page.getByRole("group", { name: "Departments" }).getByRole("option"),
+  ).toHaveCount(5);
+  await expect(person).toHaveAttribute("aria-selected", "true");
+  await expect(person).toBeInViewport({ ratio: 0.9 });
+
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByText(`Role for ${name}`, { exact: true }),
+  ).toBeVisible();
 };
 
 test.describe("Manage care team for an encounter", () => {
@@ -179,6 +214,56 @@ test.describe("Manage care team for an encounter", () => {
     });
   });
 
+  test("A heading hides when nothing under it matches", async ({ page }) => {
+    const group = (name: string) =>
+      page.getByRole("group", { name, exact: true });
+    const noMatch = faker.string.alphanumeric(20);
+    await page.route("**/valueset/favourites_by_slug/**", (route) =>
+      route.fulfill({
+        json: [
+          {
+            system: "http://snomed.info/sct",
+            code: "starred-role",
+            display: "Starred test role",
+          },
+        ],
+      }),
+    );
+
+    await test.step("Search staff", async () => {
+      await openCareTeamDialog(page);
+      await careTeamDialog(page)
+        .getByRole("button", { name: "Add Member" })
+        .click();
+      await expect(group("Staff")).toBeVisible();
+      const search = page.getByPlaceholder("Search staff or departments");
+      await search.fill(noMatch);
+      await expect(page.getByText("No results", { exact: true })).toBeVisible();
+      await expect(group("Staff")).toHaveCount(0);
+      await search.fill(selectedUsername);
+      await staffOption(page, selectedUsername).click();
+    });
+
+    await test.step("Search roles", async () => {
+      await expect(group("Starred")).toBeVisible();
+      await expect(group("Roles")).toBeVisible();
+      await page.getByPlaceholder("Select Role").fill(noMatch);
+      await expect(page.getByText("No results", { exact: true })).toBeVisible();
+      await expect(group("Starred")).toHaveCount(0);
+      await expect(group("Roles")).toHaveCount(0);
+    });
+  });
+
+  test("Enter picks the highlighted person when departments load late", async ({
+    page,
+  }) => {
+    await openCareTeamDialog(page);
+    await careTeamDialog(page)
+      .getByRole("button", { name: "Add Member" })
+      .click();
+    await pickWithLateDepartments(page, "care-doctor");
+  });
+
   test("Closing before picking a role does not add the member", async ({
     page,
   }) => {
@@ -205,6 +290,59 @@ test.describe("Manage care team for an encounter", () => {
       ).toBeVisible();
     });
   });
+});
+
+test("People who can still be picked come before current members", async ({
+  page,
+}) => {
+  const encounter = await createLifecycleEncounter();
+  const members = await careTeamMembers(8);
+  await setCareTeam(encounter.encounterId, members);
+  const search = page.getByPlaceholder("Search staff or departments");
+  const doctor = staffOption(page, "care-doctor");
+
+  await page.route(/\/facility\/[^/]+\/users\/\?/, async (route) => {
+    const response = await route.fetch();
+    const staff = await response.json();
+    const added = members.map(({ id, name }) => ({
+      ...staff.results[0],
+      id,
+      first_name: name,
+      username: name,
+    }));
+    await route.fulfill({
+      response,
+      json: { ...staff, results: [...added, ...staff.results] },
+    });
+  });
+
+  await test.step("The first search shows the person who can be picked", async () => {
+    await openEncounter(page, encounter);
+    await openCareTeamDialog(page);
+    await careTeamDialog(page)
+      .getByRole("button", { name: "Add Member" })
+      .click();
+    await search.fill("care-doctor");
+    await expect(
+      page.getByRole("group", { name: "Staff" }).getByRole("option").first(),
+    ).toContainText("care-doctor");
+    await expect(doctor).toHaveAttribute("aria-selected", "true");
+    await expect(doctor).toBeInViewport({ ratio: 1 });
+  });
+
+  await test.step("Returning to that search does too", async () => {
+    await search.fill("care-nurse");
+    await expect(staffOption(page, "care-nurse")).toBeVisible();
+    await search.fill("care-doctor");
+    await expect(doctor).toHaveAttribute("aria-selected", "true");
+    await expect(doctor).toBeInViewport({ ratio: 1 });
+  });
+
+  await test.step("Enter picks them after departments load late", async () => {
+    await pickWithLateDepartments(page, "care-staff");
+  });
+
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test.describe("Who can change the care team", () => {

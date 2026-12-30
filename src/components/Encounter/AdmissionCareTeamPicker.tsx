@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Building2, Check, ChevronRight, Star } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
@@ -87,6 +87,7 @@ export function AdmissionCareTeamPicker({
   // The department opened from the results; without one, all staff.
   const [department, setDepartment] = useState<FacilityOrganizationRead>();
   const searchRef = useRef<HTMLInputElement>(null);
+  const staffListRef = useRef<HTMLDivElement>(null);
 
   // Removing the focused element makes Base UI focus the popup, so render
   // the next step now and focus its search box before that happens.
@@ -137,7 +138,7 @@ export function AdmissionCareTeamPicker({
     enabled: open && !person && !!department,
   });
   const staffQuery = department ? departmentStaffQuery : allStaffQuery;
-  const staff = department
+  const staffResults = department
     ? departmentStaffQuery.data?.results.map(({ user }) => user)
     : allStaffQuery.data?.results;
 
@@ -156,6 +157,22 @@ export function AdmissionCareTeamPicker({
       ? (departmentSearchQuery.data?.results ?? [])
       : departments;
 
+  const isMember = (user: UserReadMinimal) => memberIds.includes(user.id);
+  const staff = [...(staffResults ?? [])].sort(
+    (a, b) => Number(isMember(a)) - Number(isMember(b)),
+  );
+
+  // Late departments can push the highlighted row out of view.
+  const departmentCount = departmentSearchQuery.data?.results.length ?? 0;
+  useEffect(() => {
+    if (!departmentCount) return;
+    const highlighted = staffListRef.current?.querySelector(
+      '[aria-selected="true"]',
+    );
+    if (highlighted) highlighted.scrollIntoView({ block: "nearest" });
+    else staffListRef.current?.scrollTo({ top: 0 });
+  }, [departmentCount]);
+
   const { searchQuery: roleQuery, valuesetId } = useValueSetSearchResults({
     system: ROLE_SYSTEM,
     facilityId,
@@ -171,7 +188,7 @@ export function AdmissionCareTeamPicker({
   } = useValueSetPreferences({ system: ROLE_SYSTEM, facilityId, valuesetId });
   const matchesRoleSearch = ({ display }: CodeConceptMinimal) =>
     !!display?.toLowerCase().includes(roleSearch.toLowerCase());
-  const starredRoles = favouritesQuery.data ?? [];
+  const starredRoles = (favouritesQuery.data ?? []).filter(matchesRoleSearch);
   const starredCodes = new Set(starredRoles.map(({ code }) => code));
   const recentRoles = (recentsQuery.data ?? []).filter(
     (concept) => !starredCodes.has(concept.code) && matchesRoleSearch(concept),
@@ -246,7 +263,7 @@ export function AdmissionCareTeamPicker({
         }
         autoFocus
       />
-      <CommandList className="max-h-72">
+      <CommandList ref={staffListRef} className="max-h-72">
         <CommandEmpty>
           {staffQuery.isFetching || departmentSearchQuery.isFetching
             ? t("searching")
@@ -284,14 +301,16 @@ export function AdmissionCareTeamPicker({
             ))}
           </CommandGroup>
         )}
-        <CommandGroup heading={department ? undefined : t("staff")}>
-          {staff?.map((user) => {
-            const isMember = memberIds.includes(user.id);
+        <CommandGroup
+          heading={!department && staff.length ? t("staff") : undefined}
+        >
+          {staff.map((user) => {
+            const added = isMember(user);
             return (
               <CommandItem
                 key={user.id}
                 value={user.id}
-                disabled={isMember}
+                disabled={added}
                 onSelect={() => goToStep(() => setPerson(user))}
                 className="gap-2"
               >
@@ -308,7 +327,7 @@ export function AdmissionCareTeamPicker({
                     {user.username}
                   </span>
                 </div>
-                {isMember && (
+                {added && (
                   <Badge variant="secondary" size="sm">
                     <Check />
                     {t("admission_on_care_team")}
@@ -358,7 +377,7 @@ export function AdmissionCareTeamPicker({
         </CommandEmpty>
         {starredRoles.length > 0 && (
           <CommandGroup heading={t("starred")}>
-            {starredRoles.filter(matchesRoleSearch).map((concept) => (
+            {starredRoles.map((concept) => (
               <CommandItem
                 key={concept.code}
                 value={`starred-${concept.code}`}
@@ -385,7 +404,9 @@ export function AdmissionCareTeamPicker({
         )}
         <CommandGroup
           heading={
-            starredRoles.length || recentRoles.length ? t("roles") : undefined
+            roles.length && (starredRoles.length || recentRoles.length)
+              ? t("roles")
+              : undefined
           }
         >
           {roles.map((concept) => (

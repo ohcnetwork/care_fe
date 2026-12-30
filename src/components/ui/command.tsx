@@ -5,7 +5,7 @@
  * @dependencies cmdk
  * @type registry:ui
  */
-import { Command as CommandPrimitive } from "cmdk";
+import { Command as CommandPrimitive, useCommandState } from "cmdk";
 import * as React from "react";
 
 import {
@@ -184,10 +184,25 @@ function CommandInput({
 
 function CommandList({
   className,
+  ref,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.List>) {
+  const innerRef = React.useRef<HTMLDivElement>(null);
+  const search = useCommandState((state) => state.search);
+  const lastSearchRef = React.useRef(search);
+
+  React.useImperativeHandle(ref, () => innerRef.current as HTMLDivElement, []);
+
+  // On search, cmdk scrolls to the old highlighted row instead of the new one.
+  React.useEffect(() => {
+    if (lastSearchRef.current === search) return;
+    lastSearchRef.current = search;
+    innerRef.current?.scrollTo({ top: 0 });
+  }, [search]);
+
   return (
     <CommandPrimitive.List
+      ref={innerRef}
       data-slot="command-list"
       className={cn(
         "max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none",
