@@ -30,8 +30,10 @@ const Pagination = ({
   cPage,
 }: PaginationProps) => {
   const { t } = useTranslation();
-  const [rowsPerPage, setRowsPerPage] = useState(3);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(defaultPerPage || 3);
+  const [currentPage, setCurrentPage] = useState(() =>
+    cPage ? parseInt(`${cPage}`) : 1,
+  );
 
   useEffect(() => {
     if (defaultPerPage) {
