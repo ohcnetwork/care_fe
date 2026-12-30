@@ -32,17 +32,21 @@ async function imageToJpeg(url: string) {
 
 async function pdfToJpegs(url: string) {
   const { pdfjs } = await import("@/lib/pdfWorker");
+  // Pages are encoded serially. Reuse the output bitmap instead of leaving
+  // one full-resolution canvas per page for the garbage collector.
+  const canvas = document.createElement("canvas");
   const task = pdfjs.getDocument({ url });
   try {
-    const document = await task.promise;
+    const pdf = await task.promise;
     const pages: Uint8Array[] = [];
-    for (let number = 1; number <= document.numPages; number++) {
-      const page = await document.getPage(number);
+    for (let number = 1; number <= pdf.numPages; number++) {
+      const page = await pdf.getPage(number);
       const scale = MAX_WIDTH / page.getViewport({ scale: 1 }).width;
       const viewport = page.getViewport({ scale });
-      const canvas = window.document.createElement("canvas");
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
+      const width = Math.round(viewport.width);
+      const height = Math.round(viewport.height);
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
       await page.render({
         canvasContext: canvas.getContext("2d")!,
         viewport,
@@ -52,6 +56,7 @@ async function pdfToJpegs(url: string) {
     }
     return pages;
   } finally {
+    canvas.width = 0;
     await task.destroy();
   }
 }
