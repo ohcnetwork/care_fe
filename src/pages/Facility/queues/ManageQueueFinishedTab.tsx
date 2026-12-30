@@ -31,7 +31,7 @@ import {
   MoreHorizontal,
   RotateCcw,
 } from "lucide-react";
-import { forwardRef, useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useInView } from "react-intersection-observer";
 import { useTokenListInfiniteQuery } from "./utils";
@@ -84,75 +84,12 @@ export function ManageQueueFinishedTab({
               </TableHeader>
               <TableBody>
                 {tokens.map((token) => (
-                  <TableRow key={token.id}>
-                    <TableCell>
-                      <span className="font-mono font-semibold">
-                        {renderTokenNumber(token)}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      {token.patient ? (
-                        <Link
-                          to="/facility/$facilityId/patients/home"
-                          params={{ facilityId }}
-                          search={{
-                            phone_number: token.patient.phone_number,
-                            year_of_birth:
-                              token.patient.year_of_birth?.toString() ?? "",
-                            partial_id: token.patient.id.slice(0, 5),
-                            queue_id: token.queue.id,
-                            token_id: token.id,
-                          }}
-                          className="hover:underline transition-colors flex items-center gap-1"
-                        >
-                          {token.patient.name}
-                          <ExternalLink className="size-3" />
-                        </Link>
-                      ) : (
-                        <span className="text-gray-500">-</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Link
-                        to="/facility/$facilityId/queue/$queueId/token/$tokenId"
-                        params={{
-                          facilityId,
-                          queueId: token.queue.id,
-                          tokenId: token.id,
-                        }}
-                        className="hover:underline transition-colors flex items-center gap-1"
-                      >
-                        {t("encounter")}
-                        <ExternalLink className="size-3" />
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      {token.sub_queue?.name || (
-                        <span className="text-gray-500">-</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          token.status === TokenStatus.FULFILLED
-                            ? "green"
-                            : token.status === TokenStatus.CANCELLED
-                              ? "destructive"
-                              : "secondary"
-                        }
-                        size="sm"
-                      >
-                        {t(token.status.toLowerCase())}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <FinishedTokenOptions
-                        token={token}
-                        facilityId={facilityId}
-                        queueId={queueId}
-                      />
-                    </TableCell>
-                  </TableRow>
+                  <FinishedTokenRow
+                    key={token.id}
+                    token={token}
+                    facilityId={facilityId}
+                    queueId={queueId}
+                  />
                 ))}
                 {isFetchingNextPage && (
                   <FinishedTokensTableSkeleton count={5} />
@@ -192,21 +129,97 @@ export function ManageQueueFinishedTab({
   );
 }
 
-const FinishedTokenCard = forwardRef<
-  HTMLDivElement,
-  {
-    token: TokenRead;
-    facilityId: string;
-    queueId: string;
-  }
->(function FinishedTokenCard({ token, facilityId, queueId }, ref) {
+interface FinishedTokenProps {
+  token: TokenRead;
+  facilityId: string;
+  queueId: string;
+}
+
+const FinishedTokenRow = memo(function FinishedTokenRow({
+  token,
+  facilityId,
+  queueId,
+}: FinishedTokenProps) {
+  const { t } = useTranslation();
+  return (
+    <TableRow>
+      <TableCell>
+        <span className="font-mono font-semibold">
+          {renderTokenNumber(token)}
+        </span>
+      </TableCell>
+      <TableCell>
+        {token.patient ? (
+          <Link
+            to="/facility/$facilityId/patients/home"
+            params={{ facilityId }}
+            search={{
+              phone_number: token.patient.phone_number,
+              year_of_birth: token.patient.year_of_birth?.toString() ?? "",
+              partial_id: token.patient.id.slice(0, 5),
+              queue_id: token.queue.id,
+              token_id: token.id,
+            }}
+            className="hover:underline transition-colors flex items-center gap-1"
+          >
+            {token.patient.name}
+            <ExternalLink className="size-3" />
+          </Link>
+        ) : (
+          <span className="text-gray-500">-</span>
+        )}
+      </TableCell>
+      <TableCell>
+        <Link
+          to="/facility/$facilityId/queue/$queueId/token/$tokenId"
+          params={{
+            facilityId,
+            queueId: token.queue.id,
+            tokenId: token.id,
+          }}
+          className="hover:underline transition-colors flex items-center gap-1"
+        >
+          {t("encounter")}
+          <ExternalLink className="size-3" />
+        </Link>
+      </TableCell>
+      <TableCell>
+        {token.sub_queue?.name || <span className="text-gray-500">-</span>}
+      </TableCell>
+      <TableCell>
+        <Badge
+          variant={
+            token.status === TokenStatus.FULFILLED
+              ? "green"
+              : token.status === TokenStatus.CANCELLED
+                ? "destructive"
+                : "secondary"
+          }
+          size="sm"
+        >
+          {t(token.status.toLowerCase())}
+        </Badge>
+      </TableCell>
+      <TableCell>
+        <FinishedTokenOptions
+          token={token}
+          facilityId={facilityId}
+          queueId={queueId}
+        />
+      </TableCell>
+    </TableRow>
+  );
+});
+
+const FinishedTokenCard = memo(function FinishedTokenCard({
+  token,
+  facilityId,
+  queueId,
+}: FinishedTokenProps) {
   const { t } = useTranslation();
 
   return (
-    <div
-      ref={ref}
-      className="flex flex-col gap-3 p-3 bg-gray-50 border border-gray-200 rounded-lg shadow-sm"
-    >
+    <div className="flex flex-col gap-3 p-3 bg-gray-50 border border-gray-200 rounded-lg shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-col gap-1 min-w-0">
           <span className="font-mono font-semibold text-sm">
