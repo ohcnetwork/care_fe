@@ -452,16 +452,13 @@ const EncounterHistoryList = ({ onSelect, filterScope }: Props) => {
           {/* Filters */}
 
           <MultiFilter
+            compact
             selectedFilters={selectedFilters}
             onFilterChange={handleFilterChange}
             onOperationChange={handleOperationChange}
             onClearAll={handleClearAll}
             onClearFilter={handleClearFilter}
-            placeholder={t("filter")}
             className="w-full min-w-0"
-            triggerButtonClassName="self-start"
-            selectedBarClassName="md:w-full"
-            selectedValueClassName="w-0 flex-1 md:w-0 md:flex-1 md:max-w-none lg:max-w-none xl:max-w-none"
             facilityId={facilityId}
           />
         </div>

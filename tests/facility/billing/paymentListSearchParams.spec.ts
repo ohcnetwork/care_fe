@@ -1,8 +1,11 @@
 import { expect, test, type Page } from "tests/test";
 
+import { createLocation } from "tests/helper/locations";
 import {
   applyOptionFilter,
-  selectedMultiFilterBar,
+  clearSelectedMultiFilter,
+  expectNoSelectedMultiFilters,
+  expectSelectedMultiFilter,
 } from "tests/helper/multiFilter";
 import { getAccountId } from "tests/support/accountId";
 import { getFacilityId } from "tests/support/facilityId";
@@ -26,8 +29,8 @@ const paymentListRequest = (
     );
   });
 
-const statusFilterBar = (page: Page) =>
-  selectedMultiFilterBar(page, /payment status/i);
+const expectStatusFilter = (page: Page, value: string | RegExp) =>
+  expectSelectedMultiFilter(page, /payment status/i, value);
 
 test.describe("Payment list search params", () => {
   let facilityId: string;
@@ -53,7 +56,7 @@ test.describe("Payment list search params", () => {
     await request;
 
     await expect(page).toHaveURL(/[?&]status=cancelled(&|$)/);
-    await expect(statusFilterBar(page)).toContainText(/cancelled/i);
+    await expectStatusFilter(page, /cancelled/i);
   });
 
   test("restores the payment status filter from a bookmarked URL", async ({
@@ -66,8 +69,38 @@ test.describe("Payment list search params", () => {
     await page.goto(listUrl({ status: "cancelled" }));
     await request;
 
-    await expect(statusFilterBar(page)).toContainText(/cancelled/i);
+    await expectStatusFilter(page, /cancelled/i);
     await expect(page).toHaveURL(/[?&]status=cancelled(&|$)/);
+  });
+
+  test("restores the location filter from a reloaded URL and clears it", async ({
+    page,
+    request,
+  }) => {
+    const location = await createLocation(request, facilityId);
+
+    await test.step("The location in the URL shows in the toolbar", async () => {
+      const filtered = paymentListRequest(
+        page,
+        (params) => params.get("location") === location.id,
+      );
+      await page.goto(listUrl({ location: location.id }));
+      await filtered;
+
+      await expectSelectedMultiFilter(page, /^location$/i, location.name);
+    });
+
+    await test.step("Clearing it removes it from the next request", async () => {
+      const unfiltered = paymentListRequest(
+        page,
+        (params) => !params.has("location"),
+      );
+      await clearSelectedMultiFilter(page, /^location$/i);
+      await unfiltered;
+
+      await expect(page).not.toHaveURL(/[?&]location=/);
+      await expectNoSelectedMultiFilters(page);
+    });
   });
 
   test("ignores invalid filters in a bookmarked URL", async ({ page }) => {
@@ -82,7 +115,7 @@ test.describe("Payment list search params", () => {
     expect(params.get("status")).toBeNull();
     expect(params.get("method")).toBeNull();
     expect(params.get("offset")).toBe("0");
-    await expect(statusFilterBar(page)).toBeHidden();
+    await expectNoSelectedMultiFilters(page);
     await expect(page).toHaveURL(/[?&]page=1(&|$)/);
     await expect(page).not.toHaveURL(/bogus|page=abc/);
   });

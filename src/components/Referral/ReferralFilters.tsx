@@ -121,20 +121,14 @@ export function ReferralFilters({
       )}
     >
       <MultiFilter
+        compact
         facilityId={departmentConfig?.facilityId}
-        placeholder={t("filter")}
         selectedFilters={filterState.selectedFilters}
         onFilterChange={filterState.handleFilterChange}
         onOperationChange={filterState.handleOperationChange}
         onClearAll={filterState.handleClearAll}
         onClearFilter={filterState.handleClearFilter}
-        className={cn(
-          "min-w-0 items-start sm:flex-row sm:flex-wrap sm:items-center",
-          compact ? "w-auto" : "w-full",
-        )}
-        triggerButtonClassName={
-          compact ? "self-center" : "self-start sm:self-center"
-        }
+        className={cn("min-w-0", !compact && "max-md:w-full")}
       />
       {departmentConfig?.departmentId && !selectedDepartment && (
         <Button

@@ -3,7 +3,7 @@ import {
   recordRequestUrls,
   waitForListRequest,
 } from "tests/facility/services/helpers";
-import { selectedMultiFilterBar } from "tests/helper/multiFilter";
+import { expectSelectedMultiFilter } from "tests/helper/multiFilter";
 import { getFacilityId } from "tests/support/facilityId";
 import { expect, test, type Page } from "tests/test";
 
@@ -72,9 +72,7 @@ test.describe("Service request list search params", () => {
       "aria-selected",
       "true",
     );
-    await expect(selectedMultiFilterBar(page, /priority/i)).toContainText(
-      /urgent/i,
-    );
+    await expectSelectedMultiFilter(page, /priority/i, /urgent/i);
   });
 
   test("ignores invalid values in a bookmarked URL", async ({ page }) => {

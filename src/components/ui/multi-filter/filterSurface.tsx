@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useId,
   type ComponentProps,
   type KeyboardEvent,
@@ -27,6 +28,23 @@ export const FilterSurfaceContext = createContext<FilterSurface>("menu");
 
 export function useFilterSurface() {
   return useContext(FilterSurfaceContext);
+}
+
+/**
+ * Set by the compact toolbar. It registers what the picker it hosts does when
+ * its popover or drawer is dismissed (a press outside, a swipe), but not when
+ * Escape closes it, as a picker's own menu does on close. Returns the cleanup.
+ */
+export const FilterDismissContext = createContext<
+  ((handler: () => void) => () => void) | null
+>(null);
+
+/** Runs `handler` when the compact toolbar dismisses the picker hosting it. */
+export function useOnFilterDismiss(handler: (() => void) | undefined) {
+  const register = useContext(FilterDismissContext);
+  useEffect(() => {
+    if (register && handler) return register(handler);
+  }, [register, handler]);
 }
 
 /** Lets a drawer picker's search highlight rows, as Base UI's menu input does. */

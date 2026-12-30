@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import {
 import { CloseOnRepickContext } from "./filterChoiceItem";
 import { FilterMenuSearchProvider } from "./filterMenuSearch";
 import FilterRenderer from "./filterRenderer";
-import { useFilterSurface } from "./filterSurface";
+import { useFilterSurface, useOnFilterDismiss } from "./filterSurface";
 import {
   FilterDateRange,
   FilterState,
@@ -75,6 +75,13 @@ export function DomainFilterValue({
   const dateDraftRef = useRef<DateFilterHandle>(null);
   // The compact toolbar's popover or drawer hosts the picker itself.
   const inline = useFilterSurface() !== "menu";
+  // Dismissing that popover or drawer applies a complete custom date range
+  // left without Apply, as this picker's own menu does when it closes.
+  const applyDateDraft = useCallback(
+    () => dateDraftRef.current?.applyDraft(),
+    [],
+  );
+  useOnFilterDismiss(inline ? applyDateDraft : undefined);
 
   // A single-select picker applies its pick and closes, as Done does in the
   // toolbar and as the built-in option lists do; picking the current choice

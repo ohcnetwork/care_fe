@@ -113,6 +113,7 @@ import {
 } from "@/types/billing/paymentReconciliation/paymentReconciliation";
 import paymentReconciliationApi from "@/types/billing/paymentReconciliation/paymentReconciliationApi";
 import { LocationRead } from "@/types/location/location";
+import locationApi from "@/types/location/locationApi";
 import { UserReadMinimal } from "@/types/user/user";
 import userApi from "@/types/user/userApi";
 import ChangePaymentAccountSheet from "./ChangePaymentAccountSheet";
@@ -222,6 +223,16 @@ export default function PaymentsData({
       setCreatedBy(undefined);
     }
   }, [qParams.created_by]);
+
+  // The location in the URL (a reload or a shared link), so the toolbar shows
+  // the filter the list uses and it can be cleared.
+  const { data: urlLocation } = useQuery({
+    queryKey: ["location", facilityId, qParams.location],
+    queryFn: query(locationApi.get, {
+      pathParams: { facility_id: facilityId, id: qParams.location ?? "" },
+    }),
+    enabled: !!qParams.location,
+  });
 
   const {
     data: response,
@@ -387,7 +398,9 @@ export default function PaymentsData({
       ? [qParams.reconciliation_type]
       : undefined,
     method: qParams.method ? [qParams.method] : undefined,
-    location: [],
+    // While the URL's location loads, leave the filter as it is: a location
+    // just picked stays shown.
+    location: urlLocation ? [urlLocation] : qParams.location ? undefined : [],
   });
 
   // The date column follows the sort: the payment's date, or when it was
@@ -1122,14 +1135,13 @@ export default function PaymentsData({
           </div>
           <div className="w-full sm:w-auto">
             <MultiFilter
+              compact
               selectedFilters={selectedFilters}
               onFilterChange={handleFilterChange}
               onOperationChange={handleOperationChange}
               onClearAll={handleClearAll}
               onClearFilter={handleClearFilter}
-              className="w-full items-start sm:w-auto sm:flex-row sm:flex-wrap sm:items-center"
-              triggerButtonClassName="self-start sm:self-center"
-              clearAllButtonClassName="self-center"
+              className="w-full sm:w-auto"
               facilityId={facilityId}
             />
           </div>

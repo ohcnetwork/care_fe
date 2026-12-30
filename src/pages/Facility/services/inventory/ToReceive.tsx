@@ -255,15 +255,13 @@ function OutgoingOrdersTab({
           </TabsList>
         </Tabs>
         <MultiFilter
+          compact
           selectedFilters={selectedFilters}
           onFilterChange={handleFilterChange}
           onOperationChange={handleOperationChange}
           onClearAll={handleClearAll}
           onClearFilter={handleClearFilter}
-          placeholder={t("filters")}
-          className="w-full min-w-0 items-start sm:w-auto sm:flex-row sm:flex-wrap sm:items-center"
-          triggerButtonClassName="self-start sm:self-center"
-          clearAllButtonClassName="self-start"
+          className="w-full min-w-0 sm:w-auto"
           facilityId={facilityId}
         />
       </div>
@@ -396,14 +394,13 @@ function IncomingDeliveriesTab({
           </TabsList>
         </Tabs>
         <MultiFilter
+          compact
           selectedFilters={selectedFilters}
           onFilterChange={handleFilterChange}
           onOperationChange={handleOperationChange}
           onClearAll={handleClearAll}
           onClearFilter={handleClearFilter}
-          placeholder={t("filters")}
-          className="w-full min-w-0 items-start sm:w-auto sm:flex-row sm:flex-wrap sm:items-center"
-          triggerButtonClassName="self-start sm:self-center"
+          className="w-full min-w-0 sm:w-auto"
           facilityId={facilityId}
         />
       </div>
