@@ -223,20 +223,18 @@ test.describe("View a patient's profile", () => {
     }
   });
 
-  test("a user without clinical access has no Files or Clinical History and cannot read the notes", async ({
+  test("a user without clinical access has no Notes, Files or Clinical History", async ({
     browser,
   }) => {
     // A Volunteer assigned to the patient opens the profile but holds no
     // clinical permission.
-    await createThreadViaApi(
-      patient.id,
-      `Discussion ${faker.string.alphanumeric(8)}`,
-    );
+    const discussion = `Discussion ${faker.string.alphanumeric(8)}`;
+    await createThreadViaApi(patient.id, discussion);
     const volunteer = await createRoleUser({ role: "Volunteer" });
     await assignUserToPatient(patient.id, volunteer.id, "Volunteer");
     const { context, page } = await newSignedInPage(browser, volunteer);
     try {
-      await test.step("The profile has no Files or Clinical History tab", async () => {
+      await test.step("The profile has no Notes, Files or Clinical History tab", async () => {
         await openProfile(page, facilityId, patient.id);
         await expect(
           detail(section(page, "general-info"), "Full Name"),
@@ -247,18 +245,18 @@ test.describe("View a patient's profile", () => {
           "Updates",
           "Requests",
           "Users",
-          "Notes",
           "Accounts",
         ]);
       });
 
-      await test.step("Notes refuses the discussion", async () => {
-        await page.getByRole("tab", { name: "Notes", exact: true }).click();
+      await test.step("Opening Notes by URL shows no permission", async () => {
+        await page.goto(`/facility/${facilityId}/patient/${patient.id}/notes`);
         await expect(
-          page
-            .getByRole("alert")
-            .filter({ hasText: "You cannot access this discussion." }),
+          page.getByText("You do not have permissions to view this page", {
+            exact: true,
+          }),
         ).toBeVisible();
+        await expect(page.getByText(discussion)).toHaveCount(0);
       });
     } finally {
       await context.close();
