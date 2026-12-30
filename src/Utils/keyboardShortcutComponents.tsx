@@ -1,9 +1,12 @@
 import { Kbd } from "@/components/ui/kbd";
 
-import { useShortcutDisplay } from "@/context/ShortcutContext";
-import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+import {
+  OptionPressedContext,
+  useShortcutDisplay,
+} from "@/context/ShortcutContext";
 import { cn } from "@/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
+import { use } from "react";
 
 const keyboardShortcutBadgeVariants = cva("", {
   variants: {
@@ -52,9 +55,8 @@ export function KeyboardShortcutBadge({
   variant = "default",
 }: KeyboardShortcutBadgeProps &
   VariantProps<typeof keyboardShortcutBadgeVariants>) {
-  const { isOptionPressed } = useKeyboardShortcuts([], {});
-
-  const shouldShowVisually = shortcut && (alwaysShow || isOptionPressed);
+  const shouldShowVisually =
+    shortcut && (alwaysShow || use(OptionPressedContext));
 
   return (
     <Kbd
@@ -72,7 +74,7 @@ export function KeyboardShortcutBadge({
         !shouldShowVisually && "hidden",
       )}
     >
-      {shortcut}
+      {shouldShowVisually ? shortcut : undefined}
     </Kbd>
   );
 }
@@ -98,13 +100,10 @@ export function ShortcutBadge({
   variant?: KeyboardShortcutBadgeVariant;
 }) {
   const getShortcutDisplay = useShortcutDisplay();
-  const { isOptionPressed } = useKeyboardShortcuts([], {});
 
   return (
     <KeyboardShortcutBadge
-      shortcut={
-        alwaysShow || isOptionPressed ? getShortcutDisplay(actionId) : undefined
-      }
+      shortcut={getShortcutDisplay(actionId)}
       className={className}
       position={position}
       alwaysShow={alwaysShow}
