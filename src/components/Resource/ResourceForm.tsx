@@ -1,7 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import type { TFunction } from "i18next";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -65,14 +66,8 @@ interface ResourceProps {
   id?: string;
 }
 
-export default function ResourceForm({ facilityId, id }: ResourceProps) {
-  const [facilitySearch, setFacilitySearch] = useState("");
-  const { t } = useTranslation();
-  const [{ related_patient }] = useQueryParams(resourceFormSearch);
-  const [assignedToUser, setAssignedToUser] = useState<UserReadMinimal>();
-  const authUser = useAuthUser();
-
-  const resourceFormSchema = z.object({
+function createFormSchema(t: TFunction) {
+  return z.object({
     status: z.enum(ResourceRequestStatus),
     category: z.enum(ResourceRequestCategory),
     assigned_facility: z
@@ -98,6 +93,16 @@ export default function ResourceForm({ facilityId, id }: ResourceProps) {
     priority: z.number().default(1),
     assigned_to: z.string().optional(),
   });
+}
+
+export default function ResourceForm({ facilityId, id }: ResourceProps) {
+  const [facilitySearch, setFacilitySearch] = useState("");
+  const { t } = useTranslation();
+  const [{ related_patient }] = useQueryParams(resourceFormSearch);
+  const [assignedToUser, setAssignedToUser] = useState<UserReadMinimal>();
+  const authUser = useAuthUser();
+
+  const resourceFormSchema = useMemo(() => createFormSchema(t), [t]);
 
   type ResourceFormValues = z.infer<typeof resourceFormSchema>;
 

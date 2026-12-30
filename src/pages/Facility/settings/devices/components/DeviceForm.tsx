@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import type { TFunction } from "i18next";
+import { useEffect, useMemo, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -55,14 +56,8 @@ interface Props {
   onSuccess?: () => void;
 }
 
-export default function DeviceForm({ facilityId, device, onSuccess }: Props) {
-  const { t } = useTranslation();
-  const [qParams] = useQueryParams(deviceFormSearch);
-
-  const queryClient = useQueryClient();
-  const pluginDevices = usePluginDevices();
-
-  const formSchema = z
+function createFormSchema(t: TFunction) {
+  return z
     .object({
       identifier: z.string().optional(),
       status: z.enum(DeviceStatuses),
@@ -115,6 +110,16 @@ export default function DeviceForm({ facilityId, device, onSuccess }: Props) {
         path: ["expiration_date"],
       },
     );
+}
+
+export default function DeviceForm({ facilityId, device, onSuccess }: Props) {
+  const { t } = useTranslation();
+  const [qParams] = useQueryParams(deviceFormSearch);
+
+  const queryClient = useQueryClient();
+  const pluginDevices = usePluginDevices();
+
+  const formSchema = useMemo(() => createFormSchema(t), [t]);
 
   const defaultValues: z.infer<typeof formSchema> = {
     identifier: undefined,

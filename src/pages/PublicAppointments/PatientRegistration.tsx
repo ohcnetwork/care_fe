@@ -1,8 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -47,6 +48,57 @@ type PatientRegistrationProps = {
   facilityId?: string;
   staffId?: string;
 };
+
+function createFormSchema(
+  minGeoOrganizationLevelsRequired: number | undefined,
+  t: TFunction,
+) {
+  return z
+    .object({
+      name: z
+        .string()
+        .trim()
+        .min(1, t("field_required"))
+        .refine(validateName, t("min_char_length_error", { min_length: 3 })),
+      gender: z.enum(GENDERS, { error: t("gender_is_required") }),
+      address: z.string().trim().min(1, t("field_required")),
+      age: z.string().optional(),
+      date_of_birth: z.date().or(z.string()).optional(),
+      pincode: validators().pincode,
+      geo_organization: z.string().min(
+        1,
+        minGeoOrganizationLevelsRequired
+          ? t("govt_organization_required_depth_validation", {
+              depth: minGeoOrganizationLevelsRequired,
+            })
+          : t("organization_required"),
+      ),
+      ageInputType: z.enum(["age", "date_of_birth"]),
+    })
+    .superRefine((data, ctx) => {
+      const field = data.ageInputType === "age" ? "age" : "date_of_birth";
+      if (!data[field]) {
+        ctx.addIssue({
+          code: "custom",
+          message: t("field_required"),
+          path: [field],
+        });
+        return;
+      }
+      if (
+        field === "age" &&
+        data.age &&
+        !isNaN(Number(data.age)) &&
+        Number(data.age) < 0
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: t("age_less_than_0"),
+          path: ["age"],
+        });
+      }
+    });
+}
 
 export default function PublicPatientRegistration(
   props: PatientRegistrationProps,
@@ -100,51 +152,10 @@ export default function PublicPatientRegistration(
     enabled: !!defaultGeoOrganization,
   });
 
-  const patientSchema = z
-    .object({
-      name: z
-        .string()
-        .trim()
-        .min(1, t("field_required"))
-        .refine(validateName, t("min_char_length_error", { min_length: 3 })),
-      gender: z.enum(GENDERS, { error: t("gender_is_required") }),
-      address: z.string().trim().min(1, t("field_required")),
-      age: z.string().optional(),
-      date_of_birth: z.date().or(z.string()).optional(),
-      pincode: validators().pincode,
-      geo_organization: z.string().min(
-        1,
-        minGeoOrganizationLevelsRequired
-          ? t("govt_organization_required_depth_validation", {
-              depth: minGeoOrganizationLevelsRequired,
-            })
-          : t("organization_required"),
-      ),
-      ageInputType: z.enum(["age", "date_of_birth"]),
-    })
-    .superRefine((data, ctx) => {
-      const field = data.ageInputType === "age" ? "age" : "date_of_birth";
-      if (!data[field]) {
-        ctx.addIssue({
-          code: "custom",
-          message: t("field_required"),
-          path: [field],
-        });
-        return;
-      }
-      if (
-        field === "age" &&
-        data.age &&
-        !isNaN(Number(data.age)) &&
-        Number(data.age) < 0
-      ) {
-        ctx.addIssue({
-          code: "custom",
-          message: t("age_less_than_0"),
-          path: ["age"],
-        });
-      }
-    });
+  const patientSchema = useMemo(
+    () => createFormSchema(minGeoOrganizationLevelsRequired, t),
+    [minGeoOrganizationLevelsRequired, t],
+  );
 
   const formResolver = zodResolver(patientSchema);
 

@@ -1,7 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import { Lock, Mail } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -86,27 +87,11 @@ interface Props {
   initialSection?: UserProfileEditSection;
 }
 
-export default function UserForm({
-  onSubmitSuccess,
-  existingUsername,
-  organizationId,
-  isServiceAccount = false,
-  initialSection,
-}: Props) {
-  const { t } = useTranslation();
-  const isEditMode = !!existingUsername;
-  const formRef = useRef<HTMLFormElement>(null);
-  const genderLabelId = useId();
-  const [initializedUsername, setInitializedUsername] = useState<string>();
-  const queryClient = useQueryClient();
-  const [selectedGeoOrg, setSelectedGeoOrg] = useState<Organization | null>(
-    null,
-  );
-  const [isPasswordFieldFocused, setIsPasswordFieldFocused] = useState(false);
-  // Below `sm` the name row shows First and Last Name before Prefix and Suffix.
-  // The DOM follows the same order so Tab moves through the fields as they appear.
-  const isNameRowInline = useBreakpoints({ default: false, sm: true });
-  const mobile = !isNameRowInline && !isEditMode && !isServiceAccount;
+function createFormSchema(
+  isEditMode: boolean,
+  isServiceAccount: boolean,
+  t: TFunction,
+) {
   const roleOrgSchema = z.object({
     organization: z.string(),
     role: z.string(),
@@ -129,7 +114,7 @@ export default function UserForm({
     })
     .transform((entries) => entries.filter((entry) => entry.organization));
 
-  const userFormSchema = z
+  return z
     .object({
       username: isEditMode
         ? z.string().optional()
@@ -253,6 +238,33 @@ export default function UserForm({
         path: ["role_orgs"],
       },
     );
+}
+
+export default function UserForm({
+  onSubmitSuccess,
+  existingUsername,
+  organizationId,
+  isServiceAccount = false,
+  initialSection,
+}: Props) {
+  const { t } = useTranslation();
+  const isEditMode = !!existingUsername;
+  const formRef = useRef<HTMLFormElement>(null);
+  const genderLabelId = useId();
+  const [initializedUsername, setInitializedUsername] = useState<string>();
+  const queryClient = useQueryClient();
+  const [selectedGeoOrg, setSelectedGeoOrg] = useState<Organization | null>(
+    null,
+  );
+  const [isPasswordFieldFocused, setIsPasswordFieldFocused] = useState(false);
+  // Below `sm` the name row shows First and Last Name before Prefix and Suffix.
+  // The DOM follows the same order so Tab moves through the fields as they appear.
+  const isNameRowInline = useBreakpoints({ default: false, sm: true });
+  const mobile = !isNameRowInline && !isEditMode && !isServiceAccount;
+  const userFormSchema = useMemo(
+    () => createFormSchema(isEditMode, isServiceAccount, t),
+    [isEditMode, isServiceAccount, t],
+  );
 
   type UserFormValues = z.infer<typeof userFormSchema>;
 
