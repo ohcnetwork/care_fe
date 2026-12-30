@@ -52,8 +52,9 @@ export class VirtualAuthenticator {
 }
 
 /**
- * Runs `trigger` in the page. Returns the passkey prompts and requests that
- * the page starts in reaction, without the ones that only read (GET).
+ * Runs `trigger` in the page. Returns the passkey prompts, and the passkey and
+ * two-factor requests, that the page starts in reaction. Requests that only
+ * read (GET) are left out.
  */
 function passkeyActivityAfter(trigger: JSHandle<() => void>) {
   return trigger.evaluate(async (trigger) => {
@@ -64,7 +65,7 @@ function passkeyActivityAfter(trigger: JSHandle<() => void>) {
     window.fetch = (...args) => {
       const url = String(args[0]);
       const isRead = args[1]?.method === "GET";
-      if (url.includes("/passkey/") && !isRead) started.push(url);
+      if (/\/(passkey|mfa)\//.test(url) && !isRead) started.push(url);
       return fetch(...args);
     };
     credentials.create = (options) => {
@@ -86,8 +87,7 @@ function passkeyActivityAfter(trigger: JSHandle<() => void>) {
 
 /**
  * Tells the page that it is offline. The returned function tells it that it is
- * online again, and returns the passkey prompts and requests that it then
- * starts.
+ * online again, and returns the prompts and requests that it then starts.
  */
 export async function goOffline(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event("offline")));
@@ -125,7 +125,7 @@ export async function holdPasskeyPrompt(page: Page, method: "create" | "get") {
   return {
     /** Waits until the authenticator has answered. The app doesn't know yet. */
     answered: () => held.evaluate(({ answered }) => answered),
-    /** Gives the app the answer. Returns the passkey requests it then sends. */
+    /** Gives the app the answer. Returns the requests it then sends. */
     release: async () =>
       passkeyActivityAfter(await held.getProperty("release")),
   };

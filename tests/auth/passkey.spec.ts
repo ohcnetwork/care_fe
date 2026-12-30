@@ -365,26 +365,47 @@ test.describe("Passkeys", () => {
     });
     let secret = "";
 
+    /** Opens the setup and fills in a valid code. */
+    async function openTotpSetup() {
+      await twoFactor
+        .getByRole("button", { name: "Enable two-factor authentication" })
+        .click();
+      const confirm = page.getByRole("dialog", { name: "Confirm Password" });
+      await dialogPassword(confirm).fill(user.password);
+      await confirm.getByRole("button", { name: "Continue" }).click();
+      const setup = page.getByRole("dialog", {
+        name: "Two Factor Authentication",
+        exact: true,
+      });
+      await setup.getByText("Copy setup key", { exact: true }).click();
+      secret = (await setup.locator("code").textContent()) ?? "";
+      await setup.getByRole("textbox").fill(await freshTotp(secret));
+      return setup;
+    }
+
+    /** Closes `dialog` before the passkey answers. Returns what is sent then. */
+    async function closeBeforeAnswer(dialog: Locator, submit: string) {
+      const prompt = await holdPasskeyPrompt(page, "get");
+      await dialog.getByRole("button", { name: submit }).click();
+      await prompt.answered();
+      await dialog.getByRole("button", { name: "Close" }).click();
+      return prompt.release();
+    }
+
     try {
       await addFirstPasskey(page, user, {
         name: "Ward laptop",
         passwordless: true,
       });
 
+      await test.step("Closing the setup stops it, even if the passkey answers late", async () => {
+        const setup = await openTotpSetup();
+        expect(await closeBeforeAnswer(setup, "Verify Code")).toEqual([]);
+        await expect(setup).toBeHidden();
+      });
+
       await test.step("Turn on the authenticator app, confirmed with the passkey", async () => {
-        await twoFactor
-          .getByRole("button", { name: "Enable two-factor authentication" })
-          .click();
-        const confirm = page.getByRole("dialog", { name: "Confirm Password" });
-        await dialogPassword(confirm).fill(user.password);
-        await confirm.getByRole("button", { name: "Continue" }).click();
-        const setup = page.getByRole("dialog", {
-          name: "Two Factor Authentication",
-          exact: true,
-        });
-        await setup.getByText("Copy setup key", { exact: true }).click();
-        secret = (await setup.locator("code").textContent()) ?? "";
-        await setup.getByRole("textbox").fill(await freshTotp(secret));
+        const setup = await openTotpSetup();
         await setup.getByRole("button", { name: "Verify Code" }).click();
         await page
           .getByRole("dialog", {
@@ -393,6 +414,30 @@ test.describe("Passkeys", () => {
           .getByRole("button", { name: "Done", exact: true })
           .click();
         await expect(passkeySection(page).getByRole("note")).toHaveCount(0);
+      });
+
+      await test.step("Closing the dialog keeps the authenticator app on", async () => {
+        const turnOff = page.getByRole("dialog", {
+          name: "Disable two-factor authentication",
+        });
+        const openTurnOff = async () => {
+          await twoFactor
+            .getByRole("button", { name: "Disable 2FA", exact: true })
+            .click();
+          await dialogPassword(turnOff).fill(user.password);
+        };
+
+        await openTurnOff();
+        expect(await closeBeforeAnswer(turnOff, "Confirm")).toEqual([]);
+
+        // The dropped answer left no error behind.
+        await openTurnOff();
+        await expect(turnOff.getByText("The passkey prompt")).toHaveCount(0);
+
+        const goOnline = await goOffline(page);
+        await turnOff.getByRole("button", { name: "Confirm" }).click();
+        await turnOff.getByRole("button", { name: "Close" }).click();
+        expect(await goOnline()).toEqual([]);
       });
 
       await test.step("Another device signs in with an app code and revokes the lost passkey", async () => {
@@ -488,6 +533,14 @@ test.describe("Cancelled passkey changes", () => {
     return page.getByRole("dialog").getByRole("button", { name, exact: true });
   }
 
+  /** Submits a change while offline, then cancels it. */
+  async function cancelOffline(page: Page, submit: string) {
+    const goOnline = await goOffline(page);
+    await dialogButton(page, submit).click();
+    await dialogButton(page, "Cancel").click();
+    return goOnline;
+  }
+
   test("a change cancelled while offline is not made later", async ({
     browser,
   }) => {
@@ -497,24 +550,27 @@ test.describe("Cancelled passkey changes", () => {
     try {
       await openMockedSecurityTab(page, user);
 
+      await test.step("Rename a passkey", async () => {
+        await chooseRowAction(page, "Ward laptop", "Rename");
+        const goOnline = await cancelOffline(page, "Rename passkey");
+        expect(await goOnline()).toEqual([]);
+        await expect(page.getByRole("dialog")).toBeHidden();
+      });
+
       await test.step("Revoke a passkey", async () => {
         await chooseRowAction(page, "Ward laptop", "Revoke");
         await page
           .getByRole("dialog")
           .getByLabel("Password", { exact: true })
           .fill(user.password);
-        const goOnline = await goOffline(page);
-        await dialogButton(page, "Revoke passkey").click();
-        await dialogButton(page, "Cancel").click();
+        const goOnline = await cancelOffline(page, "Revoke passkey");
         expect(await goOnline()).toEqual([]);
         await expect(page.getByRole("dialog")).toBeHidden();
       });
 
       await test.step("Create a passkey, with the dialog open again", async () => {
         await openCreateStep(page, user);
-        const goOnline = await goOffline(page);
-        await dialogButton(page, "Create passkey").click();
-        await dialogButton(page, "Cancel").click();
+        const goOnline = await cancelOffline(page, "Create passkey");
         const dialog = await openAddPasskeyDialog(page);
         await expect(
           dialog.getByLabel("Password", { exact: true }),

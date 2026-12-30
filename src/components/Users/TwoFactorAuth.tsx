@@ -15,6 +15,7 @@ import { BackupCodesDialog } from "@/components/Users/BackupCodesDialog";
 import { TOTPSetupDialog } from "@/components/Users/TOTPSetupDialog";
 
 import useAuthUser from "@/hooks/useAuthUser";
+import { useOpenSignal } from "@/hooks/useOpenSignal";
 
 import {
   BackupCodesResponse,
@@ -29,6 +30,11 @@ import {
 } from "@/Utils/passkey";
 import mutate from "@/Utils/request/mutate";
 import { HTTPError, StructuredError } from "@/Utils/request/types";
+
+interface FromDialog {
+  /** Aborts when the dialog that sent the change closes. */
+  signal?: AbortSignal;
+}
 
 interface DialogState {
   password: boolean;
@@ -84,14 +90,19 @@ export const TwoFactorAuth = ({ userData }: userChildProps) => {
     regenerateConfirm: showRegenerateConfirm,
   } = dialogState;
 
+  const setupSignal = useOpenSignal(showSetupDialog);
+  const disableSignal = useOpenSignal(showDisableDialog);
+
   const refreshUser = () => {
     queryClient.invalidateQueries({ queryKey: ["getUserDetails"] });
     queryClient.invalidateQueries({ queryKey: ["currentUser"] });
   };
 
   // A user with a passkey must also confirm a TOTP change with it.
-  const passkeyProof = async () =>
-    hasPasskey ? await reauthenticateWithPasskey() : undefined;
+  const passkeyProof = async (signal?: AbortSignal) => {
+    signal?.throwIfAborted();
+    return hasPasskey ? await reauthenticateWithPasskey(signal) : undefined;
+  };
 
   const handleSetup = () => {
     openPasswordDialog();
@@ -117,8 +128,11 @@ export const TwoFactorAuth = ({ userData }: userChildProps) => {
   });
 
   const { mutate: verifyTOTP, isPending: isVerifying } = useMutation({
-    mutationFn: async (body: TotpVerifyRequest) =>
-      mutate(authApi.totp.verify)({ ...body, passkey: await passkeyProof() }),
+    mutationFn: async ({ signal, ...body }: TotpVerifyRequest & FromDialog) =>
+      mutate(authApi.totp.verify)({
+        ...body,
+        passkey: await passkeyProof(signal),
+      }),
     onSuccess: (data: BackupCodesResponse) => {
       if (data.backup_codes && Array.isArray(data.backup_codes)) {
         setBackupCodes(data.backup_codes);
@@ -129,7 +143,8 @@ export const TwoFactorAuth = ({ userData }: userChildProps) => {
         refreshUser();
       }
     },
-    onError: (error: Error) => {
+    onError: (error: Error, { signal }) => {
+      if (signal?.aborted) return;
       if (!(error instanceof HTTPError)) {
         setVerificationError(passkeyErrorMessage(error));
         return;
@@ -142,15 +157,19 @@ export const TwoFactorAuth = ({ userData }: userChildProps) => {
   });
 
   const { mutate: disableTOTP, isPending: isDisabling } = useMutation({
-    mutationFn: async (body: TotpDisableRequest) =>
-      mutate(authApi.totp.disable)({ ...body, passkey: await passkeyProof() }),
+    mutationFn: async ({ signal, ...body }: TotpDisableRequest & FromDialog) =>
+      mutate(authApi.totp.disable)({
+        ...body,
+        passkey: await passkeyProof(signal),
+      }),
     onSuccess: () => {
       toast.success(t("two_factor_authentication_disabled_success"));
       closeDisableDialog();
       setDisableError("");
       refreshUser();
     },
-    onError: (error: Error) => {
+    onError: (error: Error, { signal }) => {
+      if (signal?.aborted) return;
       if (!(error instanceof HTTPError)) {
         setDisableError(passkeyErrorMessage(error));
         return;
@@ -294,7 +313,7 @@ export const TwoFactorAuth = ({ userData }: userChildProps) => {
             }
           }}
           setupData={setupData}
-          onVerify={(code) => verifyTOTP({ code })}
+          onVerify={(code) => verifyTOTP({ code, signal: setupSignal.current })}
           verificationError={verificationError}
           isVerifying={isVerifying}
         />
@@ -320,7 +339,9 @@ export const TwoFactorAuth = ({ userData }: userChildProps) => {
           closeDisableDialog();
           if (!open) setDisableError("");
         }}
-        onSubmit={(password) => disableTOTP({ password })}
+        onSubmit={(password) =>
+          disableTOTP({ password, signal: disableSignal.current })
+        }
         title={t("disable_two_factor_authentication")}
         description={
           hasPasskey

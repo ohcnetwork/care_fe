@@ -7,7 +7,7 @@ import {
   TriangleAlert,
   UserKey,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -85,6 +85,7 @@ export function PasskeySection() {
   const [toRename, setToRename] = useState<PasskeyRead>();
   const [toRevoke, setToRevoke] = useState<PasskeyRead>();
   const [isChangingPasswordless, setIsChangingPasswordless] = useState(false);
+  const renameSignal = useOpenSignal(!!toRename);
   const revokeSignal = useOpenSignal(!!toRevoke);
   const passwordlessSignal = useOpenSignal(isChangingPasswordless);
 
@@ -258,6 +259,7 @@ export function PasskeySection() {
           {toRename && (
             <RenamePasskeyForm
               passkey={toRename}
+              openSignal={renameSignal}
               onClose={() => setToRename(undefined)}
             />
           )}
@@ -331,20 +333,39 @@ export function PasskeySection() {
 
 interface RenamePasskeyFormProps {
   passkey: PasskeyRead;
+  openSignal: RefObject<AbortSignal | undefined>;
   onClose: () => void;
 }
 
-function RenamePasskeyForm({ passkey, onClose }: RenamePasskeyFormProps) {
+function RenamePasskeyForm({
+  passkey,
+  openSignal,
+  onClose,
+}: RenamePasskeyFormProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [name, setName] = useState(passkey.name);
   const nameMissing = !name.trim();
 
   const { mutate: rename, isPending } = useMutation({
-    mutationFn: mutate(passkeyApi.rename, { pathParams: { id: passkey.id } }),
-    onSuccess: () => {
+    // The signal comes from the submit, as in `PasskeyReauthForm`.
+    mutationFn: async ({
+      name,
+      signal,
+    }: {
+      name: string;
+      signal?: AbortSignal;
+    }) => {
+      signal?.throwIfAborted();
+      return mutate(passkeyApi.rename, { pathParams: { id: passkey.id } })({
+        name,
+      });
+    },
+    onSuccess: (_, { signal }) => {
       toast.success(t("passkey_renamed"));
       queryClient.invalidateQueries({ queryKey: ["passkeys"] });
+      // After a cancel, the dialog can be open again with a new name.
+      if (!signal?.aborted) onClose();
     },
   });
 
@@ -355,9 +376,7 @@ function RenamePasskeyForm({ passkey, onClose }: RenamePasskeyFormProps) {
       onSubmit={(event) => {
         event.preventDefault();
         if (nameMissing) return;
-        // Not in the mutation's own `onSuccess`: that also runs after a cancel,
-        // when the dialog can be open again.
-        rename({ name: name.trim() }, { onSuccess: onClose });
+        rename({ name: name.trim(), signal: openSignal.current });
       }}
     >
       <Field data-invalid={nameMissing}>
