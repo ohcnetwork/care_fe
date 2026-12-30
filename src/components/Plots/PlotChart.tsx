@@ -1,5 +1,12 @@
 import type { TFunction } from "i18next";
-import { type RefObject, useEffect, useId, useMemo } from "react";
+import {
+  memo,
+  type ReactElement,
+  type RefObject,
+  useEffect,
+  useId,
+  useMemo,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   CartesianGrid,
@@ -165,7 +172,7 @@ export interface PlotMarker {
 }
 
 /** Draws a chart group: its reference bands, its readings and the shared cursor. */
-export function PlotChart({
+export const PlotChart = memo(function PlotChart({
   group,
   data,
   timeDomain,
@@ -288,7 +295,7 @@ export function PlotChart({
       </ResponsiveContainer>
     </div>
   );
-}
+});
 
 interface PlotLayersProps {
   group: PlotGroup;
@@ -324,26 +331,28 @@ function PlotLayers({
   const hover = usePlotHover();
   const hoverStore = usePlotHoverStore();
 
-  useEffect(() => {
-    if (!scalesRef || !xScale || !yScale || !area) return;
-    scalesRef.current = {
+  const scales = useMemo<PlotScales | null>(() => {
+    if (!xScale || !yScale || !area) return null;
+    return {
       x: (time) => xScale(time) ?? area.x,
       y: (value) =>
         yScale(Math.min(yDomain[1], Math.max(yDomain[0], value))) ??
         area.y + area.height,
     };
-  });
+  }, [xScale, yScale, area, yDomain]);
 
-  if (!xScale || !yScale || !area) return null;
+  useEffect(() => {
+    if (scalesRef && scales) scalesRef.current = scales;
+  }, [scalesRef, scales]);
+
+  if (!scales || !area) return null;
 
   const left = area.x;
   const right = area.x + area.width;
   const top = area.y;
   const bottom = area.y + area.height;
   const clampX = (px: number) => Math.min(right, Math.max(left, px));
-  const x = (time: number) => xScale(time) ?? left;
-  const y = (value: number) =>
-    yScale(Math.min(yDomain[1], Math.max(yDomain[0], value))) ?? bottom;
+  const { x, y } = scales;
 
   const hoverTime = hover?.time;
   const showDays = timeDomain[1] - timeDomain[0] <= 14 * 24 * 60 * 60 * 1000;
@@ -519,13 +528,7 @@ function PlotLayers({
           group={group}
         />
       ) : (
-        <LineSeries
-          data={data}
-          x={x}
-          y={y}
-          hoverTime={hoverTime}
-          group={group}
-        />
+        <LineSeries data={data} x={x} y={y} group={group} />
       )}
 
       <rect
@@ -784,7 +787,39 @@ function GapBridges<T extends { time: number; value: number }>({
   );
 }
 
-function LineSeries({ group, data, x, y, hoverTime }: SeriesProps) {
+// Reuse the unhighlighted marks while the cursor moves. Replace just the
+// selected mark in its original drawing order, so nearby marks still overlap
+// the same way.
+function LineMarkers({
+  points,
+  render,
+}: {
+  points: PlotPoint[];
+  render: (
+    point: PlotPoint,
+    index: number,
+    emphasized: boolean,
+  ) => ReactElement;
+}) {
+  const hover = usePlotHover();
+  const marks = useMemo(
+    () => points.map((point, index) => render(point, index, false)),
+    [points, render],
+  );
+  if (!hover) return marks;
+  const index = points.findIndex((point) => point.time === hover.time);
+  if (index === -1) return marks;
+  const highlighted = marks.slice();
+  highlighted[index] = render(points[index], index, true);
+  return highlighted;
+}
+
+const LineSeries = memo(function LineSeries({
+  group,
+  data,
+  x,
+  y,
+}: SeriesProps) {
   return (
     <g>
       {data.map(({ series, points }, index) => {
@@ -823,32 +858,35 @@ function LineSeries({ group, data, x, y, hoverTime }: SeriesProps) {
               className={SERIES_STROKE[colour]}
               labelled={data.length === 1}
             />
-            {points.map((point, pointIndex) => (
-              <g key={`${point.observation.id}-${point.time}`}>
-                <Marker
-                  cx={x(point.time)}
-                  cy={y(point.value)}
-                  flag={point.flag}
-                  colour={colour}
-                  emphasized={point.time === hoverTime}
-                />
-                {labels.has(pointIndex) && (
-                  <ValueLabel
-                    x={x(point.time)}
-                    y={y(point.value)}
-                    ringed={point.flag?.severity === "critical"}
-                  >
-                    {formatValue(point.value, group.precision)}
-                  </ValueLabel>
-                )}
-              </g>
-            ))}
+            <LineMarkers
+              points={points}
+              render={(point, pointIndex, emphasized) => (
+                <g key={`${point.observation.id}-${point.time}`}>
+                  <Marker
+                    flag={point.flag}
+                    emphasized={emphasized}
+                    cx={x(point.time)}
+                    cy={y(point.value)}
+                    colour={colour}
+                  />
+                  {labels.has(pointIndex) && (
+                    <ValueLabel
+                      x={x(point.time)}
+                      y={y(point.value)}
+                      ringed={point.flag?.severity === "critical"}
+                    >
+                      {formatValue(point.value, group.precision)}
+                    </ValueLabel>
+                  )}
+                </g>
+              )}
+            />
           </g>
         );
       })}
     </g>
   );
-}
+});
 
 /**
  * Systolic and diastolic as one bar per reading, from low to high, as on
