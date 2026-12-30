@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Building, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,6 +6,7 @@ import { OrgSelector } from "@/components/Questionnaire/OrgSelector";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import useAuthUser from "@/hooks/useAuthUser";
+import { useInfiniteList } from "@/hooks/useInfiniteList";
 import organizationApi from "@/types/organization/organizationApi";
 import { WorkspaceOrganizationRead } from "@/types/workspace/workspace";
 import query from "@/Utils/request/query";
@@ -29,19 +29,17 @@ export function WorkspaceInstanceOrganizationSelector({
   const { t } = useTranslation();
   const user = useAuthUser();
   const [search, setSearch] = useState("");
-  const [limit, setLimit] = useState(PAGE_SIZE);
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["workspace-organization-options", user.id, search, limit],
-    // The list can hold every organization of a state, so fetch a page at a
-    // time; "Load More" raises the limit. Selected organizations come from
-    // `organizations`, not from this list.
-    // ponytail: refetches the whole list on each "Load More"; switch to
-    // useInfiniteQuery with offsets if people page past a few hundred.
-    queryFn: query.debounced(organizationApi.list, {
-      queryParams: { name: search || undefined, limit },
-    }),
-    placeholderData: keepPreviousData,
-  });
+  // The list can hold every organization of a state, so "Load More" fetches
+  // the next offset. Selected organizations come from `organizations`.
+  const { data, isLoading, isError, refetch, hasNextPage, fetchNextPage } =
+    useInfiniteList({
+      queryKey: ["workspace-organization-options", user.id, search],
+      ...query.infinite(organizationApi.list, {
+        queryParams: { name: search || undefined },
+        pageSize: PAGE_SIZE,
+        debounceInterval: 500,
+      }),
+    });
   const removeOrganization = (id: string) => {
     if (disabled) return;
     onChange(
@@ -55,15 +53,12 @@ export function WorkspaceInstanceOrganizationSelector({
       <OrgSelector
         selected={value}
         searchQuery={search}
-        onSearchChange={(next) => {
-          setSearch(next);
-          setLimit(PAGE_SIZE);
-        }}
+        onSearchChange={setSearch}
         isLoading={isLoading}
         organizations={data}
         onLoadMore={
-          data && data.count > data.results.length
-            ? () => setLimit((current) => current + PAGE_SIZE)
+          hasNextPage
+            ? () => fetchNextPage({ cancelRefetch: false })
             : undefined
         }
         onToggle={(id) => {

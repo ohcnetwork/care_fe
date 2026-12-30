@@ -282,7 +282,11 @@ async function mockWorkspaceApi(
           organization.name.toLowerCase().includes(name),
         );
         const offset = Number(url.searchParams.get("offset") ?? 0);
-        const limit = Number(url.searchParams.get("limit") ?? 14);
+        // CARE's CareLimitOffsetPagination caps a page at 200.
+        const limit = Math.min(
+          Number(url.searchParams.get("limit") ?? 14),
+          200,
+        );
         await route.fulfill({
           json: {
             count: matching.length,
@@ -1355,16 +1359,17 @@ test("instance organization access searches, replaces, and clears grants while p
   });
 });
 
-test("instance organization search loads more than one page of matches", async ({
+test("instance organization search loads every page of matches", async ({
   page,
 }) => {
   const record = workspace("instance");
   const api = await mockWorkspaceApi(page, { records: [record] });
   const sharedName = `Shared ${faker.string.alphanumeric(8)}`;
-  const matches = Array.from({ length: 51 }, (_, index) => ({
+  // More than the API's 200-per-request cap.
+  const matches = Array.from({ length: 201 }, (_, index) => ({
     ...api.roleOrganizations[0],
     id: faker.string.uuid(),
-    name: `${sharedName} ${String(index + 1).padStart(2, "0")}`,
+    name: `${sharedName} ${String(index + 1).padStart(3, "0")}`,
   }));
   api.roleOrganizations.push(...matches);
   const last = matches[matches.length - 1];
@@ -1381,11 +1386,11 @@ test("instance organization search loads more than one page of matches", async (
   await page
     .getByPlaceholder("Search Organizations", { exact: true })
     .fill(sharedName);
-  await expect(matchOptions).toHaveCount(50);
-  await expect(page.getByRole("option", { name: last.name })).toHaveCount(0);
-
-  await loadMore.click();
-  await expect(matchOptions).toHaveCount(51);
+  for (const shown of [50, 100, 150, 200]) {
+    await expect(matchOptions).toHaveCount(shown);
+    await loadMore.click();
+  }
+  await expect(matchOptions).toHaveCount(201);
   await expect(loadMore).toHaveCount(0);
   await page.getByRole("option", { name: last.name, exact: true }).click();
   await page.keyboard.press("Escape");
