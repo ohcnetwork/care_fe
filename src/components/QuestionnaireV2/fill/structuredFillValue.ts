@@ -69,16 +69,14 @@ const isBlank = (value: unknown) => value == null || value === "";
 function isEmptyQuantity(quantity: unknown): boolean {
   return (
     quantity == null ||
-    (isRecord(quantity) && isBlank(quantity.value) && isBlank(quantity.unit))
+    (isRecord(quantity) && Object.values(quantity).every(isBlank))
   );
 }
 
 function isEmptyDoseRange(range: unknown): boolean {
   return (
     range == null ||
-    (isRecord(range) &&
-      isEmptyQuantity(range.low) &&
-      isEmptyQuantity(range.high))
+    (isRecord(range) && Object.values(range).every(isEmptyQuantity))
   );
 }
 
@@ -324,6 +322,12 @@ export function coerceStructuredFillValue(
         type === "procedure"
       )
         row.dirty = true;
+      if (type === "medication_request") {
+        const instructions = row.dosage_instruction ?? [];
+        // A name is enough to fill; the prescriber completes the blank dosage.
+        if (Array.isArray(instructions) && !instructions.length)
+          row.dosage_instruction = [{ as_needed_boolean: false }];
+      }
       return row;
     });
   }

@@ -292,18 +292,25 @@ for (const timezoneId of ["America/Los_Angeles", "Asia/Kolkata"]) {
   });
 }
 
-const omittedDoses: Record<string, Record<string, unknown>> = {
-  "no dose": {},
-  "an empty dose": { dose_and_rate: {} },
-  "an empty dose quantity": {
+const { dosage_instruction: _omitted, ...nameOnlyRow } = medicationRow();
+
+const incompleteRows: Record<string, Record<string, unknown>> = {
+  "only a name": nameOnlyRow,
+  "an empty dosage list": medicationRow({}, { dosage_instruction: [] }),
+  "no dose, frequency or duration": medicationRow({
+    additional_instruction: [],
+    timing: {},
+  }),
+  "an empty dose": medicationRow({ dose_and_rate: {} }),
+  "an empty dose quantity": medicationRow({
     dose_and_rate: { type: "ordered", dose_quantity: {} },
-  },
-  "an empty dose range": {
+  }),
+  "an empty dose range": medicationRow({
     dose_and_rate: { type: "calculated", dose_range: { low: {}, high: {} } },
-  },
+  }),
 };
 
-for (const [name, instruction] of Object.entries(omittedDoses)) {
+for (const [name, row] of Object.entries(incompleteRows)) {
   test(`Scribe medication with ${name} is filled for the prescriber to complete`, async ({
     page,
   }) => {
@@ -312,11 +319,9 @@ for (const [name, instruction] of Object.entries(omittedDoses)) {
     const block = page.locator('[data-question-id="medication_request"]');
 
     await test.step("Fill the medication and render its collapsed card", async () => {
-      expect(
-        await setAnswer(page, "medication_request", [
-          medicationRow(instruction),
-        ]),
-      ).toEqual({ ok: true });
+      expect(await setAnswer(page, "medication_request", [row])).toEqual({
+        ok: true,
+      });
       await expect(
         block.getByText("Scribe med", { exact: true }),
       ).toBeVisible();
@@ -327,6 +332,7 @@ for (const [name, instruction] of Object.entries(omittedDoses)) {
       await expect(
         block.getByPlaceholder("Enter a number").first(),
       ).toBeEditable();
+      await expect(block.getByText("This field is required")).toHaveCount(0);
     });
 
     await test.step("Block submission until dose and frequency are complete", async () => {
@@ -359,7 +365,9 @@ test("Scribe medication with an invalid dose is rejected without replacing the a
     "quantity without a unit": { dose_quantity: { value: "1" } },
     "zero quantity": { dose_quantity: { value: "0", unit: tablet } },
     "text quantity": { dose_quantity: "500 mg" },
+    "quantity with only an unknown field": { dose_quantity: { amount: "1" } },
     "range without a low": { dose_range: { high: quantity } },
+    "range holding a single quantity": { dose_range: quantity },
     "quantity and range together": {
       dose_quantity: quantity,
       dose_range: { low: quantity, high: quantity },
