@@ -29,6 +29,7 @@ import {
   getVideoMimeType,
 } from "@/types/files/file";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
+import { readPrintBlob } from "@/Utils/printBlob";
 import { Printer } from "lucide-react";
 
 const PDFViewer = lazy(() => import("@/components/Common/PDFViewer"));
@@ -262,17 +263,8 @@ export default function FilePreviewDialog(props: FilePreviewProps) {
                       try {
                         const response = await fetch(fileUrl);
                         if (!response.ok) throw new Error();
-                        const bytes = await response.arrayBuffer();
-                        // Never trust the storage Content-Type: only print
-                        // real PDFs, as an inert application/pdf blob. Like
-                        // pdf.js, accept the header in the first 1024 bytes.
-                        const header = new TextDecoder("latin1").decode(
-                          bytes.slice(0, 1024),
-                        );
-                        if (!header.includes("%PDF-")) throw new Error();
-                        const blob = new Blob([bytes], {
-                          type: "application/pdf",
-                        });
+                        const { blob, isPdf } = await readPrintBlob(response);
+                        if (!isPdf) throw new Error();
                         const blobUrl = window.URL.createObjectURL(blob);
                         const iframe = document.createElement("iframe");
                         iframe.style.display = "none";

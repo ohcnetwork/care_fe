@@ -28,7 +28,7 @@ import {
 import { TypstCompileError } from "@/print/typstClient";
 import { type TypstPdfOptions, useTypstPdf } from "@/print/useTypstPdf";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
-import { isTouchDevice } from "@/Utils/utils";
+import { isAppleDevice, isTouchDevice } from "@/Utils/utils";
 
 const PdfPages = lazy(() => import("@/print/PdfPages"));
 
@@ -91,6 +91,26 @@ export default function TypstPrintPreview<TContent>({
     }
     window.open(url, "_blank", "noopener");
   }, [url, pdf, options.title, method, iframeLoaded, printDisabled]);
+
+  // The browser's own print would print this page, where distant pages are
+  // only low-resolution previews. Print the generated PDF instead.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key?.toLowerCase() !== "p" ||
+        !(isAppleDevice ? event.metaKey : event.ctrlKey) ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      event.preventDefault();
+      if (!event.repeat) print();
+    };
+    // Capture runs before the shortcut listener, which skips handled events.
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [print]);
 
   // The print dialog can only open by itself from the hidden iframe; other
   // methods need a click.

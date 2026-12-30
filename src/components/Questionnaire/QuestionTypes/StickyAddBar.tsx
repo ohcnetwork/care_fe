@@ -7,15 +7,8 @@ import {
   useState,
 } from "react";
 
+import { getScrollParent } from "@/Utils/getScrollParent";
 import { cn } from "@/lib/utils";
-
-/** The nearest ancestor of `element` set to scroll vertically. */
-function scrollContainerOf(element: HTMLElement) {
-  for (let node = element.parentElement; node; node = node.parentElement) {
-    if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return node;
-  }
-  return null;
-}
 
 /** Text entry: where a phone's keyboard opens. */
 function isTextField(element: EventTarget | null) {
@@ -82,7 +75,7 @@ export function StickyAddBar({ sticky, barRef, children }: StickyAddBarProps) {
     const bar = ref.current;
     if (!bar || !sticky) return;
     const place = () => {
-      const container = scrollContainerOf(bar);
+      const container = getScrollParent(bar);
       const padding = container
         ? parseFloat(getComputedStyle(container).paddingBottom) || 0
         : 0;

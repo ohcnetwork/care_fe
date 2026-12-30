@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   ChevronDown,
@@ -45,6 +45,7 @@ import reportApi from "@/types/emr/report/reportApi";
 import { TemplateBaseRead } from "@/types/emr/template/template";
 import templateApi from "@/types/emr/template/templateApi";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
+import { readPrintBlob } from "@/Utils/printBlob";
 import mutate from "@/Utils/request/mutate";
 import query, { callApi } from "@/Utils/request/query";
 import { formatDateTime, relativeTime } from "@/Utils/utils";
@@ -66,7 +67,6 @@ export default function ReportViewer({
   reportType = ReportType.DISCHARGE_SUMMARY,
 }: ReportViewerProps) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
   const { facility } = useCurrentFacilitySilently();
   const { hasPermission } = usePermissions();
 
@@ -81,6 +81,7 @@ export default function ReportViewer({
   const [autoGenTriggered, setAutoGenTriggered] = useState(false);
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const pollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const pollControllerRef = useRef<AbortController | null>(null);
   const generationStartRef = useRef<Date | null>(null);
 
   const canGenerateReport = hasPermission(
@@ -187,24 +188,31 @@ export default function ReportViewer({
     reportExtension?.toLowerCase() === "html" ||
     !!reportDetail?.mime_type?.startsWith("text/html");
 
-  const stopPolling = useCallback(() => {
+  const stopStatusChecks = useCallback(() => {
     if (pollIntervalRef.current) {
       clearInterval(pollIntervalRef.current);
       pollIntervalRef.current = null;
     }
+    pollControllerRef.current?.abort();
+    pollControllerRef.current = null;
+  }, []);
+
+  const stopPolling = useCallback(() => {
+    stopStatusChecks();
     if (pollTimeoutRef.current) {
       clearTimeout(pollTimeoutRef.current);
       pollTimeoutRef.current = null;
     }
     generationStartRef.current = null;
-  }, []);
+  }, [stopStatusChecks]);
 
   useEffect(() => stopPolling, [stopPolling]);
 
   const pollStatus = useCallback(
-    async (tmpl: TemplateBaseRead) => {
+    async (tmpl: TemplateBaseRead, signal: AbortSignal) => {
       try {
         const response = await callApi(reportApi.createReport, {
+          signal,
           body: {
             template_id: tmpl.id,
             associating_id: associatingId,
@@ -215,68 +223,47 @@ export default function ReportViewer({
           },
         });
 
-        if (response && Object.keys(response).length > 0) return;
-
-        const startTime = generationStartRef.current;
-        stopPolling();
-
-        const freshData = await queryClient.query({
-          queryKey: [
-            "reports",
-            associatingId,
-            "template",
-            effectiveTSlug,
-            reportType,
-            "fresh",
-          ],
-          queryFn: query(reportApi.listReports, {
-            queryParams: {
-              associating_id: associatingId,
-              upload_completed: "true",
-              report_type: reportType,
-              is_archived: "false",
-              template: effectiveTSlug,
-              limit: 1,
-            },
-          }),
-        });
-
-        const newReport = freshData?.results?.[0];
-        const isNewReport =
-          newReport &&
-          startTime &&
-          new Date(newReport.created_date) > startTime;
-
-        if (isNewReport) {
-          await refetchReports();
-          setSelectedReportId(newReport.id);
-          toast.success(t("report_generation_completed"));
-        } else {
-          toast.error(t("report_generation_failed"));
-        }
-
-        setIsGenerating(false);
+        // Slow checks can overlap. Only the first completion should refresh
+        // the report list, and late replies must not stop a new generation.
+        if (signal.aborted || (response && Object.keys(response).length > 0))
+          return;
       } catch {
-        // Continue polling on transient errors
+        // Continue polling on transient status errors.
+        return;
+      }
+
+      // The report is done, so the timeout no longer applies. Refresh the
+      // displayed list once, and ignore it if we left or started another run.
+      stopStatusChecks();
+      if (pollTimeoutRef.current) clearTimeout(pollTimeoutRef.current);
+      const startTime = generationStartRef.current;
+      const result = await refetchReports();
+      if (!startTime || generationStartRef.current !== startTime) return;
+
+      stopPolling();
+      setIsGenerating(false);
+      // The query cache reports request failures. Never select stale data.
+      if (result.isError) return;
+
+      const newReport = result.data?.results[0];
+      if (newReport && new Date(newReport.created_date) > startTime) {
+        setSelectedReportId(newReport.id);
+        toast.success(t("report_generation_completed"));
+      } else {
+        toast.error(t("report_generation_failed"));
       }
     },
-    [
-      associatingId,
-      reportType,
-      effectiveTSlug,
-      stopPolling,
-      queryClient,
-      refetchReports,
-      t,
-    ],
+    [associatingId, stopPolling, stopStatusChecks, refetchReports, t],
   );
 
   const startPolling = useCallback(
     (tmpl: TemplateBaseRead) => {
       if (pollIntervalRef.current || pollTimeoutRef.current) return;
 
+      const controller = new AbortController();
+      pollControllerRef.current = controller;
       pollIntervalRef.current = setInterval(
-        () => pollStatus(tmpl),
+        () => pollStatus(tmpl, controller.signal),
         POLL_INTERVAL_MS,
       );
 
@@ -384,16 +371,7 @@ export default function ReportViewer({
 
     try {
       const response = await fetch(pdfUrl);
-      const bytes = await response.arrayBuffer();
-      // Never trust the storage Content-Type. Like pdf.js, accept the PDF
-      // header in the first 1024 bytes; anything else (HTML-format reports)
-      // is printed in a sandbox without allow-scripts, so it stays inert.
-      const isPdf = new TextDecoder("latin1")
-        .decode(bytes.slice(0, 1024))
-        .includes("%PDF-");
-      const blob = new Blob([bytes], {
-        type: isPdf ? "application/pdf" : "text/html;charset=utf-8",
-      });
+      const { blob, isPdf } = await readPrintBlob(response);
       const blobUrl = window.URL.createObjectURL(blob);
       const iframe = document.createElement("iframe");
       if (!isPdf) {
