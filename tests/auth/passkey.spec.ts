@@ -16,7 +16,7 @@ import {
   type Credentials,
 } from "tests/helper/roleUser";
 import { freshTotp } from "tests/helper/totp";
-import { expectToast } from "tests/helper/ui";
+import { dismissToasts, expectToast } from "tests/helper/ui";
 import { expect, test, type Locator, type Page } from "tests/test";
 
 const STATUS_URL = "**/api/v1/auth/passkey/status/";
@@ -526,7 +526,7 @@ test.describe("Cancelled passkey changes", () => {
     }
   });
 
-  test("a change that finishes after Cancel leaves the next dialog open", async ({
+  test("a change that finishes after Cancel keeps the next dialog, unless its passkey is gone", async ({
     browser,
   }) => {
     const user = await createRoleUser({ role: "Staff" });
@@ -538,11 +538,13 @@ test.describe("Cancelled passkey changes", () => {
       submit,
       openNext,
       toast,
+      nextStaysOpen = true,
     }: {
       path: string;
       submit: string;
       openNext: () => Promise<unknown>;
       toast: string;
+      nextStaysOpen?: boolean;
     }) {
       let finish = () => {};
       const finished = new Promise<void>((resolve) => {
@@ -560,12 +562,17 @@ test.describe("Cancelled passkey changes", () => {
       await expect(page.getByRole("dialog")).toBeHidden();
 
       await openNext();
+      await expect(page.getByRole("dialog")).toBeVisible();
       finish();
       await expectToast(page, toast);
-      // Not `toBeVisible`: a dialog is still visible while it animates out.
-      await expect(page.getByRole("dialog")).toHaveAttribute("data-open");
-      await dialogButton(page, "Cancel").click();
+      if (nextStaysOpen) {
+        // Not `toBeVisible`: a dialog is still visible while it animates out.
+        await expect(page.getByRole("dialog")).toHaveAttribute("data-open");
+        await dialogButton(page, "Cancel").click();
+      }
       await expect(page.getByRole("dialog")).toBeHidden();
+      // The next step can wait for a toast with the same text.
+      await dismissToasts(page);
     }
 
     try {
@@ -576,24 +583,27 @@ test.describe("Cancelled passkey changes", () => {
         await finishLate({
           path: "/laptop/",
           submit: "Rename passkey",
-          openNext: () => chooseRowAction(page, "Ward phone", "Rename"),
+          openNext: () => chooseRowAction(page, "Ward laptop", "Rename"),
           toast: "Passkey renamed",
         });
       });
 
-      await test.step("Revoke a passkey", async () => {
-        await chooseRowAction(page, "Ward laptop", "Revoke");
-        await page
-          .getByRole("dialog")
-          .getByLabel("Password", { exact: true })
-          .fill(user.password);
-        await finishLate({
-          path: "/laptop/revoke/",
-          submit: "Revoke passkey",
-          openNext: () => chooseRowAction(page, "Ward phone", "Revoke"),
-          toast: "Passkey revoked",
+      for (const next of ["Ward phone", "Ward laptop"]) {
+        await test.step(`Revoke Ward laptop, then open ${next}`, async () => {
+          await chooseRowAction(page, "Ward laptop", "Revoke");
+          await page
+            .getByRole("dialog")
+            .getByLabel("Password", { exact: true })
+            .fill(user.password);
+          await finishLate({
+            path: "/laptop/revoke/",
+            submit: "Revoke passkey",
+            openNext: () => chooseRowAction(page, next, "Revoke"),
+            toast: "Passkey revoked",
+            nextStaysOpen: next !== "Ward laptop",
+          });
         });
-      });
+      }
 
       await test.step("Add a passkey", async () => {
         await openCreateStep(page, user);

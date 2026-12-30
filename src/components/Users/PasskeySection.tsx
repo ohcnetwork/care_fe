@@ -74,13 +74,6 @@ function readSessionPasskeyId() {
     ?.passkey_id;
 }
 
-/**
- * Closes the dialog of `passkey`. A request can finish after the user cancelled
- * and opened the dialog of another passkey, which then stays open.
- */
-const closeFor = (passkey: PasskeyRead) => (shown?: PasskeyRead) =>
-  shown?.id === passkey.id ? undefined : shown;
-
 /** The signed-in user's passkeys, in the Security tab. */
 export function PasskeySection() {
   const { t } = useTranslation();
@@ -116,7 +109,8 @@ export function PasskeySection() {
       silent: true,
     })(proof);
     toast.success(t("passkey_revoked"));
-    setToRevoke(closeFor(passkey));
+    // After a cancel, the dialog of another passkey can be open. It stays open.
+    setToRevoke((shown) => (shown?.id === passkey.id ? undefined : shown));
     if (passkey.id === sessionPasskeyId) {
       await signOut();
       return;
@@ -264,7 +258,7 @@ export function PasskeySection() {
           {toRename && (
             <RenamePasskeyForm
               passkey={toRename}
-              onClose={() => setToRename(closeFor(toRename))}
+              onClose={() => setToRename(undefined)}
             />
           )}
         </DialogContent>
@@ -351,7 +345,6 @@ function RenamePasskeyForm({ passkey, onClose }: RenamePasskeyFormProps) {
     onSuccess: () => {
       toast.success(t("passkey_renamed"));
       queryClient.invalidateQueries({ queryKey: ["passkeys"] });
-      onClose();
     },
   });
 
@@ -361,7 +354,10 @@ function RenamePasskeyForm({ passkey, onClose }: RenamePasskeyFormProps) {
       className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!nameMissing) rename({ name: name.trim() });
+        if (nameMissing) return;
+        // Not in the mutation's own `onSuccess`: that also runs after a cancel,
+        // when the dialog can be open again.
+        rename({ name: name.trim() }, { onSuccess: onClose });
       }}
     >
       <Field data-invalid={nameMissing}>
