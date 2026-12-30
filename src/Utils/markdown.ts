@@ -62,5 +62,8 @@ function tokensHaveContent(tokens: Token[]): boolean {
 
 /** Formatting-only lists, headings, quotes, and dividers are not report content. */
 export function hasMarkdownContent(content: string): boolean {
+  // A leading letter is visible text, even if the rest of the note contains
+  // formatting. Avoid parsing the whole note on every edit in that case.
+  if (/^\p{L}/u.test(content)) return true;
   return tokensHaveContent(richTextMarkdown.parse(content, {}));
 }

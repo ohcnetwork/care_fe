@@ -23,7 +23,7 @@ import {
   KEY_ENTER_COMMAND,
   type LexicalNode,
 } from "lexical";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { RichTextEditorProps } from "@/components/Common/RichTextEditor";
@@ -253,30 +253,10 @@ export default function RichTextEditorContent({
     }
   }, [value]);
 
-  if (hasParseError) {
-    return (
-      <div className="space-y-2">
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("rich_text_plain_text_fallback")}
-        </p>
-        <Textarea
-          aria-label={label}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder={placeholder}
-          disabled={disabled}
-          className="min-h-32"
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div
-      ref={wrapper}
-      data-disabled={disabled || undefined}
-      className="rounded-lg border border-input bg-background shadow-xs transition-[color,box-shadow] focus-within:border-primary-600 focus-within:ring-3 focus-within:ring-primary-100 data-disabled:cursor-not-allowed data-disabled:bg-muted motion-reduce:transition-none"
-    >
+  // Lexical owns edits while typing. A controlled echo of the same Markdown
+  // needs no plugin update. External replacements still use setMarkdown above.
+  const content = useMemo(
+    () => (
       <MDXEditor
         ref={editor}
         markdown={initialValue}
@@ -315,6 +295,35 @@ export default function RichTextEditorContent({
           notePlaceholderPlugin({ text: placeholder }),
         ]}
       />
+    ),
+    [disabled, initialValue, label, onChange, placeholder, t],
+  );
+
+  if (hasParseError) {
+    return (
+      <div className="space-y-2">
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("rich_text_plain_text_fallback")}
+        </p>
+        <Textarea
+          aria-label={label}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          disabled={disabled}
+          className="min-h-32"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={wrapper}
+      data-disabled={disabled || undefined}
+      className="rounded-lg border border-input bg-background shadow-xs transition-[color,box-shadow] focus-within:border-primary-600 focus-within:ring-3 focus-within:ring-primary-100 data-disabled:cursor-not-allowed data-disabled:bg-muted motion-reduce:transition-none"
+    >
+      {content}
     </div>
   );
 }
