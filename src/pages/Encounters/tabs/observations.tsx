@@ -51,13 +51,6 @@ function formatDisplayDate(dateStr: string) {
   return formattedDate;
 }
 
-function formatDisplayTime(dateStr: string) {
-  return new Date(dateStr).toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function groupObservationsByDate(
   observations: ObservationListRead[],
 ): GroupedObservations {
@@ -119,6 +112,10 @@ export const EncounterObservationsTab = () => {
     );
   }
 
+  const timeFormatter = new Intl.DateTimeFormat("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
   const groupedObservations = groupObservationsByDate(observations);
   const dates = Object.keys(groupedObservations).sort().reverse();
 
@@ -171,7 +168,7 @@ export const EncounterObservationsTab = () => {
                 return (
                   <div key={item.id} className="flex gap-4">
                     <div className="p-1 h-fit text-sm text-gray-700 bg-gray-100 rounded-md font-medium text-nowrap">
-                      {formatDisplayTime(item.effective_datetime)}:
+                      {timeFormatter.format(new Date(item.effective_datetime))}:
                     </div>
                     {item.main_code?.code ? (
                       <ObservationDetailSheet
