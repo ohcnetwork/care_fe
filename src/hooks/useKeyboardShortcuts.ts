@@ -201,10 +201,12 @@ export function useKeyboardShortcuts(
         return;
       }
 
-      const hasOpenOverlay = document.querySelector(
-        '[data-state="open"][data-slot="sheet-overlay"], [data-state="open"][data-slot="dialog-overlay"]',
-      );
-      if (hasOpenOverlay && contexts.includes("encounter")) {
+      const hasOpenOverlay =
+        contexts.includes("encounter") &&
+        document.querySelector(
+          '[data-state="open"][data-slot="sheet-overlay"], [data-state="open"][data-slot="dialog-overlay"]',
+        );
+      if (hasOpenOverlay) {
         return;
       }
 
@@ -212,9 +214,11 @@ export function useKeyboardShortcuts(
       if (!event.key) return;
 
       const key = event.key.toLowerCase();
-      const modifiedShortcut = Object.entries(
-        categorizedShortcuts.modified,
-      ).find(([keyCombo]) => matchesKeyCombo(keyCombo, event));
+      const modifiedShortcut =
+        (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) &&
+        Object.entries(categorizedShortcuts.modified).find(([keyCombo]) =>
+          matchesKeyCombo(keyCombo, event),
+        );
 
       if (modifiedShortcut) {
         const [, shortcut] = modifiedShortcut;
