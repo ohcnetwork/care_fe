@@ -52,14 +52,19 @@ export const DispenseButton = ({
     },
   });
 
-  const invoice = async (chargeItems: ChargeItemRead[]) => {
+  /** Invoices the charge items to the patient's open account. Without one,
+   *  the automatic invoice after a dispense is skipped quietly; the manual
+   *  action says why nothing happened. */
+  const invoice = async (chargeItems: ChargeItemRead[], manual = false) => {
     const accountId = account?.id ?? (await refetchAccount()).data?.id;
-    if (accountId) {
-      issueInvoice({
-        account: accountId,
-        charge_items: chargeItems.map((item) => item.id),
-      });
+    if (!accountId) {
+      if (manual) toast.error(t("dispense_no_billing_account"));
+      return;
     }
+    issueInvoice({
+      account: accountId,
+      charge_items: chargeItems.map((item) => item.id),
+    });
   };
 
   if (!selectedEncounter) return null;
@@ -74,7 +79,7 @@ export const DispenseButton = ({
         setOpen(false);
         invoice(chargeItems);
       }}
-      onCreateInvoice={invoice}
+      onCreateInvoice={(chargeItems) => invoice(chargeItems, true)}
       isCreatingInvoice={isIssuingInvoice}
     />
   );

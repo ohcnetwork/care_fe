@@ -192,6 +192,9 @@ export default function DispenseDrawer({
       return;
     }
     const key = crypto.randomUUID();
+    // The draft keeps its location: a later refetch of the automatic one
+    // must not move items already allocated from it.
+    if (!chosenLocation && location) setChosenLocation(location);
     setItems((current) => [
       ...current,
       { key, productKnowledge, lot: "auto", quantity: "1" },

@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   Folder,
   ListFilter,
+  RotateCw,
   Search,
   Star,
   X,
@@ -140,6 +141,7 @@ export function DispenseItemSearch(props: Props) {
         addedIds={props.addedIds}
         onAdd={props.onAdd}
         isMobile
+        autoFocus={false}
       />
     );
   }
@@ -291,10 +293,13 @@ function SearchContent({
   inputRef,
   split,
   isMobile = false,
+  autoFocus = true,
 }: Omit<Props, "autoOpen" | "inline" | "disabled"> & {
   onSearchChange?: (search: string) => void;
   inputRef?: React.RefObject<HTMLInputElement | null>;
   isMobile?: boolean;
+  /** Whether a drawer that opens with this search focuses it. */
+  autoFocus?: boolean;
   split?: {
     inputProps: React.ComponentProps<typeof CommandPrimitive.Input>;
     renderInput: (
@@ -380,17 +385,22 @@ function SearchContent({
   });
 
   // One list in groups; a product shows once, in the first group it fits.
+  // Starred and recent are filtered here, by any of a product's names as the
+  // server searches; the server's results already match.
   const matches = (item: ProductKnowledgeBase) =>
-    !searchLower || item.name.toLowerCase().includes(searchLower);
+    !searchLower ||
+    [item.name, ...(item.names ?? []).map(({ name }) => name)].some((name) =>
+      name.toLowerCase().includes(searchLower),
+    );
   const seen = new Set<string>();
   const takeUnseen = (items: ProductKnowledgeBase[]) =>
     items.filter((item) => {
-      if (seen.has(item.id) || !matches(item)) return false;
+      if (seen.has(item.id)) return false;
       seen.add(item.id);
       return true;
     });
-  const starredItems = category ? [] : takeUnseen(favourites);
-  const recentItems = category ? [] : takeUnseen(recents);
+  const starredItems = category ? [] : takeUnseen(favourites.filter(matches));
+  const recentItems = category ? [] : takeUnseen(recents.filter(matches));
   const results =
     (searchLower || category) && !searchQuery.isFetching
       ? takeUnseen(searchQuery.data?.results ?? [])
@@ -540,6 +550,7 @@ function SearchContent({
           >
             <InputGroupInput
               data-slot="command-input"
+              data-autofocus={autoFocus ? undefined : "false"}
               type="search"
               enterKeyHint="search"
               placeholder={
@@ -861,9 +872,12 @@ function ItemRow({
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const { data: lots, isLoading } = useQuery(
-    dispenseInventoryQuery(facilityId, locationId, item.id),
-  );
+  const {
+    data: lots,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery(dispenseInventoryQuery(facilityId, locationId, item.id));
   const stock = lots ? summarizeStock(lots) : undefined;
   const inStock = !!stock && isPositive(stock.available);
 
@@ -879,6 +893,7 @@ function ItemRow({
         className={cn(
           popoverListItem,
           popoverListItemWithAction,
+          isError && "pe-20",
           "min-w-0 flex-1 cursor-pointer [&>svg:last-child]:hidden",
         )}
       >
@@ -898,19 +913,21 @@ function ItemRow({
           >
             {isLoading
               ? t("loading_stock")
-              : inStock
-                ? [
-                    t("dispense_available_quantity", {
-                      quantity: formatQuantity(stock.available),
-                    }),
-                    stock.expiry &&
-                      t("dispense_expiry_short", {
-                        date: formatDate(stock.expiry, "MM/yy"),
+              : isError
+                ? t("dispense_stock_load_failed")
+                : inStock
+                  ? [
+                      t("dispense_available_quantity", {
+                        quantity: formatQuantity(stock.available),
                       }),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")
-                : t("out_of_stock_here")}
+                      stock.expiry &&
+                        t("dispense_expiry_short", {
+                          date: formatDate(stock.expiry, "MM/yy"),
+                        }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : t("out_of_stock_here")}
           </span>
         </span>
         {added && (
@@ -924,6 +941,30 @@ function ItemRow({
           </Badge>
         )}
       </CommandItem>
+      {/* A failed lookup isn't "out of stock": it can be tried again. */}
+      {isError && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`${t("retry")}: ${item.name}`}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            refetch();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.stopPropagation();
+            }
+          }}
+          // Beside the star, which sits at the row's end.
+          className="absolute end-10 text-muted-foreground hover:text-foreground"
+        >
+          <RotateCw aria-hidden="true" />
+        </Button>
+      )}
       <Button
         type="button"
         variant="ghost"

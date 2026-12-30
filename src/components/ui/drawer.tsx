@@ -87,9 +87,10 @@ type DrawerHeight = keyof typeof drawerHeightClasses;
 // A drawer focuses its popup, not the search field inside it. On iOS the keyboard
 // only opens if the field is focused while the tap is still being handled, which
 // is when the content mounts (what native autoFocus relies on) and not Base UI's
-// deferred initial focus. Mark a field with data-autofocus to opt in.
+// deferred initial focus. Mark a field with data-autofocus to opt in, or
+// data-autofocus="false" to opt a search field out.
 const DRAWER_AUTOFOCUS_SELECTOR =
-  '[data-autofocus], [data-slot="command-input"], input[role="combobox"]';
+  ':is([data-autofocus], [data-slot="command-input"], input[role="combobox"]):not([data-autofocus="false"])';
 
 function focusDrawerSearchInput(popup: HTMLElement | null) {
   if (!popup) return;

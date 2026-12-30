@@ -23,9 +23,11 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
+import { popoverListRowHeight } from "@/components/ui/popover-list-styles";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
 } from "@/components/ui/select";
@@ -233,14 +235,22 @@ function ExpiryBadge({
       className="tabular-nums"
     >
       <Icon data-icon="inline-start" aria-hidden="true" className="size-3" />
-      {compact
-        ? t("dispense_expiry_short", { date })
-        : t(
-            tone === "expired"
-              ? "dispense_lot_expired"
-              : "dispense_lot_expiring_soon",
-            { date },
-          )}
+      {compact ? (
+        <>
+          {t("dispense_expiry_short", { date })}
+          <span className="sr-only">
+            {", "}
+            {t(tone === "expired" ? "expired" : "dispense_expires_soon")}
+          </span>
+        </>
+      ) : (
+        t(
+          tone === "expired"
+            ? "dispense_lot_expired"
+            : "dispense_lot_expiring_soon",
+          { date },
+        )
+      )}
     </Badge>
   );
 }
@@ -326,6 +336,15 @@ function LotName({ name }: { name: string }) {
       {name}
     </span>
   );
+}
+
+/** Whether the row's lot resolves to the one lot here: auto, with one lot,
+ *  draws only from it. A chosen lot that's gone resolves to none, so the
+ *  picker stays to choose its replacement. */
+function isSoleLot(lots: InventoryRead[], lot: DispenseLotChoice) {
+  if (lots.length !== 1) return false;
+  const resolved = lot === "auto" ? lots[0].id : lot;
+  return resolved === lots[0].id;
 }
 
 /** The lots a row draws from: the chosen lot, or on auto those allocated
@@ -466,7 +485,7 @@ function ItemTable({
               <TableCell className="py-2 whitespace-normal">
                 {lots === undefined ? (
                   <Skeleton className="h-9 w-full" />
-                ) : lots.length === 1 ? (
+                ) : isSoleLot(lots, item.lot) ? (
                   // One lot: nothing to choose, so it's stated, not a select.
                   // Long batch numbers wrap rather than widen the column or
                   // lose characters: they're matched against the pack.
@@ -495,25 +514,29 @@ function ItemTable({
                       <LotTriggerContent row={row} />
                     </SelectTrigger>
                     <SelectContent className="max-w-md min-w-80">
-                      <SelectItem
-                        value="auto"
-                        textValue={t("dispense_lot_auto")}
-                        description={<AutoLotMeta row={row} />}
-                      >
-                        <span className="font-medium">
-                          {t("dispense_lot_auto")}
-                        </span>
-                      </SelectItem>
-                      {lots.map((inventory) => (
+                      <SelectGroup>
                         <SelectItem
-                          key={inventory.id}
-                          value={inventory.id}
-                          textValue={lotLabel(inventory, t)}
-                          description={<LotMeta inventory={inventory} />}
+                          value="auto"
+                          textValue={t("dispense_lot_auto")}
+                          description={<AutoLotMeta row={row} />}
+                          className={popoverListRowHeight}
                         >
-                          <LotName name={lotLabel(inventory, t)} />
+                          <span className="font-medium">
+                            {t("dispense_lot_auto")}
+                          </span>
                         </SelectItem>
-                      ))}
+                        {lots.map((inventory) => (
+                          <SelectItem
+                            key={inventory.id}
+                            value={inventory.id}
+                            textValue={lotLabel(inventory, t)}
+                            description={<LotMeta inventory={inventory} />}
+                            className={popoverListRowHeight}
+                          >
+                            <LotName name={lotLabel(inventory, t)} />
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 ) : (
@@ -648,7 +671,7 @@ function ItemCards({ rows, highlightKey, onChange, onRemove }: Props) {
 
               {lots === undefined ? (
                 <Skeleton className="my-2.5 h-5 w-40" />
-              ) : lots.length === 1 ? (
+              ) : isSoleLot(lots, item.lot) ? (
                 // One lot here: the same field, read-only, saying why it can't change.
                 <p className="my-2 flex min-h-11 items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
                   <span className="shrink-0 text-muted-foreground">

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Command as CommandPrimitive } from "cmdk";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -40,6 +41,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { SearchFilterField } from "@/components/Common/SearchFilterField";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
+import { useInfiniteList } from "@/hooks/useInfiniteList";
 
 import { LocationRead } from "@/types/location/location";
 import locationApi from "@/types/location/locationApi";
@@ -72,7 +74,11 @@ export function useDispenseLocationRecents(facilityId: string) {
       ...recents.filter(({ id }) => id !== location.id),
     ].slice(0, RECENTS_LIMIT);
     setRecents(next);
-    localStorage.setItem(recentsKey(facilityId), JSON.stringify(next));
+    try {
+      localStorage.setItem(recentsKey(facilityId), JSON.stringify(next));
+    } catch {
+      // Storage full or blocked: the list holds for this session only.
+    }
   };
 
   return { recents, remember };
@@ -151,17 +157,24 @@ export function DispenseLocationList({
   const backName = trail.at(-2)?.name ?? t("my_locations");
   const id = useId();
 
-  const { data, isFetching } = useQuery({
+  // Pages of 50, the next loaded as the list scrolls to its end.
+  const {
+    data,
+    isFetching,
+    isFetchingNextPage,
+    ref: loadMoreRef,
+  } = useInfiniteList({
     queryKey: ["locations", facilityId, "dispense", parent?.id, search],
-    queryFn: query.debounced(locationApi.list, {
+    ...query.infinite(locationApi.list, {
       pathParams: { facility_id: facilityId },
       queryParams: {
         mode: "kind",
-        limit: 50,
         parent: !search && parent ? parent.id : undefined,
         mine: !search && !parent ? true : undefined,
         name: search || undefined,
       },
+      pageSize: 50,
+      debounceInterval: 500,
     }),
   });
 
@@ -240,22 +253,28 @@ export function DispenseLocationList({
         )}
       >
         <SearchFilterField>
-          <InputGroupInput
-            type="search"
+          {/* cmdk's input, so the active option is announced as it moves. */}
+          <CommandPrimitive.Input
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onValueChange={setSearch}
             onKeyDown={(event) => {
               if (event.key === "Backspace" && !search && trail.length > 0) {
                 event.preventDefault();
                 setTrail(trail.slice(0, -1));
               }
             }}
-            placeholder={t("search_locations")}
-            aria-label={t("search_locations")}
-            enterKeyHint="search"
-            // The keyboard opens when the user taps the field, not before.
-            autoFocus={!isMobile}
-          />
+            asChild
+          >
+            <InputGroupInput
+              data-slot="command-input"
+              type="search"
+              placeholder={t("search_locations")}
+              aria-label={t("search_locations")}
+              enterKeyHint="search"
+              // The keyboard opens when the user taps the field, not before.
+              autoFocus={!isMobile}
+            />
+          </CommandPrimitive.Input>
         </SearchFilterField>
         {parent && !search && (
           <section
@@ -349,6 +368,16 @@ export function DispenseLocationList({
             </div>
             {locations.map((location) => row(location, { showPath: !!search }))}
           </CommandGroup>
+        )}
+        <div ref={loadMoreRef} aria-hidden="true" />
+        {isFetchingNextPage && (
+          <div
+            role="status"
+            className="flex items-center justify-center gap-2 py-3 text-sm text-muted-foreground"
+          >
+            <Spinner className="size-4" />
+            {t("loading_more")}
+          </div>
         )}
       </CommandList>
     </Command>

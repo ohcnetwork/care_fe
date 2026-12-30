@@ -9,6 +9,7 @@ import {
   add,
   decimal,
   isGreaterThan,
+  isLessThan,
   isPositive,
   isValidDecimal,
   min,
@@ -100,7 +101,12 @@ export function allocate(
 
   if (pool.length === 0)
     return { allocations: [], available, error: "no_stock" };
-  if (!isValidDecimal(quantity) || !isPositive(quantity)) {
+  // At least one, as the quantity fields' min={1}.
+  if (
+    !isValidDecimal(quantity) ||
+    !isPositive(quantity) ||
+    isLessThan(quantity, 1)
+  ) {
     return { allocations: [], available, error: "invalid_quantity" };
   }
   if (isGreaterThan(quantity, available)) {
