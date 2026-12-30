@@ -1,3 +1,4 @@
+import { createDateFormatter } from "@/Utils/createDateFormatter";
 import {
   AccountBase,
   AccountBillingStatus,
@@ -44,3 +45,12 @@ export const getChargeItemResourceUrl = (
       return "";
   }
 };
+
+export function createAccountDateFormatter() {
+  const format = createDateFormatter("en-IN", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  return (date?: string) => (date ? format(new Date(date)) : "-");
+}

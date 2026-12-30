@@ -243,6 +243,17 @@ function RangePanel({
     initial.from && !initial.to ? "to" : "from",
   );
   const [hovered, setHovered] = useState<Date>();
+  // Only End previews a range. Remember the pointer while choosing Start
+  // in case the user tabs to End without moving it.
+  const lastHover = useRef<Date | undefined>(undefined);
+  const trackHover = (day: Date | undefined) => {
+    lastHover.current = day;
+    if (activeEdge === "to") setHovered(day);
+  };
+  const activate = (edge: Edge) => {
+    setActiveEdge(edge);
+    if (edge === "to") setHovered(lastHover.current);
+  };
 
   useEffect(() => {
     if (!autoFocus) return;
@@ -295,7 +306,7 @@ function RangePanel({
     saveRange(next);
     setText({ from: fieldDate(next.from), to: fieldDate(next.to) });
     setErrors({ from: "", to: "" });
-    setHovered(undefined);
+    trackHover(undefined);
   };
   const commit = (edge: Edge, input: string) => {
     const error = validate(input);
@@ -330,7 +341,7 @@ function RangePanel({
         from: date,
         to: current.to && current.to >= date ? current.to : undefined,
       });
-      setActiveEdge("to");
+      activate("to");
       keepMonth.current = true;
       toRef.current?.focus({ preventScroll: true });
       keepMonth.current = false;
@@ -427,7 +438,7 @@ function RangePanel({
               invalid={!!errors[edge]}
               describedBy={errors[edge] ? `${id}-${edge}-error` : undefined}
               onFocus={() => {
-                setActiveEdge(edge);
+                activate(edge);
                 const date = latestRange.current[edge];
                 if (
                   date &&
@@ -446,7 +457,7 @@ function RangePanel({
               onCommit={(value) => commit(edge, value)}
               onEnter={() => {
                 if (edge === "from") {
-                  setActiveEdge("to");
+                  activate("to");
                   toRef.current?.focus();
                 } else {
                   applyRef.current?.focus();
@@ -462,8 +473,8 @@ function RangePanel({
       <DatePickerCalendar
         nav={nav}
         markedDates={[range.from, range.to]}
-        onNavigate={() => setHovered(undefined)}
-        onMouseLeave={() => setHovered(undefined)}
+        onNavigate={() => trackHover(undefined)}
+        onMouseLeave={() => trackHover(undefined)}
       >
         <Calendar
           mode="range"
@@ -473,7 +484,7 @@ function RangePanel({
           // onSelect (not onDayClick) keeps DayPicker's selection controlled by this draft.
           onSelect={(_, day) => handleDay(day)}
           onDayMouseEnter={(day, modifiers) => {
-            if (!modifiers.disabled) setHovered(startOfDay(day));
+            if (!modifiers.disabled) trackHover(startOfDay(day));
           }}
           disabled={disabled}
           startMonth={bounds.min}

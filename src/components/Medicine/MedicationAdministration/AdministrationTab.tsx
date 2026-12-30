@@ -19,6 +19,7 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 import { MedicationRequestEmptyState as EmptyState } from "@/components/Medicine/MedicationRequestTable";
 
+import { createDateFormatter } from "@/Utils/createDateFormatter";
 import query from "@/Utils/request/query";
 import { formatName } from "@/Utils/utils";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
@@ -129,6 +130,11 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   productType: selectedProductType = ProductKnowledgeType.medication,
 }) => {
   const { t } = useTranslation();
+  const formatTime = createDateFormatter("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
   const subpathMatch = useRouteParams("/facility/:facilityId");
   const facilityIdExists = !!subpathMatch?.facilityId;
   const { facilityId } = useCurrentFacilitySilently();
@@ -620,6 +626,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                   .filter((group) => showStopped || group.hasActiveRequests)
                   .map((group) => (
                     <GroupedMedicationRow
+                      formatTime={formatTime}
                       key={group.productId}
                       group={group}
                       visibleSlots={visibleSlots}

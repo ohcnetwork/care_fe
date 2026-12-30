@@ -76,6 +76,7 @@ import { PatientHeader } from "@/components/Patient/PatientHeader";
 import useBreakpoints from "@/hooks/useBreakpoints";
 import { navigate } from "@/lib/router/navigate";
 import {
+  createAccountDateFormatter,
   isAccountActiveAndBillable,
   isAccountBillingClosed,
 } from "@/pages/Facility/billing/account/utils";
@@ -85,15 +86,6 @@ import AccountSheet from "./AccountSheet";
 import TransferPaymentSheet from "./TransferPaymentSheet";
 import BedChargeItemsTable from "./components/BedChargeItemsTable";
 import ChargeItemsTable from "./components/ChargeItemsTable";
-
-function formatDate(date?: string) {
-  if (!date) return "-";
-  return new Date(date).toLocaleDateString("en-IN", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
 
 export const ACCOUNT_TABS = [
   "invoices",
@@ -127,6 +119,7 @@ function AccountShow({
   paymentType?: string;
 }) {
   const { t } = useTranslation();
+  const formatDate = createAccountDateFormatter();
   const [sheetOpen, setSheetOpen] = useState(false);
   const openPaymentSheet = (type: AccountPaymentType) => {
     navigate({

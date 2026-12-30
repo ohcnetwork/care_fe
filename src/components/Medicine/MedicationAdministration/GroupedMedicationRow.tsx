@@ -62,6 +62,7 @@ const WindowCap: React.FC<{ label: string; date: Date }> = ({
 interface GroupedMedicationRowProps {
   group: GroupedMedication;
   visibleSlots: TimeSlot[];
+  formatTime: (date: Date) => string;
   currentDate: Date;
   administrations?: MedicationAdministrationRead[];
   expandedGroups: Set<string>;
@@ -81,6 +82,7 @@ interface GroupedMedicationRowProps {
 const IndividualMedicationRow: React.FC<{
   medication: MedicationRequestRead;
   visibleSlots: TimeSlot[];
+  formatTime: (date: Date) => string;
   currentDate: Date;
   administrations?: MedicationAdministrationRead[];
   onEditAdministration: (
@@ -94,6 +96,7 @@ const IndividualMedicationRow: React.FC<{
 }> = ({
   medication,
   visibleSlots,
+  formatTime,
   currentDate,
   administrations,
   onEditAdministration,
@@ -241,10 +244,7 @@ const IndividualMedicationRow: React.FC<{
                     onClick={() => onEditAdministration(medication, admin)}
                   >
                     <CareIcon icon="l-check-circle" className="size-3" />
-                    {new Date(admin.occurrence_period_start).toLocaleTimeString(
-                      "en-US",
-                      { hour: "numeric", minute: "2-digit", hour12: true },
-                    )}
+                    {formatTime(new Date(admin.occurrence_period_start))}
                   </Button>
                 );
               })}
@@ -302,6 +302,7 @@ const IndividualMedicationRow: React.FC<{
 export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
   group,
   visibleSlots,
+  formatTime,
   currentDate,
   administrations,
   expandedGroups,
@@ -541,13 +542,7 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
                           if (med) onEditAdministration(med, admin);
                         }}
                       >
-                        {new Date(
-                          admin.occurrence_period_start,
-                        ).toLocaleTimeString("en-US", {
-                          hour: "numeric",
-                          minute: "2-digit",
-                          hour12: true,
-                        })}
+                        {formatTime(new Date(admin.occurrence_period_start))}
                       </Button>
                     );
                   })}
@@ -607,6 +602,7 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
             key={medication.id}
             medication={medication}
             visibleSlots={visibleSlots}
+            formatTime={formatTime}
             currentDate={currentDate}
             administrations={administrations}
             onEditAdministration={onEditAdministration}
