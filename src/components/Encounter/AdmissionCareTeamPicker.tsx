@@ -158,12 +158,11 @@ export function AdmissionCareTeamPicker({
       : departments;
 
   const isMember = (user: UserReadMinimal) => memberIds.includes(user.id);
-  // Members can't be picked, so list them last to keep the highlighted row in view.
   const staff = [...(staffResults ?? [])].sort(
     (a, b) => Number(isMember(a)) - Number(isMember(b)),
   );
 
-  // Departments load above the staff and can push the highlighted row out of view.
+  // Late departments can push the highlighted row out of view.
   const departmentCount = departmentSearchQuery.data?.results.length ?? 0;
   useEffect(() => {
     if (!departmentCount) return;

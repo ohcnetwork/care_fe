@@ -67,7 +67,6 @@ const pickRole = async (page: Page, role: string) => {
   await page.getByRole("option", { name: role, exact: true }).click();
 };
 
-/** Enter picks the person found first, even once departments load above them. */
 const pickWithLateDepartments = async (page: Page, username: string) => {
   const name = userDisplayName(await apiRequest(`/api/v1/users/${username}/`));
   let showDepartments = () => {};
@@ -302,7 +301,6 @@ test("People who can still be picked come before current members", async ({
   const search = page.getByPlaceholder("Search staff or departments");
   const doctor = staffOption(page, "care-doctor");
 
-  // The search returns the current members first.
   await page.route(/\/facility\/[^/]+\/users\/\?/, async (route) => {
     const response = await route.fetch();
     const staff = await response.json();
