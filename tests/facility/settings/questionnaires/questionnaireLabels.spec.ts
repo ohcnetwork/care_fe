@@ -26,8 +26,30 @@ test("duplicate question titles keep distinct labels without numbered prefixes",
 });
 
 test("appointment note validation rejects formatting-only rich text", () => {
-  for (const note of ["", " ", "# ", "- ", "> ", "---", "- [ ]"]) {
+  for (const note of [
+    "",
+    " ",
+    "# ",
+    "- ",
+    "> ",
+    "---",
+    "- [ ]",
+    "- [x]",
+    "1. ",
+    "  [ref]: https://example.org",
+    "<u></u>",
+    "---\n---",
+  ]) {
     expect(hasMarkdownContent(note), JSON.stringify(note)).toBe(false);
   }
-  expect(hasMarkdownContent("**Patient requested another date**")).toBe(true);
+  for (const note of [
+    "Patient requested **another date**",
+    "രോഗി",
+    "**Patient requested another date**",
+    "1. Follow up",
+    "Follow up\n---",
+    "Findings | Notes\n--- | ---",
+  ]) {
+    expect(hasMarkdownContent(note), JSON.stringify(note)).toBe(true);
+  }
 });
