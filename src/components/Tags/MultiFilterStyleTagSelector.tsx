@@ -90,6 +90,12 @@ export function MultiFilterStyleTagSelector({
   const isMobile = useIsMobile();
   const { t } = useTranslation();
 
+  // Rows share query keys. Keep the cache lifecycle intact, but only
+  // update the menus that are displaying the results.
+  const showRoot = open || mobileDrawerOpen;
+  const showChildren =
+    (open && !!groupPopoverOpen) || (childDrawerOpen && !!selectedGroup);
+
   // Fetch top-level tags (both instance and facility tags in one call)
   const { data: rootTags, isLoading: isLoadingRoot } = useQuery({
     queryKey: ["tags", resource, search, facilityId],
@@ -101,7 +107,8 @@ export function MultiFilterStyleTagSelector({
         ...(facilityId && { facility: facilityId }),
       },
     }),
-    enabled: open || mobileDrawerOpen,
+    enabled: showRoot,
+    notifyOnChangeProps: showRoot ? undefined : [],
   });
 
   // Fetch children for active group popover (both instance and facility tags in one call)
@@ -121,8 +128,8 @@ export function MultiFilterStyleTagSelector({
         ...(facilityId && { facility: facilityId }),
       },
     }),
-    enabled:
-      (open && !!groupPopoverOpen) || (childDrawerOpen && !!selectedGroup),
+    enabled: showChildren,
+    notifyOnChangeProps: showChildren ? undefined : [],
   });
 
   const isSelected = (tag: TagConfig) => selected.some((t) => t.id === tag.id);
