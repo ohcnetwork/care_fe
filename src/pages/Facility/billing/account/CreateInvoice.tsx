@@ -359,7 +359,7 @@ export function CreateInvoicePage({
     "border-r border-gray-200 font-medium text-gray-950 text-sm";
 
   return (
-    <div className="space-y-8 relative">
+    <div className="space-y-8 relative pt-4">
       {showHeader && (
         <div className="flex items-start justify-between flex-col sm:flex-row gap-4 sm:items-center border-b-3 border-double pb-4">
           <div className="flex gap-3 sm:gap-6 flex-col md:flex-row">
