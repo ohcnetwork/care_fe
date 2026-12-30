@@ -175,12 +175,54 @@ function AddUserSheet({ patientId }: AddUserSheetProps) {
   );
 }
 
+function RemoveUserButton({
+  user,
+  onRemove,
+}: {
+  user: UserReadMinimal;
+  onRemove: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="absolute top-0 right-0"
+        aria-label={t("remove_name", { name: formatName(user) })}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <CareIcon icon="l-trash" />
+      </Button>
+      <ConfirmActionDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t("remove_user")}
+        description={
+          <Trans
+            i18nKey="are_you_sure_want_to_remove"
+            values={{
+              name: formatName(user),
+            }}
+            components={{
+              strong: (
+                <strong className="inline-block align-bottom truncate max-w-72 sm:max-w-full md:max-w-full lg:max-w-full xl:max-w-full" />
+              ),
+            }}
+          />
+        }
+        variant="destructive"
+        confirmText={t("remove")}
+        onConfirm={() => onRemove(user.id)}
+      />
+    </>
+  );
+}
+
 export const PatientUsers = ({ patientData }: PatientProps) => {
   const patientId = patientData.id;
-  const [userToRemove, setUserToRemove] = useState<UserReadMinimal | null>(
-    null,
-  );
-
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { hasPermission } = usePermissions();
@@ -210,7 +252,7 @@ export const PatientUsers = ({ patientData }: PatientProps) => {
     },
   });
 
-  const ManageUsers = () => {
+  const renderManageUsers = () => {
     if (!users?.results?.length) {
       return (
         <div className="h-full space-y-2 mt-2 text-center rounded-lg bg-white px-7 py-12 border border-secondary-300 text-lg text-secondary-600">
@@ -219,7 +261,10 @@ export const PatientUsers = ({ patientData }: PatientProps) => {
       );
     }
     return (
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div
+        key={patientId}
+        className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+      >
         {users?.results.map((user) => (
           <div
             key={user.id}
@@ -250,14 +295,7 @@ export const PatientUsers = ({ patientData }: PatientProps) => {
                 </div>
               </div>
               {canWritePatient && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="absolute top-0 right-0"
-                  onClick={() => setUserToRemove(user)}
-                >
-                  <CareIcon icon="l-trash" />
-                </Button>
+                <RemoveUserButton user={user} onRemove={removeUser} />
               )}
             </div>
             <div className="mt-4 grid grid-cols-2  gap-y-2">
@@ -269,27 +307,6 @@ export const PatientUsers = ({ patientData }: PatientProps) => {
                 </div>
               </div>
             </div>
-            <ConfirmActionDialog
-              open={!!userToRemove}
-              onOpenChange={(open) => !open && setUserToRemove(null)}
-              title={t("remove_user")}
-              description={
-                <Trans
-                  i18nKey="are_you_sure_want_to_remove"
-                  values={{
-                    name: formatName(user),
-                  }}
-                  components={{
-                    strong: (
-                      <strong className="inline-block align-bottom truncate max-w-72 sm:max-w-full md:max-w-full lg:max-w-full xl:max-w-full" />
-                    ),
-                  }}
-                />
-              }
-              variant="destructive"
-              confirmText={t("remove")}
-              onConfirm={() => removeUser(userToRemove!.id)}
-            />
           </div>
         ))}
       </div>
@@ -306,7 +323,7 @@ export const PatientUsers = ({ patientData }: PatientProps) => {
             </div>
             {canWritePatient && <AddUserSheet patientId={patientId} />}
           </div>
-          <ManageUsers />
+          {renderManageUsers()}
         </div>
       </div>
     </div>
