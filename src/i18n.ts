@@ -55,6 +55,16 @@ const fetchJson = (
     return response.json();
   });
 
+function loadCoreLocale(language: string) {
+  const path = __CORE_LOCALE_PATHS__[language];
+  const loadUnversioned = () => fetchJson(`/locale/${language}.json`);
+  if (!path) return loadUnversioned();
+
+  // An older tab may request a bundle removed by a deployment. Read the
+  // current public file without caching if that version is unavailable.
+  return fetchJson(path, "default").catch(loadUnversioned);
+}
+
 // i18next finishes init, and each language change, only once every namespace
 // in `ns` has loaded, and useTranslation suspends the app until then. So only
 // the core namespace, served from this origin, is a namespace i18next waits
@@ -111,14 +121,7 @@ export async function initI18n() {
           return;
         }
 
-        const localUrl = `/locale/${language}.json`;
-        // Only built-in files have content versions. Keep development edits,
-        // remote overrides and plugin translations fresh on every visit.
-        const version = __CORE_LOCALE_VERSIONS__[language];
-        fetchJson(
-          version ? `${localUrl}?v=${version}` : localUrl,
-          version ? "default" : "no-store",
-        )
+        loadCoreLocale(language)
           .then((resources) => {
             callback(null, resources);
             if (!careConfig.i18nUrl) return;

@@ -1,4 +1,4 @@
-declare const __CORE_LOCALE_VERSIONS__: Record<string, string | undefined>;
+declare const __CORE_LOCALE_PATHS__: Record<string, string | undefined>;
 declare const __CUSTOM_DESCRIPTION_HTML__: string | undefined;
 
 declare module "__federation__" {

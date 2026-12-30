@@ -710,7 +710,7 @@ test("visual editing builds, orders, and reloads an encounter workspace", async 
   const api = await mockWorkspaceApi(page);
   const requestStatusLabel = "État des demandes";
   const activeStatusLabel = "Actif traduit";
-  await page.route(/\/locale\/en\.json(?:\?v=\w+)?$/, async (route) => {
+  await page.route(/\/locale\/(?:[a-f0-9]{16}\/)?en\.json$/, async (route) => {
     const response = await route.fetch();
     await route.fulfill({
       response,
