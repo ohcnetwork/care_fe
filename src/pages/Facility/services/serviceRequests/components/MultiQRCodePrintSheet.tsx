@@ -216,7 +216,7 @@ export function MultiQRCodePrintSheet({
                       <div
                         className={cn(
                           "mt-4",
-                          "flex",
+                          "flex items-center",
                           showDetails ? "gap-6" : "justify-center",
                           "p-4 rounded-lg border border-gray-200",
                         )}
@@ -239,7 +239,7 @@ export function MultiQRCodePrintSheet({
                         </div>
                         {showDetails && (
                           <div>
-                            <div className="text-lg font-semibold pt-2.5">
+                            <div className="text-lg font-semibold">
                               {specimen.specimen_type?.display || t("specimen")}
                             </div>
                             <div className="text-sm text-gray-600">
@@ -249,7 +249,7 @@ export function MultiQRCodePrintSheet({
                               {specimen.accession_identifier || specimen.id}
                             </div>
                             {getLabelText && (
-                              <div className="text-sm font-medium">
+                              <div className="text-sm font-medium whitespace-pre-line">
                                 {getLabelText(specimen)}
                               </div>
                             )}

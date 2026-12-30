@@ -45,7 +45,7 @@ export function PrintableQRCodeArea({
       <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 mt-8">
         {specimens.map((specimen) => (
           <div key={specimen.id} className="page-break-inside-avoid">
-            <div className="flex gap-6 p-4 rounded-lg border border-gray-200 print:border-gray-300">
+            <div className="flex items-center gap-6 p-4 rounded-lg border border-gray-200 print:border-gray-300">
               <div className={cn("shrink-0", !showDetails && "mx-auto")}>
                 <QRCodeSVG
                   value={specimen.accession_identifier || specimen.id}
@@ -63,7 +63,7 @@ export function PrintableQRCodeArea({
               {showDetails && (
                 <div>
                   {specimen.specimen_type?.display && (
-                    <div className="text-lg font-semibold pt-2.5 print:text-base">
+                    <div className="text-lg font-semibold print:text-base">
                       {specimen.specimen_type.display}
                     </div>
                   )}
@@ -78,7 +78,7 @@ export function PrintableQRCodeArea({
                     </div>
                   )}
                   {getLabelText && (
-                    <div className="text-sm font-medium print:text-xs">
+                    <div className="text-sm font-medium whitespace-pre-line print:text-xs">
                       {getLabelText(specimen)}
                     </div>
                   )}
