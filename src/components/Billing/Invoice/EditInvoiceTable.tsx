@@ -69,7 +69,15 @@ import {
 } from "@/types/billing/chargeItem/chargeItem";
 import chargeItemApi from "@/types/billing/chargeItem/chargeItemApi";
 import { UserReadMinimal } from "@/types/user/user";
-import { isPositive, round, zodDecimal } from "@/Utils/decimal";
+import {
+  isGreaterThanOrEqual,
+  isLessThanOrEqual,
+  isPositive,
+  isValidDecimal,
+  round,
+  toString as toDecimalString,
+  zodDecimal,
+} from "@/Utils/decimal";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import mutate from "@/Utils/request/mutate";
 import { FieldErrors } from "react-hook-form";
@@ -82,6 +90,31 @@ interface EditInvoiceTableProps {
   enableShortcut?: boolean;
 }
 
+const factorSchema = z
+  .string()
+  .trim()
+  .superRefine((val, ctx) => {
+    if (val === "" || !isValidDecimal(val)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Must be a valid number",
+      });
+      return;
+    }
+    if (!isGreaterThanOrEqual(val, 0)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Must be at least 0",
+      });
+    }
+    if (!isLessThanOrEqual(val, 100)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Must be at most 100",
+      });
+    }
+  });
+
 // Schema for a single price component
 const priceComponentSchema = z.object({
   monetary_component_type: z.enum(MonetaryComponentType),
@@ -92,7 +125,7 @@ const priceComponentSchema = z.object({
       display: z.string(),
     })
     .optional(),
-  factor: zodDecimal({ min: 0, max: 100 }).optional().nullable(),
+  factor: factorSchema.optional().nullable(),
   amount: zodDecimal({ min: 0 }).optional().nullable(),
   conditions: z.array(conditionSchema).optional(),
   global_component: z.boolean().optional(),
@@ -123,9 +156,16 @@ type FormValues = z.infer<typeof formSchema>;
 // Normalize numeric decimal values and condition discriminators for form validation
 function normalizeComponentValue(
   value: string | number | null | undefined,
+  preservePrecision = false,
 ): string | null | undefined {
   if (value == null || value === "") {
     return value;
+  }
+  if (preservePrecision) {
+    if (typeof value === "string") {
+      return value.trim();
+    }
+    return Number.isFinite(value) ? toDecimalString(value) : String(value);
   }
   return round(value);
 }
@@ -133,7 +173,7 @@ function normalizeComponentValue(
 function normalizePriceComponent(component: MonetaryComponent) {
   return {
     ...component,
-    factor: normalizeComponentValue(component.factor),
+    factor: normalizeComponentValue(component.factor, true),
     amount: normalizeComponentValue(component.amount),
     conditions: component.conditions?.map((condition) => ({
       ...condition,

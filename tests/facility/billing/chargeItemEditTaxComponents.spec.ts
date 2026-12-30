@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { createAccount, createChargeItem } from "tests/helper/billing";
 import { createTestPatient } from "tests/helper/patient";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -18,7 +18,7 @@ test.describe("Edit Charge Item Tax Components", () => {
       name: `Tax Account ${suffix}`,
     });
     const itemTitle = `Fasting Blood Glucose ${suffix}`;
-    await createChargeItem(facilityId, {
+    const chargeItem = await createChargeItem(facilityId, {
       patientId,
       accountId: account.id,
       title: itemTitle,
@@ -32,36 +32,46 @@ test.describe("Edit Charge Item Tax Components", () => {
         const data = await response.json();
         if (Array.isArray(data.results)) {
           data.results = data.results.map(
-            (item: { charge_item_definition?: Record<string, unknown> }) => ({
-              ...item,
-              charge_item_definition: {
-                ...(item.charge_item_definition ?? {}),
-                id: "cid-tax-test",
-                slug: "tax-test",
-                title: itemTitle,
-                status: "active",
-                can_edit_charge_item: true,
-                price_components: [
-                  {
-                    monetary_component_type: "base",
-                    amount: "100.00",
-                    conditions: [],
-                  },
-                  {
-                    monetary_component_type: "tax",
-                    code: { code: "GST", system: "tax", display: "GST" },
-                    factor: 18,
-                    conditions: [
-                      {
-                        metric: "patient_gender",
-                        operation: "equality",
-                        value: "male",
-                      },
-                    ],
-                  },
-                ],
-              },
-            }),
+            (item: {
+              id?: string;
+              charge_item_definition?: Record<string, unknown>;
+            }) =>
+              item.id === chargeItem.id
+                ? {
+                    ...item,
+                    charge_item_definition: {
+                      ...(item.charge_item_definition ?? {}),
+                      id: "cid-tax-test",
+                      slug: "tax-test",
+                      title: itemTitle,
+                      status: "active",
+                      can_edit_charge_item: true,
+                      price_components: [
+                        {
+                          monetary_component_type: "base",
+                          amount: "100.00",
+                          conditions: [],
+                        },
+                        {
+                          monetary_component_type: "tax",
+                          code: {
+                            code: "GST",
+                            system: "tax",
+                            display: "GST",
+                          },
+                          factor: 0.125,
+                          conditions: [
+                            {
+                              metric: "patient_gender",
+                              operation: "equality",
+                              value: "male",
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  }
+                : item,
           );
         }
         await route.fulfill({ response, json: data });
@@ -80,11 +90,47 @@ test.describe("Edit Charge Item Tax Components", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
 
+    const note = "Sample test note";
     await dialog.getByRole("button", { name: "Note" }).first().click();
-    await page.getByPlaceholder("Add notes").fill("Sample test note");
+    await page.getByPlaceholder("Add notes").fill(note);
     await page.keyboard.press("Escape");
 
+    const upsertRequestPromise = page.waitForRequest(
+      (request) =>
+        request.method() === "POST" &&
+        request
+          .url()
+          .includes(`/api/v1/facility/${facilityId}/charge_item/upsert/`),
+    );
     await dialog.getByRole("button", { name: /save/i }).click();
+
+    const upsertRequest = await upsertRequestPromise;
+    const payload = upsertRequest.postDataJSON() as {
+      datapoints: Array<{
+        id: string;
+        note: string;
+        unit_price_components: Array<Record<string, unknown>>;
+      }>;
+    };
+    const updatedItem = payload.datapoints.find(
+      (item) => item.id === chargeItem.id,
+    );
+    expect(updatedItem).toBeDefined();
+    expect(updatedItem?.note).toBe(note);
+    expect(updatedItem?.unit_price_components).toContainEqual(
+      expect.objectContaining({
+        monetary_component_type: "tax",
+        code: { code: "GST", system: "tax", display: "GST" },
+        factor: "0.125",
+        conditions: [
+          expect.objectContaining({
+            metric: "patient_gender",
+            operation: "equality",
+            value: "male",
+          }),
+        ],
+      }),
+    );
 
     await expectToast(page, "Invoice updated successfully");
     await expect(dialog).toBeHidden();
