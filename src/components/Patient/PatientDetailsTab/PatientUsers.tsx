@@ -190,6 +190,8 @@ function RemoveUserButton({
         variant="ghost"
         size="icon"
         className="absolute top-0 right-0"
+        aria-label={t("remove_name", { name: formatName(user) })}
+        aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
         <CareIcon icon="l-trash" />

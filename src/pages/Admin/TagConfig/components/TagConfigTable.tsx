@@ -63,6 +63,8 @@ function ArchiveTagButton({
         variant={iconOnly ? "destructive" : "outline"}
         className={iconOnly ? undefined : "text-red-600 hover:text-red-700"}
         size="sm"
+        aria-label={`${t("archive")} ${config.display}`}
+        aria-haspopup="dialog"
         onClick={() => setShowArchiveDialog(true)}
       >
         <CareIcon icon="l-trash" className="size-4" />
