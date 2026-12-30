@@ -1,4 +1,5 @@
 import fs from "fs";
+import { createHash } from "node:crypto";
 import {
   type Plugin,
   type UserConfig,
@@ -421,7 +422,7 @@ const federationShared = [
   "decimal.js",
 ];
 
-export default defineConfig(async ({ mode }): Promise<UserConfig> => {
+export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
   const env = loadEnv(mode, process.cwd(), "");
 
   await validateEnv(env);
@@ -429,6 +430,25 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   // `COVERAGE=true npm run build` instruments src/ with Istanbul so the
   // Playwright runs can collect code coverage (see tests/test.ts).
   const coverage = env.COVERAGE === "true";
+
+  // Some CDNs ignore query strings. Give each translation a path that
+  // identifies its contents, while keeping the original public files.
+  const locales =
+    command === "build"
+      ? fs.globSync("public/locale/*.json").map((file) => {
+          const source = fs.readFileSync(file);
+          const language = path.basename(file, ".json");
+          const version = createHash("sha256")
+            .update(source)
+            .digest("hex")
+            .slice(0, 16);
+          return {
+            language,
+            fileName: `locale/${version}/${language}.json`,
+            source,
+          };
+        })
+      : [];
 
   const cdnUrls =
     env.REACT_CDN_URLS ||
@@ -441,11 +461,25 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   return {
     envPrefix: "REACT_",
     define: {
+      __CORE_LOCALE_PATHS__: JSON.stringify(
+        Object.fromEntries(
+          locales.map(({ language, fileName }) => [language, `/${fileName}`]),
+        ),
+      ),
       __CUSTOM_DESCRIPTION_HTML__: getDescriptionHtml(
         env.REACT_CUSTOM_DESCRIPTION || "",
       ),
     },
     plugins: [
+      {
+        name: "care-core-locales",
+        apply: "build",
+        buildStart() {
+          for (const { fileName, source } of locales) {
+            this.emitFile({ type: "asset", fileName, source });
+          }
+        },
+      },
       careConsoleArt(),
       fixSonnerPackageJson(),
       localPluginDevSupport(),

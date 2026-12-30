@@ -44,13 +44,26 @@ const namespaceToUrl = (namespace: string) => {
   return undefined;
 };
 
-const fetchJson = (url: string): Promise<Record<string, unknown>> =>
-  fetch(url, { cache: "no-store" }).then((response) => {
+const fetchJson = (
+  url: string,
+  cache: RequestCache = "no-store",
+): Promise<Record<string, unknown>> =>
+  fetch(url, { cache }).then((response) => {
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }
     return response.json();
   });
+
+function loadCoreLocale(language: string) {
+  const path = __CORE_LOCALE_PATHS__[language];
+  const loadUnversioned = () => fetchJson(`/locale/${language}.json`);
+  if (!path) return loadUnversioned();
+
+  // An older tab may request a bundle removed by a deployment. Read the
+  // current public file without caching if that version is unavailable.
+  return fetchJson(path, "default").catch(loadUnversioned);
+}
 
 // i18next finishes init, and each language change, only once every namespace
 // in `ns` has loaded, and useTranslation suspends the app until then. So only
@@ -108,8 +121,7 @@ export async function initI18n() {
           return;
         }
 
-        const localUrl = `/locale/${language}.json`;
-        fetchJson(localUrl)
+        loadCoreLocale(language)
           .then((resources) => {
             callback(null, resources);
             if (!careConfig.i18nUrl) return;
