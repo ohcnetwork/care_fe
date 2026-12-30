@@ -2,7 +2,7 @@ import { useSyncExternalStore, type ReactNode } from "react";
 
 import type { Question } from "@/types/questionnaire/question";
 
-import type { StoredAnswer } from "@/components/QuestionnaireV2/shared/storedAnswers";
+import type { StoredAnswerIndex } from "@/components/QuestionnaireV2/shared/storedAnswers";
 import { RegisteredGroupView } from "./RegisteredGroupView";
 import {
   getQuestionGroup,
@@ -21,7 +21,7 @@ export function RegisteredGroupAnswerView({
   fallback,
 }: {
   question: Question;
-  responses: readonly StoredAnswer[];
+  responses: StoredAnswerIndex;
   fallback: ReactNode;
 }) {
   useSyncExternalStore(
@@ -42,13 +42,12 @@ export function RegisteredGroupAnswerView({
   }
   const schema = compatibleGroupFields(question, definition);
   const rows = question.repeats
-    ? (responses.find((response) => response.question_id === question.id)
-        ?.sub_results ?? [])
+    ? (responses.byId.get(question.id)?.sub_results ?? [])
     : [];
   return (
     <RegisteredGroupView
       question={question}
-      fields={storedGroupFields(schema, question.repeats ? [] : responses)}
+      fields={storedGroupFields(schema, question.repeats ? [] : responses.all)}
       onChange={noop}
       rows={rows.map((row, index) => ({
         // Saved answer snapshots expose no row mutation operations.

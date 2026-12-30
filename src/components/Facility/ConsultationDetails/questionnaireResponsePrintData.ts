@@ -1,3 +1,7 @@
+import {
+  indexStoredAnswers,
+  type StoredAnswerIndex,
+} from "@/components/QuestionnaireV2/shared/storedAnswers";
 import { format } from "date-fns";
 import type { TFunction } from "i18next";
 import { formatPhoneNumberIntl } from "react-phone-number-input";
@@ -5,9 +9,9 @@ import { formatPhoneNumberIntl } from "react-phone-number-input";
 import { formatValue } from "@/components/Facility/ConsultationDetails/QuestionnaireResponsesList";
 
 import {
+  buildPatientHeader,
   type PrintDetailRow,
   type PrintPatientHeader,
-  buildPatientHeader,
 } from "@/print/patientDetails";
 import type { EncounterRead } from "@/types/emr/encounter/encounter";
 import type { PatientRead } from "@/types/emr/patient/patient";
@@ -67,16 +71,14 @@ function answersOf(
 /** The generic layout of a group; the registered custom group views are not printed. */
 function questionBlocks(
   question: Question,
-  responses: Responses,
+  responses: StoredAnswerIndex<Responses[number]>,
   level: number,
 ): Block[] {
   if (question.type === "structured") return [];
 
   if (question.type === "group") {
     if (question.repeats) {
-      const rows =
-        responses.find((answer) => answer.question_id === question.id)
-          ?.sub_results ?? [];
+      const rows = responses.byId.get(question.id)?.sub_results ?? [];
       if (!rows.length) return [];
       return [
         { type: "heading", text: question.text, rule: false },
@@ -88,7 +90,7 @@ function questionBlocks(
               structured_type: undefined,
               text: `${question.text} (${index + 1})`,
             },
-            row,
+            indexStoredAnswers(row),
             level,
           ),
         ),
@@ -97,7 +99,7 @@ function questionBlocks(
     return groupBlocks(question, responses, level);
   }
 
-  const response = responses.find((r) => r.question_id === question.id);
+  const response = responses.byId.get(question.id);
   if (!response) return [];
   const block = answersOf(question, response);
   return block ? [block] : [];
@@ -105,7 +107,7 @@ function questionBlocks(
 
 function groupBlocks(
   group: Question,
-  responses: Responses,
+  responses: StoredAnswerIndex<Responses[number]>,
   level: number,
 ): Block[] {
   return [
@@ -200,12 +202,15 @@ export function buildQuestionnaireResponsePrintContent({
           !!response.questionnaire &&
           response.status !== QuestionnaireResponseStatus.EnteredInError,
       )
-      .map((response) => ({
-        created: `${t("created_by")}: ${formatName(response.created_by)}`,
-        date: formatDateTime(response.created_date),
-        blocks: (response.questionnaire?.questions ?? []).flatMap((question) =>
-          questionBlocks(question, response.responses, 0),
-        ),
-      })),
+      .map((response) => {
+        const answers = indexStoredAnswers(response.responses);
+        return {
+          created: `${t("created_by")}: ${formatName(response.created_by)}`,
+          date: formatDateTime(response.created_date),
+          blocks: (response.questionnaire?.questions ?? []).flatMap(
+            (question) => questionBlocks(question, answers, 0),
+          ),
+        };
+      }),
   };
 }

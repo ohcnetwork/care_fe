@@ -1,3 +1,7 @@
+import {
+  indexStoredAnswers,
+  type StoredAnswerIndex,
+} from "@/components/QuestionnaireV2/shared/storedAnswers";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -176,13 +180,13 @@ function ResponseRows({
   presentation,
 }: {
   questions: Question[];
-  responses: QuestionnaireResponse["responses"];
+  responses: StoredAnswerIndex<QuestionnaireResponse["responses"][number]>;
   className?: string;
   presentation: "default" | "panel";
 }) {
   const { t } = useTranslation();
   const rows = questions.flatMap((question) => {
-    const response = responses.find((r) => r.question_id === question.id);
+    const response = responses.byId.get(question.id);
     const values = response?.values ?? [];
     return response && values.some(hasResponseValue)
       ? [{ question, response, values }]
@@ -290,15 +294,14 @@ function ResponseRows({
 
 const groupHasAnswer = (
   question: Question,
-  responses: QuestionnaireResponse["responses"],
+  responses: StoredAnswerIndex<QuestionnaireResponse["responses"][number]>,
 ): boolean =>
   question.type === "group"
     ? question.repeats
-      ? !!responses.find((answer) => answer.question_id === question.id)
-          ?.sub_results?.length
+      ? !!responses.byId.get(question.id)?.sub_results?.length
       : (question.questions?.some((sub) => groupHasAnswer(sub, responses)) ??
         false)
-    : responses.some((response) => response.question_id === question.id);
+    : responses.byId.has(question.id);
 
 /** Groups read as headed sections of the card; nested groups keep the parent's value column. */
 function GroupFrame({
@@ -336,15 +339,13 @@ function QuestionGroup({
   presentation,
 }: {
   group: Question;
-  responses: QuestionnaireResponse["responses"];
+  responses: StoredAnswerIndex<QuestionnaireResponse["responses"][number]>;
   depth?: number;
   isSingleGroup?: boolean;
   presentation: "default" | "panel";
 }) {
   if (group.repeats) {
-    const rows =
-      responses.find((answer) => answer.question_id === group.id)
-        ?.sub_results ?? [];
+    const rows = responses.byId.get(group.id)?.sub_results ?? [];
     if (!rows.length) return null;
     return (
       <GroupFrame title={group.text} depth={depth}>
@@ -360,7 +361,7 @@ function QuestionGroup({
                 structured_type: undefined,
                 text: `${group.text} (${index + 1})`,
               }}
-              responses={row}
+              responses={indexStoredAnswers(row)}
               depth={depth + 1}
               presentation={presentation}
             />
@@ -375,14 +376,12 @@ function QuestionGroup({
     group.questions?.filter((question) => {
       if (question.type === "structured" || question.type === "group")
         return false;
-      return !!responses
-        .find((r) => r.question_id === question.id)
-        ?.values?.some(hasResponseValue);
+      return !!responses.byId.get(question.id)?.values?.some(hasResponseValue);
     }) ?? [];
 
   // Long answers read better in a single column.
   const hasLongText = questionsWithResponses.some((question) => {
-    const response = responses.find((r) => r.question_id === question.id);
+    const response = responses.byId.get(question.id);
     const value = response?.values?.[0]?.value;
     const coding = response?.values?.[0]?.coding;
     const text = [value?.toString() || "", coding?.display || ""].join(" ");
@@ -631,11 +630,10 @@ function ResponseCardContent({
   presentation: "default" | "panel";
 }) {
   const { t } = useTranslation();
+  const responses = indexStoredAnswers(item.responses);
   const groups =
     item.questionnaire?.questions.filter(
-      (q) =>
-        q.type === "group" ||
-        item.responses.some((r) => r.question_id === q.id),
+      (q) => q.type === "group" || responses.byId.has(q.id),
     ) || [];
 
   // Split groups into two columns only if there are enough items
@@ -655,9 +653,7 @@ function ResponseCardContent({
     const flushNonGroupQuestions = () => {
       const answered = currentNonGroupQuestions.some(
         (question) =>
-          !!item.responses
-            .find((r) => r.question_id === question.id)
-            ?.values?.some(hasResponseValue),
+          !!responses.byId.get(question.id)?.values?.some(hasResponseValue),
       );
       if (answered) {
         result.push({
@@ -666,7 +662,7 @@ function ResponseCardContent({
             <ResponseRows
               key={`rows-${result.length}`}
               questions={currentNonGroupQuestions}
-              responses={item.responses}
+              responses={responses}
               presentation={presentation}
             />
           ),
@@ -680,7 +676,7 @@ function ResponseCardContent({
 
       if (question.type === "group") {
         // Unanswered groups render nothing, so they must not split the rows around them.
-        if (!groupHasAnswer(question, item.responses)) return;
+        if (!groupHasAnswer(question, responses)) return;
         flushNonGroupQuestions();
         result.push({
           kind: "group",
@@ -688,7 +684,7 @@ function ResponseCardContent({
             <QuestionGroup
               key={`group-${index}`}
               group={question}
-              responses={item.responses}
+              responses={responses}
               isSingleGroup={groups.length === 1}
               presentation={presentation}
             />
