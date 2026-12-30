@@ -4,6 +4,19 @@ import { useLayoutEffect, useRef } from "react";
 import { isShowingPreviousPage } from "@/lib/router/previousPage";
 import { getRouter } from "@/lib/router/routerRef";
 
+function useVisibleLocation<T>(select: (location: ParsedLocation) => T) {
+  const router = getRouter();
+  return useRouterState({
+    router,
+    select: (state) =>
+      select(
+        isShowingPreviousPage(router, state)
+          ? (state.resolvedLocation ?? state.location)
+          : state.location,
+      ),
+  });
+}
+
 /**
  * The location of the page that is on screen.
  *
@@ -22,19 +35,12 @@ import { getRouter } from "@/lib/router/routerRef";
  * such as the sidebar.
  */
 export function useCurrentLocation(): ParsedLocation {
-  const router = getRouter();
-  return useRouterState({
-    router,
-    select: (state) =>
-      isShowingPreviousPage(router, state)
-        ? (state.resolvedLocation ?? state.location)
-        : state.location,
-  });
+  return useVisibleLocation((location) => location);
 }
 
 /** The path name (`/facility/123/overview`) of the page that is on screen. */
 export function usePathname(): string {
-  return useCurrentLocation().pathname || "/";
+  return useVisibleLocation((location) => location.pathname || "/");
 }
 
 /**
