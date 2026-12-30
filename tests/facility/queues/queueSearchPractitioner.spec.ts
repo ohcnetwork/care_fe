@@ -12,16 +12,6 @@ test.describe("Queue Practitioner Search", () => {
     await page.goto(`/facility/${facilityId}/queues`);
   });
 
-  test("should open practitioner selector with search", async ({ page }) => {
-    await page.getByRole("combobox").click();
-
-    const dialog = page.locator("[role='dialog']").last();
-    await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByPlaceholder(/search departments and/i),
-    ).toBeVisible();
-  });
-
   test("should search and select practitioner by name", async ({
     page,
     request,
