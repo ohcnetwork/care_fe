@@ -55,7 +55,9 @@ export function ObservationDetailSheet({
   trigger,
 }: ObservationDetailSheetProps) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState<"closed" | "open" | "closing">("closed");
+  const open = phase === "open";
+  const visible = phase !== "closed";
   // Readers limited to this encounter cannot list patient-wide history; when the
   // grant is unknown (outside an encounter page), start scoped to the encounter.
   const canReadPatientHistory = useEncounterSilently()?.canReadPatientHistory;
@@ -68,6 +70,7 @@ export function ObservationDetailSheet({
 
   const validCodes = codes.filter((code) => !!code?.code);
 
+  const enabled = open && validCodes.length > 0;
   const codesParam = validCodes.map((c) => c.code).join(",");
 
   const {
@@ -78,7 +81,6 @@ export function ObservationDetailSheet({
     refetch,
     hasNextPage,
     fetchNextPage,
-    isFetchingNextPage,
     ref: loadMoreRef,
   } = useInfiniteList({
     queryKey: [
@@ -97,10 +99,14 @@ export function ObservationDetailSheet({
       },
       pageSize: RESULTS_PER_PAGE_LIMIT,
     }),
-    enabled: open && validCodes.length > 0,
+    enabled,
+    inViewOptions: { skip: !enabled },
+    // Multiple readings can share this history. Only render updates in the
+    // sheet the user is looking at, including its exit animation.
+    notifyOnChangeProps: visible ? undefined : [],
   });
 
-  const allResults = historyData?.results ?? [];
+  const allResults = visible ? (historyData?.results ?? []) : [];
 
   const entriesByCode = resolveObservationEntries(allResults, validCodes);
 
@@ -113,13 +119,20 @@ export function ObservationDetailSheet({
   const awaitingMatches = codeList.length === 0 && !!hasNextPage && !isError;
 
   useEffect(() => {
-    if (awaitingMatches && !isFetchingNextPage) {
-      fetchNextPage();
+    if (enabled && awaitingMatches && !isFetching) {
+      void fetchNextPage({ cancelRefetch: false });
     }
-  }, [awaitingMatches, isFetchingNextPage, fetchNextPage]);
+  }, [enabled, awaitingMatches, isFetching, fetchNextPage]);
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet
+      open={open}
+      onOpenChange={(next) => setPhase(next ? "open" : "closing")}
+      onOpenChangeComplete={(next) => {
+        if (!next)
+          setPhase((current) => (current === "closing" ? "closed" : current));
+      }}
+    >
       <SheetTrigger asChild>{trigger}</SheetTrigger>
       <SheetContent size="xl" className="overflow-hidden">
         <SheetHeader>
@@ -207,8 +220,13 @@ export function ObservationDetailSheet({
                           <ObservationDetailContent
                             entries={group.entries}
                             hasNextPage={hasNextPage}
-                            isFetchingNextPage={isFetchingNextPage}
-                            fetchNextPage={fetchNextPage}
+                            isFetching={isFetching}
+                            fetchNextPage={
+                              enabled
+                                ? () =>
+                                    void fetchNextPage({ cancelRefetch: false })
+                                : undefined
+                            }
                           />
                         </section>
                       ));
