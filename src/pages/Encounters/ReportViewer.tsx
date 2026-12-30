@@ -232,9 +232,10 @@ export default function ReportViewer({
         return;
       }
 
-      // Refresh the displayed list once. Keep the timeout active until the
-      // refresh settles, and ignore it if we left or started another run.
+      // The report is done, so the timeout no longer applies. Refresh the
+      // displayed list once, and ignore it if we left or started another run.
       stopStatusChecks();
+      if (pollTimeoutRef.current) clearTimeout(pollTimeoutRef.current);
       const startTime = generationStartRef.current;
       const result = await refetchReports();
       if (!startTime || generationStartRef.current !== startTime) return;
