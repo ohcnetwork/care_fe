@@ -338,14 +338,15 @@ export const mergeAutocompleteOptions = (
   return [value, ...options];
 };
 
-export const readFileAsDataURL = async (file: File) => {
-  let result_base64 = await new Promise((resolve) => {
-    let fileReader = new FileReader();
-    fileReader.onload = () => resolve(fileReader.result);
-    fileReader.readAsDataURL(file);
+export const readFileAsDataURL = (file: File) => {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.onabort = () =>
+      reject(new DOMException("File read aborted", "AbortError"));
+    reader.readAsDataURL(file);
   });
-
-  return result_base64 as string;
 };
 
 export function deepFreeze<T>(obj: T): T {
