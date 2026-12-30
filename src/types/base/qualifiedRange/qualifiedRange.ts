@@ -1,6 +1,6 @@
 import { Code } from "@/types/base/code/code";
 import { Condition, conditionSchema } from "@/types/base/condition/condition";
-import { round, zodDecimal } from "@/Utils/decimal";
+import { zodDecimal } from "@/Utils/decimal";
 import { t } from "i18next";
 import { z } from "zod";
 
@@ -61,8 +61,8 @@ export const qualifiedRangeSchema = z.array(
         z
           .object({
             interpretation: interpretationSchema,
-            min: zodDecimal().optional(),
-            max: zodDecimal().optional(),
+            min: zodDecimal({ exact: true }).optional(),
+            max: zodDecimal({ exact: true }).optional(),
           })
           .refine(
             (data) => {
@@ -146,13 +146,13 @@ export const getRangeSummary = (range: NumericRange) => {
   if (!range.min) {
     return t("observation_interpretation_range_max_only", {
       display: range.interpretation.display,
-      max: round(range.max!),
+      max: range.max,
     });
   }
   if (!range.max) {
     return t("observation_interpretation_range_min_only", {
       display: range.interpretation.display,
-      min: round(range.min),
+      min: range.min,
     });
   }
   return t("observation_interpretation_range_between", {

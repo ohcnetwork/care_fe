@@ -218,20 +218,15 @@ test.describe("Observation Definition Form with Interpretation", () => {
     ).toBeVisible();
   }
 
-  /** A range's summary on the detail page; the form saves two decimals. */
+  /** A range's summary on the detail page. */
   function rangeText(display: string, min?: number, max?: number) {
-    const value = (n: number) => `${n}(\\.00)?`;
     if (min === undefined) {
-      return new RegExp(`^${display} when value is less than ${value(max!)}$`);
+      return new RegExp(`^${display} when value is less than ${max}$`);
     }
     if (max === undefined) {
-      return new RegExp(
-        `^${display} when value is greater than ${value(min)}$`,
-      );
+      return new RegExp(`^${display} when value is greater than ${min}$`);
     }
-    return new RegExp(
-      `^${display} when value is between ${value(min)} and ${value(max)}$`,
-    );
+    return new RegExp(`^${display} when value is between ${min} and ${max}$`);
   }
 
   test.beforeEach(async ({ page }) => {
