@@ -53,7 +53,7 @@ import {
   RotateCcw,
   TicketCheck,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useInView } from "react-intersection-observer";
 import { toast } from "sonner";
@@ -242,7 +242,7 @@ function useTokenActions({
   return items;
 }
 
-export function OngoingQueueTokenCard({
+export const OngoingQueueTokenCard = memo(function OngoingQueueTokenCard({
   facilityId,
   token,
   options,
@@ -277,7 +277,7 @@ export function OngoingQueueTokenCard({
       t={t}
     />
   );
-}
+});
 
 function OngoingQueueTokenCardInner({
   facilityId,
