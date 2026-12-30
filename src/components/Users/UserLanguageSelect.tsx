@@ -11,7 +11,9 @@ interface Language {
 
 // ISO 639-3 names from pycountry's iso-codes database:
 // https://github.com/pycountry/pycountry/blob/main/src/pycountry/databases/iso639-3.json
-export function useUserLanguages() {
+export function useUserLanguages({
+  enabled = true,
+}: { enabled?: boolean } = {}) {
   const { i18n } = useTranslation();
   const languages = useQuery<Record<string, Language>>({
     queryKey: ["userLanguages"],
@@ -21,6 +23,7 @@ export function useUserLanguages() {
       return response.json();
     },
     staleTime: Infinity,
+    enabled,
   });
   const names = useMemo(
     () =>
