@@ -2,6 +2,8 @@ import { lazy, Suspense } from "react";
 
 import { Textarea } from "@/components/ui/textarea";
 
+import type { ReportImages } from "@/components/Common/reportImageContext";
+
 const RichTextEditorContent = lazy(
   () => import("@/components/Common/RichTextEditorContent"),
 );
@@ -12,6 +14,7 @@ export interface RichTextEditorProps {
   label: string;
   placeholder?: string;
   disabled?: boolean;
+  reportImages?: ReportImages;
 }
 
 export function RichTextEditor(props: RichTextEditorProps) {
@@ -29,7 +32,9 @@ export function RichTextEditor(props: RichTextEditorProps) {
         />
       }
     >
-      <RichTextEditorContent {...props} />
+      {/* MDXEditor registers nodes and visitors at mount. Reinitialize from
+          the latest value when report support arrives or the report changes. */}
+      <RichTextEditorContent key={props.reportImages?.reportId} {...props} />
     </Suspense>
   );
 }
