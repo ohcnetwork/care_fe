@@ -87,11 +87,16 @@ export function useConditionalFields<T extends FieldValues>({
   setValue,
   basePath = "extensions",
 }: UseConditionalFieldsOptions<T>): ConditionalFieldsResult {
-  // Use useWatch to properly subscribe to extension value changes
-  const extensionValues = useWatch({
+  // Without rules there is no visibility work on input. Change the watched
+  // paths when rules arrive so useWatch picks up any edits made before then.
+  const paths = useMemo(
+    () => (rules.length ? [basePath as Path<T>] : []),
+    [basePath, rules.length],
+  );
+  const [extensionValues] = useWatch({
     control,
-    name: basePath as Path<T>,
-  }) as Record<string, unknown> | undefined;
+    name: paths,
+  }) as (Record<string, unknown> | undefined)[];
 
   // Always extract which fields are controlled by conditions
   // This ensures conditional fields are hidden even before form data exists

@@ -2,7 +2,7 @@ import careConfig from "@careConfig";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch, Watch } from "react-hook-form";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import * as z from "zod";
@@ -239,6 +239,12 @@ export default function CreateScheduleTemplateSheet({
     },
   });
 
+  const sessions = useWatch({
+    control: form.control,
+    name: "availabilities",
+    exact: true,
+  });
+
   const { mutate: createTemplate, isPending } = useMutation({
     mutationFn: mutate(scheduleApis.templates.create, {
       pathParams: { facilityId },
@@ -471,7 +477,7 @@ export default function CreateScheduleTemplateSheet({
                   disabled={isPending}
                 />
                 <div className="space-y-4">
-                  {form.watch("availabilities")?.map((_, index) => (
+                  {sessions?.map((_, index) => (
                     <div
                       key={index}
                       className="flex flex-col rounded-lg bg-white p-4 shadow-sm"
@@ -483,7 +489,11 @@ export default function CreateScheduleTemplateSheet({
                             className="text-lg text-blue-600"
                           />
                           <span className="font-semibold">
-                            {form.watch(`availabilities.${index}.name`)}
+                            <Watch
+                              control={form.control}
+                              name={`availabilities.${index}.name`}
+                              render={(name) => name}
+                            />
                           </span>
                         </div>
                         <Button
@@ -494,8 +504,10 @@ export default function CreateScheduleTemplateSheet({
                           onClick={() => {
                             const availabilities =
                               form.getValues("availabilities");
-                            availabilities.splice(index, 1);
-                            form.setValue("availabilities", availabilities);
+                            form.setValue(
+                              "availabilities",
+                              availabilities.filter((_, i) => i !== index),
+                            );
                           }}
                         >
                           <CareIcon icon="l-trash" className="text-base" />
