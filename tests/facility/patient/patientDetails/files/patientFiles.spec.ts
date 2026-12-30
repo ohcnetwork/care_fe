@@ -102,9 +102,7 @@ test.describe("Patient Files", () => {
     patientId = await createTestPatient("Patient Files");
   });
 
-  test("combines two images into one PDF before uploading", async ({
-    page,
-  }) => {
+  test("combines images into one PDF before uploading", async ({ page }) => {
     await openFilesTab(page);
     const fileId = faker.string.uuid();
     const uploadUrl = new URL("/combined.pdf", page.url()).href;
@@ -136,6 +134,12 @@ test.describe("Patient Files", () => {
         buffer: readFileSync(FILE_FIXTURES.png),
       },
       { name: "tall.png", mimeType: "image/png", buffer: tallImage },
+      // EXIF orientation 6 displays this 108×192 JPEG as 192×108 in browsers.
+      {
+        name: "rotated.jpg",
+        mimeType: "image/jpeg",
+        buffer: readFileSync("tests/fixtures/images/rotated.jpg"),
+      },
     ]);
     await page.getByText("Combine Files To PDF").click();
     await page.getByRole("textbox", { name: "File Name" }).fill("Scans");
@@ -145,14 +149,14 @@ test.describe("Patient Files", () => {
     expect(request.headers()["content-type"]).toBe("application/pdf");
     const pdf = request.postDataBuffer()?.toString("latin1");
     expect(pdf).toMatch(/^%PDF-/);
-    expect(pdf?.match(/\/Type\s*\/Page\b/g)).toHaveLength(2);
+    expect(pdf?.match(/\/Type\s*\/Page\b/g)).toHaveLength(3);
     // The PDF places an image with "width 0 0 height x y cm", from the bottom
     // of the page: a negative y means that the image is cut off.
     const imageBottoms = Array.from(
       pdf?.matchAll(/[\d.]+ 0 0 [\d.]+ [\d.]+ (-?[\d.]+) cm/g) ?? [],
       ([, y]) => Number(y),
     );
-    expect(imageBottoms).toHaveLength(2);
+    expect(imageBottoms).toHaveLength(3);
     expect(Math.min(...imageBottoms)).toBeGreaterThanOrEqual(0);
     await expect(page.getByText(fileUploadSuccessToast)).toBeVisible();
   });
