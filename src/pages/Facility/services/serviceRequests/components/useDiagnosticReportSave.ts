@@ -1,5 +1,9 @@
-import { QueryClient, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import {
+  QueryClient,
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -42,7 +46,7 @@ async function resolveDefinitionSlugs(
     const definition = draft.definitionsById.get(definitionId);
     if (!definition) throw new Error("Missing observation definition");
     if (slugs.has(definitionId)) continue;
-    const catalog = await queryClient.fetchQuery({
+    const catalog = await queryClient.query({
       queryKey: [
         "diagnostic-report-observation-slug",
         facilityId,
@@ -122,8 +126,23 @@ export function useDiagnosticReportSave({
 }: UseDiagnosticReportSaveOptions) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [isResolvingDefinitions, setIsResolvingDefinitions] = useState(false);
-  const { mutate: saveReport, isPending: isSubmitting } = useBatchRequest({
+  const mutationKey = ["report-save", report.id];
+  const isSubmitting = useIsMutating({ mutationKey }) > 0;
+  // Resolving a new observation may require a catalog lookup. Lock both
+  // Results forms for that interval as well as the batch itself.
+  const { mutateAsync: resolveDefinitions } = useMutation({
+    mutationKey: [...mutationKey, "definitions"],
+    mutationFn: () =>
+      resolveDefinitionSlugs(
+        queryClient,
+        facilityId,
+        observationDefinitions,
+        draft,
+      ),
+    retry: false,
+  });
+  const { mutate: saveReport } = useBatchRequest({
+    mutationKey,
     onSuccess: async ({ results }) => {
       toast.success(
         t(
@@ -151,11 +170,10 @@ export function useDiagnosticReportSave({
     disableEdit ||
     !fullReport ||
     isSubmitting ||
-    isResolvingDefinitions ||
     fullReport.status === DiagnosticReportStatus.final;
 
   async function handleSubmit() {
-    if (isReadOnly) return;
+    if (isReadOnly || queryClient.isMutating({ mutationKey })) return;
     try {
       const error = getReportValidationError(
         draft.observations,
@@ -166,13 +184,7 @@ export function useDiagnosticReportSave({
         toast.error(t(error));
         return;
       }
-      setIsResolvingDefinitions(true);
-      const slugs = await resolveDefinitionSlugs(
-        queryClient,
-        facilityId,
-        observationDefinitions,
-        draft,
-      );
+      const slugs = await resolveDefinitions();
       if (!slugs) {
         toast.error(t("error_loading_observation_definition"));
         return;
@@ -190,7 +202,8 @@ export function useDiagnosticReportSave({
       ]);
       if (
         !currentReport ||
-        currentReport.status === DiagnosticReportStatus.final
+        currentReport.status === DiagnosticReportStatus.final ||
+        queryClient.isMutating({ mutationKey })
       )
         return;
       saveReport(
@@ -203,8 +216,6 @@ export function useDiagnosticReportSave({
       );
     } catch (_error) {
       toast.error(t("error_validating_form"));
-    } finally {
-      setIsResolvingDefinitions(false);
     }
   }
 

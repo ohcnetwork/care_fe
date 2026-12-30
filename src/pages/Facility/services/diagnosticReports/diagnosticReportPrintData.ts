@@ -6,7 +6,8 @@ import {
   type PrintPatientHeader,
   buildPatientHeader,
 } from "@/print/patientDetails";
-import { type PrintRichText, markdownToRichText } from "@/print/richText";
+import type { PreparedReportImages } from "@/print/reportImages";
+import type { PrintRichText } from "@/print/richText";
 import {
   type Condition,
   ConditionOperation,
@@ -219,12 +220,12 @@ export function sharedServiceRequestTitle(
 
 export function buildDiagnosticReportPrintContent({
   diagnosticReports,
-  attachmentPaths,
+  reportImages,
   printedBy,
   t,
 }: {
   diagnosticReports: DiagnosticReportRead[];
-  attachmentPaths: Record<string, string[]>;
+  reportImages: Record<string, PreparedReportImages>;
   printedBy: string;
   t: TFunction;
 }): DiagnosticReportPrintContent {
@@ -279,10 +280,10 @@ export function buildDiagnosticReportPrintContent({
       conclusion: report.conclusion
         ? {
             label: t("conclusion"),
-            text: markdownToRichText(report.conclusion),
+            text: reportImages[report.id].text,
           }
         : null,
-      attachments: attachmentPaths[report.id] ?? [],
+      attachments: reportImages[report.id].attachments,
     })),
     footer: {
       left: `${t("printed_by")} ${printedBy}`,

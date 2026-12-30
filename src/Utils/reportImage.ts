@@ -13,17 +13,19 @@ export interface ReportImageLayout {
 // Only a stable file identifier and layout belong in clinical text. File bytes
 // and temporary storage URLs are resolved by the authorized report view.
 const reportImagePattern =
-  /^care-report-image:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(25|50|75|100)\/(left|center|right)$/;
+  /^care-report-image:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/(.*))?$/;
+const layoutPattern = /^(25|50|75|100)\/(left|center|right)$/;
 
 export function parseReportImage(
   src: string | null | undefined,
 ): ReportImageLayout | null {
   const match = src?.match(reportImagePattern);
-  if (!match) return null;
+  const layout = match?.[2]?.match(layoutPattern);
+  if (!match || !layout) return null;
   return {
     fileId: match[1],
-    width: Number(match[2]) as ReportImageLayout["width"],
-    align: match[3] as ReportImageLayout["align"],
+    width: Number(layout[1]) as ReportImageLayout["width"],
+    align: layout[2] as ReportImageLayout["align"],
   };
 }
 
@@ -84,12 +86,82 @@ export function reportImageBlocks(markdown: string | Token[]) {
   });
 }
 
+function imageTokens(tokens: Token[]) {
+  return tokens
+    .flatMap((token) => token.children ?? [])
+    .filter((child) => child.type === "image");
+}
+
+// A draft can end in an open code fence. Parse each version independently
+// so unfinished Markdown cannot hide attachments in the saved report.
+export function referencedReportImages(draft: string, saved?: string | null) {
+  const ids = new Set<string>();
+  for (const text of new Set([draft, saved])) {
+    if (!text?.includes("care-report-image:")) continue;
+    // An unsupported row or layout still references the underlying file.
+    for (const image of imageTokens(richTextMarkdown.parse(text, {}))) {
+      const match = String(image.attrGet("src") ?? "").match(
+        reportImagePattern,
+      );
+      if (match) ids.add(match[1]);
+    }
+  }
+  return [...ids];
+}
+
+export function belongsToReport(
+  file: Pick<FileReadMinimal, "file_type" | "associating_id">,
+  reportId: string,
+) {
+  return (
+    file.file_type === "diagnostic_report" && file.associating_id === reportId
+  );
+}
+
+/** An uploaded, unarchived attachment of this diagnostic report. */
+export function activeReportFile(
+  file: Pick<
+    FileReadMinimal,
+    "file_type" | "associating_id" | "upload_completed" | "is_archived"
+  >,
+  reportId: string,
+) {
+  return (
+    belongsToReport(file, reportId) &&
+    file.upload_completed &&
+    !file.is_archived
+  );
+}
+
 export function isReportImage(file: FileReadMinimal, reportId: string) {
   return (
-    file.associating_id === reportId &&
-    file.file_type === "diagnostic_report" &&
-    !file.is_archived &&
-    file.upload_completed &&
+    activeReportFile(file, reportId) &&
     /^\.?(png|jpe?g|webp|gif)$/i.test(file.extension)
   );
+}
+
+// An image outside a supported Markdown paragraph is not displayable. Keep
+// malformed and missing references out of both approval and preview.
+export function inspectReportImages(
+  text: string,
+  reportId: string,
+  files: FileReadMinimal[],
+) {
+  const tokens = richTextMarkdown.parse(text, {});
+  const ids = reportImageBlocks(tokens).flatMap(({ images }) =>
+    images.map(({ layout }) => layout.fileId),
+  );
+  // Every image must belong to a supported row, including images pasted
+  // from other editors. Captions, prose and code do not count as images.
+  const references = imageTokens(tokens);
+  const uniqueIds = [...new Set(ids)];
+  const available = new Set(
+    files
+      .filter((file) => isReportImage(file, reportId))
+      .map((file) => file.id),
+  );
+  const missing =
+    ids.length !== references.length ||
+    uniqueIds.some((id) => !available.has(id));
+  return { ids: uniqueIds, missing };
 }

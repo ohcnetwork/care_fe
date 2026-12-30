@@ -98,6 +98,18 @@ function createFile(reportId: string) {
   };
 }
 
+const imageUrl =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+function createImageFile(reportId: string) {
+  return {
+    ...createFile(reportId),
+    extension: "png",
+    mime_type: "image/png",
+    read_signed_url: imageUrl,
+  };
+}
+
 interface ReportListSnapshot extends Omit<
   ReturnType<typeof createReport>,
   "observations"
@@ -369,7 +381,7 @@ test.describe("Diagnostic report review", () => {
     });
   });
 
-  test("locks an open entry draft when review approval finalizes the fetched report", async ({
+  test("prevents approving unsaved Results and locks the draft if another reviewer approves", async ({
     page,
   }) => {
     const report = createReport();
@@ -400,14 +412,33 @@ test.describe("Diagnostic report review", () => {
         exact: true,
       })
       .click();
-    await fixture.review
-      .getByRole("button", { name: "Approve Results", exact: true })
-      .click();
-    await page
-      .getByRole("alertdialog", { name: "Confirm", exact: true })
-      .getByRole("button", { name: /^Approve(?:\s|$)/ })
-      .click();
+    await expect(
+      fixture.review.getByRole("button", {
+        name: "Approve Results",
+        exact: true,
+      }),
+    ).toBeDisabled();
+    await expect(
+      fixture.review.getByText("Unsubmitted entry draft"),
+    ).toBeVisible();
+    expect(report.conclusion).toBe("Saved conclusion");
 
+    // A different tab can still approve the persisted version.
+    await fixture.review
+      .getByRole("button", {
+        name: `Collapse ${report.code.display}`,
+        exact: true,
+      })
+      .click();
+    report.status = "final";
+    const response = page.waitForResponse(fixture.reportUrl);
+    await fixture.review
+      .getByRole("button", {
+        name: `Expand ${report.code.display}`,
+        exact: true,
+      })
+      .click();
+    await response;
     await expect(
       fixture.review.getByRole("link", { name: "Print Report" }),
     ).toBeVisible();
@@ -419,7 +450,7 @@ test.describe("Diagnostic report review", () => {
     expect(batchRequests).toBe(0);
   });
 
-  test("cancels a pending entry save when review approval finalizes the report during catalog lookup", async ({
+  test("blocks approval during result entry and cancels a pending save on remote finalization", async ({
     page,
   }) => {
     const observation = createObservation();
@@ -483,11 +514,24 @@ test.describe("Diagnostic report review", () => {
       await entry.getByRole("button", { name: "Save Results" }).click();
       await catalogRequested;
 
-      await approve.click();
-      await page
-        .getByRole("alertdialog", { name: "Confirm", exact: true })
-        .getByRole("button", { name: /^Approve(?:\s|$)/ })
+      await expect(approve).toBeDisabled();
+      // Simulate an independent approval in another session while the
+      // observation catalog response is still in flight.
+      await fixture.review
+        .getByRole("button", {
+          name: `Collapse ${report.code.display}`,
+          exact: true,
+        })
         .click();
+      report.status = "final";
+      const refresh = page.waitForResponse(fixture.reportUrl);
+      await fixture.review
+        .getByRole("button", {
+          name: `Expand ${report.code.display}`,
+          exact: true,
+        })
+        .click();
+      await refresh;
       await expect(
         fixture.review.getByRole("link", { name: "Print Report" }),
       ).toBeVisible();
@@ -622,6 +666,145 @@ test.describe("Diagnostic report review", () => {
     }
   });
 
+  test("allows text-only approval when the attachment list fails", async ({
+    page,
+  }) => {
+    const report = createReport();
+    report.conclusion = "Saved conclusion";
+    const fixture = await mockReviewPage(page, report);
+    await page.route("**/api/v1/files/?*", (route) =>
+      route.fulfill({ status: 503, json: {} }),
+    );
+
+    await test.step("Open Review without a working file list", async () => {
+      const failure = page.waitForResponse("**/api/v1/files/?*");
+      await page.goto(fixture.url);
+      await fixture.review
+        .getByRole("button", {
+          name: `Expand ${report.code.display}`,
+          exact: true,
+        })
+        .click();
+      expect((await failure).status()).toBe(503);
+    });
+
+    await test.step("Allow approval without an attachment warning", async () => {
+      await expect(
+        fixture.review.getByRole("button", { name: "Approve Results" }),
+      ).toBeEnabled();
+      await expect(
+        fixture.review.getByText("A report attachment is missing"),
+      ).toHaveCount(0);
+    });
+  });
+
+  test("retries a failed attachment list before approving an illustrated report", async ({
+    page,
+  }) => {
+    const report = createReport();
+    const file = createImageFile(report.id);
+    report.conclusion = `![Evidence](care-report-image:${file.id}/100/center)`;
+    const fixture = await mockReviewPage(page, report);
+    let failFiles = true;
+    await page.route("**/api/v1/files/?*", (route) =>
+      failFiles
+        ? route.fulfill({ status: 503, json: {} })
+        : route.fulfill({ json: { count: 1, results: [file] } }),
+    );
+    await page.route(`**/api/v1/files/${file.id}/`, (route) =>
+      route.fulfill({ json: file }),
+    );
+    const approve = fixture.review.getByRole("button", {
+      name: "Approve Results",
+      exact: true,
+    });
+    const retry = fixture.review
+      .getByRole("alert")
+      .filter({ hasText: "A report attachment is missing" })
+      .getByRole("button", { name: "Try Again", exact: true });
+
+    await test.step("Block approval when attachments cannot be checked", async () => {
+      await page.goto(fixture.url);
+      await fixture.review
+        .getByRole("button", {
+          name: `Expand ${report.code.display}`,
+          exact: true,
+        })
+        .click();
+      await expect(retry).toBeVisible();
+      await expect(approve).toBeDisabled();
+    });
+
+    await test.step("Recover without leaving the review", async () => {
+      failFiles = false;
+      await retry.click();
+      await expect(retry).toHaveCount(0);
+      await expect(approve).toBeEnabled();
+    });
+  });
+
+  test("locks Results while approval is in progress", async ({ page }) => {
+    const report = createReport();
+    report.conclusion = "Saved conclusion";
+    const fixture = await mockReviewPage(page, report);
+    await page.route("**/api/v1/files/?*", (route) =>
+      route.fulfill({ json: { count: 0, results: [] } }),
+    );
+    let releaseApproval = () => {};
+    const approvalGate = new Promise<void>((resolve) => {
+      releaseApproval = resolve;
+    });
+    await page.route(fixture.reportUrl, async (route) => {
+      if (route.request().method() === "PUT") await approvalGate;
+      await route.fallback();
+    });
+    const conclusion = fixture.entry.getByRole("textbox", {
+      name: "Conclusion",
+      exact: true,
+    });
+
+    try {
+      await test.step("Approve a report while Results is also open", async () => {
+        await page.goto(fixture.url);
+        await expect(conclusion).toBeEditable();
+        await fixture.review
+          .getByRole("button", {
+            name: `Expand ${report.code.display}`,
+            exact: true,
+          })
+          .click();
+        await fixture.review
+          .getByRole("button", { name: "Approve Results", exact: true })
+          .click();
+        const pending = page.waitForRequest(
+          (request) =>
+            request.method() === "PUT" && request.url().includes(report.id),
+        );
+        await page
+          .getByRole("alertdialog", { name: "Confirm", exact: true })
+          .getByRole("button", { name: /^Approve(?:\s|$)/ })
+          .click();
+        await pending;
+      });
+
+      await test.step("Prevent new edits and saves until the server responds", async () => {
+        await expect(
+          fixture.entry.getByRole("button", {
+            name: "Save Results",
+            exact: true,
+          }),
+        ).toBeDisabled();
+        await expect(conclusion).not.toBeEditable();
+        await expect(conclusion).toHaveText(report.conclusion);
+      });
+    } finally {
+      releaseApproval();
+    }
+    await expect(
+      fixture.review.getByRole("link", { name: "Print Report" }),
+    ).toBeVisible();
+  });
+
   test("ignores archived and incomplete attachments when checking approval readiness", async ({
     page,
   }) => {
@@ -702,7 +885,7 @@ test.describe("Diagnostic report review", () => {
     }
   });
 
-  test("preserves a review draft across refetch and keeps conclusion editors independent", async ({
+  test("keeps the same report draft in Results and Review across a refetch", async ({
     page,
   }) => {
     const report = createReport();
@@ -732,7 +915,7 @@ test.describe("Diagnostic report review", () => {
     ).toHaveCount(2);
     await expect(entryConclusion).toHaveText("Saved conclusion");
     await conclusion.fill("Unsaved review draft");
-    await expect(entryConclusion).toHaveText("Saved conclusion");
+    await expect(entryConclusion).toHaveText("Unsaved review draft");
     report.conclusion = "Saved by another reviewer";
     await fixture.review
       .getByRole("button", {
@@ -749,7 +932,8 @@ test.describe("Diagnostic report review", () => {
       .click();
     await reportResponse;
     await expect(conclusion).toHaveText("Unsaved review draft");
-    await expect(entryConclusion).toHaveText("Saved by another reviewer");
+    await expect(entryConclusion).toHaveText("Unsaved review draft");
+    expect(report.conclusion).toBe("Saved by another reviewer");
   });
 
   test("keeps mobile formatting within the card and preserves the draft through its menus", async ({
@@ -871,6 +1055,50 @@ test.describe("Diagnostic report review", () => {
     ).toBeEnabled();
   });
 
+  test("protects referenced images from archive on the final report page", async ({
+    page,
+  }) => {
+    const report = createReport();
+    const file = createImageFile(report.id);
+    const other = createFile(report.id);
+    report.status = "final";
+    report.conclusion = `![Evidence](care-report-image:${file.id}/100/center)`;
+    await mockReviewPage(page, report);
+    await page.route("**/api/v1/files/?*", (route) =>
+      route.fulfill({ json: { count: 2, results: [file, other] } }),
+    );
+    await page.route(`**/api/v1/files/${file.id}/`, (route) =>
+      route.fulfill({ json: file }),
+    );
+    const actions = (attachment: ReturnType<typeof createFile>) =>
+      page
+        .locator('[data-slot="card-content"] [data-slot="card"]')
+        .filter({ hasText: attachment.name + attachment.extension })
+        .getByRole("button", { name: "Actions", exact: true });
+    const archive = page.getByRole("menuitem", {
+      name: "Archive",
+      exact: true,
+    });
+
+    await test.step("Allow renaming the image while keeping it available to print", async () => {
+      await page.goto(
+        `/facility/${getFacilityId()}/patient/${getPatientId()}/diagnostic_reports/${report.id}`,
+      );
+      await expect(page.getByRole("img", { name: "Evidence" })).toBeVisible();
+      await actions(file).click();
+      await expect(
+        page.getByRole("menuitem", { name: "Rename", exact: true }),
+      ).toBeVisible();
+      await expect(archive).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    });
+
+    await test.step("Leave Archive available for unrelated files", async () => {
+      await actions(other).click();
+      await expect(archive).toBeVisible();
+    });
+  });
+
   test("loads final report details only after keyboard expansion and keeps attachments read-only", async ({
     page,
   }) => {
@@ -952,5 +1180,127 @@ test.describe("Diagnostic report review", () => {
     await expect(
       page.getByRole("menuitem", { name: "Rename", exact: true }),
     ).toHaveCount(0);
+  });
+});
+
+test("report authors can pair and separate ordinary report attachments", async ({
+  page,
+}) => {
+  const report = createReport();
+  const files = ["First", "Second"].map((name) => ({
+    ...createImageFile(report.id),
+    name,
+  }));
+  await page.route("**/api/v1/files/?*", (route) =>
+    route.fulfill({ json: { count: 2, results: files } }),
+  );
+  for (const file of files) {
+    await page.route("**/api/v1/files/" + file.id + "/", (route) =>
+      route.fulfill({ json: file }),
+    );
+  }
+  const { url, entry } = await mockReviewPage(page, report);
+  await page.goto(url);
+  const trigger = entry.locator('[data-slot="collapsible-trigger"]').first();
+  await expect(trigger).toBeVisible();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true")
+    await trigger.click();
+
+  await test.step("Insert both images from CARE attachments", async () => {
+    for (const [index, file] of files.entries()) {
+      await entry
+        .getByRole("button", { name: "Insert image", exact: true })
+        .click();
+      await page.getByRole("button", { name: file.name, exact: true }).click();
+      await expect(entry.locator("[data-report-figure]")).toHaveCount(
+        index + 1,
+      );
+    }
+  });
+
+  await test.step("Keep captions when pairing and stacking", async () => {
+    const captions = files.map((file) => ({
+      field: entry
+        .locator(`[data-report-figure="${file.id}"]`)
+        .getByRole("textbox", { name: "Image caption", exact: true }),
+      text: `${file.name} view`,
+    }));
+    for (const { field, text } of captions) {
+      await field.fill(text);
+      await field.blur();
+    }
+    await entry.getByRole("button", { name: "Pair with next" }).click();
+    await expect(entry.locator('[data-report-row="2"]')).toHaveCount(1);
+    for (const { field, text } of captions)
+      await expect(field).toHaveValue(text);
+    await entry.getByRole("button", { name: "Stack", exact: true }).click();
+    await expect(entry.locator('[data-report-row="2"]')).toHaveCount(0);
+    await expect(entry.locator("[data-report-figure]")).toHaveCount(2);
+    for (const { field, text } of captions)
+      await expect(field).toHaveValue(text);
+  });
+});
+
+test("requires a decodable attachment before approving an illustrated report", async ({
+  page,
+}) => {
+  const { fixture, file, retry, approve } =
+    await test.step("Open an illustrated report with a BMP mislabeled as PNG", async () => {
+      const report = createReport();
+      const file = {
+        ...createImageFile(report.id),
+        // A 1×1 BMP that Chromium can decode but the PDF compiler cannot use.
+        read_signed_url:
+          "data:image/png;base64,Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AA==",
+      };
+      await page.evaluate(async (url) => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+      }, file.read_signed_url);
+      report.conclusion = `![Evidence](care-report-image:${file.id}/100/center)`;
+      const fixture = await mockReviewPage(page, report);
+      await page.route("**/api/v1/files/?*", (route) =>
+        route.fulfill({ json: { count: 1, results: [file] } }),
+      );
+      await page.route("**/api/v1/files/" + file.id + "/", (route) =>
+        route.fulfill({ json: file }),
+      );
+      await page.goto(fixture.url);
+      await fixture.review
+        .getByRole("button", {
+          name: `Expand ${report.code.display}`,
+          exact: true,
+        })
+        .click();
+      const approve = fixture.review.getByRole("button", {
+        name: "Approve Results",
+        exact: true,
+      });
+      const retry = fixture.review.getByRole("button", {
+        name: "Try Again",
+        exact: true,
+      });
+      return { fixture, file, retry, approve };
+    });
+
+  await test.step("Reject the BMP and a truncated PNG with a valid signature", async () => {
+    await expect(retry).toBeEnabled();
+    await expect(approve).toBeDisabled();
+    file.read_signed_url = "data:image/png;base64,iVBORw0KGgo=";
+    const response = page.waitForResponse(`**/api/v1/files/${file.id}/`);
+    await retry.click();
+    await response;
+    await expect(retry).toBeEnabled();
+    await expect(approve).toBeDisabled();
+  });
+
+  await test.step("Require a successful retry before approval", async () => {
+    file.read_signed_url = imageUrl;
+    await retry.click();
+    await expect(
+      fixture.review.getByRole("img", { name: "Evidence", exact: true }),
+    ).toBeVisible();
+    await expect(approve).toBeEnabled();
   });
 });
