@@ -33,6 +33,11 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { PaginatedResponse } from "@/Utils/request/types";
 
+import {
+  byDateDescending,
+  type DateGroupedRecords,
+  mergeDateGroups,
+} from "./mergeDateGroups";
 import { DisplayField, RecordItem } from "./RecordItem";
 
 interface BaseRecord {
@@ -63,23 +68,6 @@ interface HistoricalRecordSelectorProps<T extends BaseRecord> {
   /** Labels the button "History", for a narrow row; `buttonLabel` stays its
    *  accessible name. */
   compact?: boolean;
-}
-
-interface DateGroupedRecords<T extends BaseRecord> {
-  date: string;
-  /** ISO `created_date` (`""` for the undated group); sorted on this, not the formatted heading. */
-  sortKey: string;
-  records: T[];
-}
-
-/** Newest first, with the undated group last. */
-function byDateDescending<T extends BaseRecord>(
-  a: DateGroupedRecords<T>,
-  b: DateGroupedRecords<T>,
-): number {
-  if (!a.sortKey) return 1;
-  if (!b.sortKey) return -1;
-  return b.sortKey.localeCompare(a.sortKey);
 }
 
 interface RecordState<T extends BaseRecord> {
@@ -240,33 +228,10 @@ export function HistoricalRecordSelector<T extends BaseRecord>({
 
     // Merge with existing records
     updateState({
-      dateGroupedRecords: [...state.dateGroupedRecords, ...sortedGroups]
-        .reduce((acc: DateGroupedRecords<T>[], group) => {
-          const existingGroupIndex = acc.findIndex(
-            (g) => g.date === group.date,
-          );
-          if (existingGroupIndex >= 0) {
-            // Merge records for existing date
-            const existingRecords = acc[existingGroupIndex].records;
-            const newRecords = group.records.filter(
-              (newRecord) =>
-                !existingRecords.some(
-                  (existingRecord) =>
-                    JSON.stringify(existingRecord) ===
-                    JSON.stringify(newRecord),
-                ),
-            );
-            acc[existingGroupIndex].records = [
-              ...existingRecords,
-              ...newRecords,
-            ];
-          } else {
-            // Add new date group
-            acc.push(group);
-          }
-          return acc;
-        }, [])
-        .sort(byDateDescending),
+      dateGroupedRecords: mergeDateGroups(
+        state.dateGroupedRecords,
+        sortedGroups,
+      ),
     });
     // Expand the first 5 date groups on initial load
     if (
