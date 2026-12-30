@@ -6,8 +6,11 @@ import { Spinner } from "@/components/ui/spinner";
 import { AppliedSearchChips } from "@/components/Patient/patient-identifier-filter/AppliedSearchChips";
 import {
   PatientFilterTextField,
+  PatientFilterTextSearch,
   PatientIdentifierFilter,
 } from "@/components/Patient/PatientIdentifierFilter";
+
+import { navigate } from "@/lib/router/navigate";
 
 import encounterApi from "@/types/emr/encounter/encounterApi";
 import query from "@/Utils/request/query";
@@ -111,6 +114,36 @@ function useVisitFields(
       ...visitField("visit", "encounter_search_visit_id_contains"),
     },
   ];
+}
+
+/**
+ * Visit name and ID search for a search outside the encounter list (the global
+ * search, Search Patients): counts the facility's visits of any date, and
+ * opens All Encounters filtered by the term.
+ */
+export function useFacilityVisitSearch(
+  facilityId: string,
+  onApply?: () => void,
+): PatientFilterTextSearch {
+  const { t } = useTranslation();
+  const fields = useVisitFields({ facility: facilityId });
+  return {
+    fields,
+    groupLabel: t("encounter_search_group_visits"),
+    selectorLabel: t("encounter_search_filter_visits_by"),
+    onApply: (field, value) => {
+      onApply?.();
+      navigate({
+        to: "/facility/$facilityId/encounters/patients/all",
+        params: { facilityId },
+        search:
+          field === "name" ? { name: value } : { external_identifier: value },
+      });
+    },
+    // Nothing applies here: the list it opens shows the filter.
+    onRemove: () => {},
+    onClearAll: () => {},
+  };
 }
 
 /**

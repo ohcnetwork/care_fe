@@ -201,7 +201,7 @@ export default function DispenseDrawer({
             product_knowledge: productKnowledgeId,
             status: "active",
             net_content_gt: 0,
-            ordering: "product__expiration_date",
+            ordering: "product__expiration_date,created_date",
             product_expiration_date_after:
               getExpirationDateThresholdForDispensing().toISOString(),
           },
@@ -928,8 +928,8 @@ export default function DispenseDrawer({
               </div>
               <div className="flex gap-2">
                 <Button
-                  variant="link"
-                  className="font-semibold underline underline-offset-1"
+                  variant="tertiary"
+                  className="font-semibold"
                   onClick={() => onOpenChange(false)}
                 >
                   {t("cancel")}

@@ -1,7 +1,4 @@
 import { PlugConfig } from "@/types/plugConfig";
-import plugConfigApi from "@/types/plugConfig/plugConfigApi";
-import { mergePlugConfigs } from "@/Utils/plugConfig";
-import { callApi } from "@/Utils/request/query";
 import careConfig from "@careConfig";
 import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
@@ -47,30 +44,56 @@ const namespaceToUrl = (namespace: string) => {
   return undefined;
 };
 
-const fetchOptions = { cache: "no-store" as RequestCache };
+const fetchJson = (url: string): Promise<Record<string, unknown>> =>
+  fetch(url, { cache: "no-store" }).then((response) => {
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    return response.json();
+  });
 
-export async function initI18n() {
-  // Fetch plugin configurations from API
-  try {
-    const response = await callApi(plugConfigApi.list, {
-      silent: true,
-    });
-    pluginConfigs = mergePlugConfigs(response.configs || []);
-  } catch (error) {
-    console.warn(
-      "Failed to fetch plugin configurations for i18n namespaces:",
-      error,
-    );
-    pluginConfigs = mergePlugConfigs();
-  }
-
-  const pluginNamespaces = pluginConfigs
+// i18next finishes init, and each language change, only once every namespace
+// in `ns` has loaded, and useTranslation suspends the app until then. So only
+// the core namespace, served from this origin, is a namespace i18next waits
+// for. Plugin translations are added as bundles when they arrive and reached
+// through fallbackNS (plugins call useTranslation() without a namespace), so
+// a plugin host that never answers can't keep CARE on the loading screen.
+const pluginNamespaces = () =>
+  pluginConfigs
     .map((config) => config.meta?.name || config.slug)
     .filter((name): name is string => !!name);
 
-  const namespaces = Array.from(
-    new Set([DEFAULT_NAMESPACE, ...pluginNamespaces]),
-  );
+const requestedPluginBundles = new Set<string>();
+
+function loadPluginBundles() {
+  for (const language of i18n.languages ?? []) {
+    for (const namespace of pluginNamespaces()) {
+      const bundle = `${language}/${namespace}`;
+      const baseUrl = namespaceToUrl(namespace)?.replace(/\/$/, "");
+      if (!baseUrl || requestedPluginBundles.has(bundle)) continue;
+
+      requestedPluginBundles.add(bundle);
+      fetchJson(`${baseUrl}/locale/${language}.json`)
+        .then((resources) =>
+          i18n.addResourceBundle(language, namespace, resources, true, true),
+        )
+        .catch((error) => {
+          requestedPluginBundles.delete(bundle);
+          console.error(`Failed to load translations for ${bundle}:`, error);
+        });
+    }
+  }
+}
+
+/** Called by PluginEngine once the enabled plugins are known. */
+export function setPluginTranslations(configs: PlugConfig[]) {
+  pluginConfigs = configs;
+  i18n.options.fallbackNS = pluginNamespaces();
+  loadPluginBundles();
+}
+
+export async function initI18n() {
+  i18n.on("languageChanged", loadPluginBundles);
 
   i18n
     .use(HttpApi)
@@ -78,69 +101,38 @@ export async function initI18n() {
     .use(LanguageDetector)
     .use(
       resourcesToBackend((language, namespace, callback) => {
-        if (namespace === DEFAULT_NAMESPACE && careConfig.i18nUrl) {
-          const remoteUrl = `${careConfig.i18nUrl}/${language}.json`;
-          const localUrl = `/locale/${language}.json`;
-          Promise.all([
-            fetch(remoteUrl, fetchOptions)
-              .then((response) => {
-                if (!response.ok) {
-                  throw new Error(`HTTP error! status: ${response.status}`);
-                }
-                return response.json();
-              })
-              .catch((error) => {
-                console.warn(
-                  `Failed to load remote translations: ${remoteUrl}`,
-                  error,
-                );
-                return {};
-              }),
-            fetch(localUrl, fetchOptions)
-              .then((response) => {
-                if (!response.ok) {
-                  throw new Error(`HTTP error! status: ${response.status}`);
-                }
-                return response.json();
-              })
-              .catch((error) => {
-                console.warn(
-                  `Failed to load local fallback translations: ${localUrl}`,
-                  error,
-                );
-                return {};
-              }),
-          ])
-            .then(([remoteResources, localResources]) => {
-              const merged = { ...localResources, ...remoteResources };
-              callback(null, merged);
-            })
-            .catch((error) => {
-              console.error(
-                `Failed to prepare translations for ${language}/${namespace}:`,
-                error,
-              );
-              callback(error, null);
-            });
-          return;
-        }
-
-        const baseUrl = namespaceToUrl(namespace)?.replace(/\/$/, "");
-
-        if (!baseUrl && namespace !== DEFAULT_NAMESPACE) {
+        // Adding a plugin bundle registers its namespace, so i18next asks for
+        // it on language changes; loadPluginBundles fetches those instead.
+        if (namespace !== DEFAULT_NAMESPACE) {
           callback(null, {});
           return;
         }
 
-        fetch(`${baseUrl}/locale/${language}.json`, fetchOptions)
-          .then((response) => {
-            if (!response.ok) {
-              throw new Error(`HTTP error! status: ${response.status}`);
-            }
-            return response.json();
-          })
+        const localUrl = `/locale/${language}.json`;
+        fetchJson(localUrl)
           .then((resources) => {
             callback(null, resources);
+            if (!careConfig.i18nUrl) return;
+
+            // Overrides apply once they arrive, so a slow translation server
+            // doesn't hold up the first render.
+            const remoteUrl = `${careConfig.i18nUrl}/${language}.json`;
+            fetchJson(remoteUrl)
+              .then((overrides) =>
+                i18n.addResourceBundle(
+                  language,
+                  namespace,
+                  overrides,
+                  true,
+                  true,
+                ),
+              )
+              .catch((error) =>
+                console.warn(
+                  `Failed to load remote translations: ${remoteUrl}`,
+                  error,
+                ),
+              );
           })
           .catch((error) => {
             console.error(
@@ -153,8 +145,7 @@ export async function initI18n() {
     )
     .init({
       fallbackLng: "en",
-      ns: namespaces,
-      fallbackNS: pluginNamespaces,
+      ns: [DEFAULT_NAMESPACE],
       load: "currentOnly",
       supportedLngs: Object.keys(LANGUAGES),
       interpolation: {
@@ -162,6 +153,8 @@ export async function initI18n() {
         skipOnVariables: false,
       },
       defaultNS: DEFAULT_NAMESPACE,
+      // Re-render when plugin translations or remote overrides arrive.
+      react: { bindI18nStore: "added" },
     });
 }
 

@@ -47,7 +47,7 @@ function normalizeValueSetPayload(data: ValueSetBase): ValueSetBase {
         ...rule,
         version: rule.version?.trim() || null,
       })),
-      exclude: data.compose.exclude.map((rule) => ({
+      exclude: (data.compose.exclude ?? []).map((rule) => ({
         ...rule,
         version: rule.version?.trim() || null,
       })),

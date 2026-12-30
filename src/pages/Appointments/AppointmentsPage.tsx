@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
+import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import TagBadge from "@/components/Tags/TagBadge";
 import { Badge } from "@/components/ui/badge";
@@ -63,10 +64,14 @@ import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
+import {
+  getPatientIdentifiers,
+  PatientRead,
+} from "@/types/emr/patient/patient";
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
+import { PatientIdentifierUse } from "@/types/patient/patientIdentifierConfig/patientIdentifierConfig";
 import {
-  Appointment,
   APPOINTMENT_STATUS_COLORS,
   AppointmentRead,
   AppointmentStatus,
@@ -229,14 +234,17 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
   const practitioners = schedulableUserResources?.filter((r) =>
     practitionerIds.includes(r.id),
   );
-  const resourceIds =
-    resourceId ?? practitioners?.map((p) => p.id).join(",") ?? "";
+  // A saved filter or the signed-in user may have no schedule here.
+  // One unavailable ID causes the API to reject the entire selection.
+  const resourceIds = resourceId
+    ? [resourceId]
+    : (practitioners ?? []).map((p) => p.id);
+  const needsPractitioner = practitionerFilterEnabled && !resourceIds.length;
 
   // Enabled only if filtered by a practitioner and a single day
   const slotsFilterEnabled =
     !!qParams.date_from &&
-    !!(resourceId ?? practitioners) &&
-    (resourceId ? 1 : practitioners?.length) === 1 &&
+    resourceIds.length === 1 &&
     (qParams.date_from === qParams.date_to || !qParams.date_to);
 
   const slotsQuery = useQuery({
@@ -244,16 +252,14 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
       "slots",
       facilityId,
       resourceType,
-      resourceIds,
+      resourceIds.join(","),
       qParams.date_from,
     ],
     queryFn: query(scheduleApis.slots.getSlotsForDay, {
       pathParams: { facilityId },
       body: {
-        // voluntarily coalesce to empty string since we know query would be
-        // enabled only if practitioner and date_from are present
         resource_type: resourceType,
-        resource_id: resourceIds,
+        resource_id: resourceIds[0],
         day: qParams.date_from ?? "",
       },
     }),
@@ -337,6 +343,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
 
   const shouldAutoRefresh = qParams.autoRefresh ?? careConfig.enableAutoRefresh;
   const isPrintDisabled =
+    needsPractitioner ||
     !qParams.date_from ||
     differenceInDays(qParams.date_to ?? new Date(), qParams.date_from) >= 31;
 
@@ -448,7 +455,10 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
                   <Link
                     to="/facility/$facilityId/appointments/print"
                     params={{ facilityId }}
-                    search={qParams}
+                    search={{
+                      ...qParams,
+                      practitioners: resourceIds.join(","),
+                    }}
                   />
                 )
               }
@@ -469,7 +479,16 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
         </div>
       </div>
 
-      {activeTab === "board" ? (
+      {practitionerFilterEnabled && schedulableUsersQuery.isError ? (
+        <ClinicalListError
+          isFetching={schedulableUsersQuery.isFetching}
+          onRetry={schedulableUsersQuery.refetch}
+        />
+      ) : needsPractitioner ? (
+        <Card className="border-dashed p-8 text-center text-sm text-gray-500">
+          {t("select_practitioner_to_view_appointments")}
+        </Card>
+      ) : activeTab === "board" ? (
         <ScrollArea
           className={cn(
             "transition-all duration-200",
@@ -485,7 +504,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
                 statusGroup={statusGroup}
                 slot={slot?.id}
                 resourceType={resourceType}
-                resourceIds={resourceId ? [resourceId] : practitionerIds}
+                resourceIds={resourceIds}
                 date_from={qParams.date_from}
                 date_to={qParams.date_to}
                 canViewAppointments={canViewAppointments}
@@ -501,7 +520,6 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
       ) : (
         <AppointmentRow
           updateQuery={updateQuery}
-          practitioners={qParams.practitioners || null}
           slot={qParams.slot}
           page={qParams.page}
           date_from={qParams.date_from}
@@ -514,7 +532,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
           tags_behavior={qParams.tags_behavior}
           patient={qParams.patient}
           resourceType={resourceType}
-          resourceIds={resourceId ? [resourceId] : practitionerIds}
+          resourceIds={resourceIds}
           autoRefresh={shouldAutoRefresh}
         />
       )}
@@ -543,7 +561,13 @@ function AppointmentColumn(props: {
 
   const {
     data: appointmentsData,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
     isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
     ref,
   } = useInfiniteList({
     queryKey: [
@@ -552,6 +576,7 @@ function AppointmentColumn(props: {
       selectedStatuses.length === 0
         ? props.statusGroup.statuses
         : selectedStatuses,
+      props.resourceType,
       props.resourceIds.join(","),
       props.slot,
       props.date_from,
@@ -676,10 +701,20 @@ function AppointmentColumn(props: {
           </div>
         )}
       </div>
-      {appointments.length === 0 ? (
-        <div className="flex justify-center items-center h-[calc(100vh-18rem)]">
-          <p className="text-gray-500">{t("no_appointments")}</p>
-        </div>
+      {isError && (
+        <ClinicalListError
+          isFetching={isFetching}
+          onRetry={isFetchNextPageError ? fetchNextPage : refetch}
+        />
+      )}
+      {isLoading ? (
+        <CardListSkeleton count={5} />
+      ) : appointments.length === 0 ? (
+        !isError && (
+          <div className="flex justify-center items-center h-[calc(100vh-18rem)]">
+            <p className="text-gray-500">{t("no_appointments")}</p>
+          </div>
+        )
       ) : (
         <ScrollArea>
           <ul className="space-y-3 px-3 pb-4 pt-1 h-[calc(100vh-18rem)]">
@@ -713,6 +748,20 @@ function AppointmentColumn(props: {
   );
 }
 
+function OfficialIdentifiers({ patient }: { patient: PatientRead }) {
+  return getPatientIdentifiers(patient, {
+    use: PatientIdentifierUse.official,
+  }).map(({ config, value }) => (
+    <span
+      key={config.id}
+      className="flex flex-wrap gap-x-1 text-xs wrap-anywhere"
+    >
+      <span className="text-gray-500">{config.config.display}:</span>
+      <span className="font-medium text-gray-700">{value}</span>
+    </span>
+  ));
+}
+
 function AppointmentCard({
   appointment,
   showStatus,
@@ -727,19 +776,13 @@ function AppointmentCard({
 
   return (
     <div className="bg-white p-3 rounded shadow-sm group hover:ring-1 hover:ring-primary-700 hover:ring-offset-1 hover:ring-offset-white hover:shadow-md transition-all duration-100 ease-in-out">
-      <div className="flex justify-between items-start mb-2">
+      <div className="flex justify-between items-start mb-1">
         <div>
           <h3 className="font-semibold text-base group-hover:text-primary-700 transition-all duration-200 ease-in-out">
             {patient.name}
           </h3>
           <p className="text-sm text-gray-700">
             <PatientAge patient={patient} />, {t(`GENDER__${patient.gender}`)}
-          </p>
-          <p className="text-xs text-gray-500 mt-1">
-            {formatDateTime(
-              appointment.token_slot.start_datetime,
-              "ddd, DD MMM YYYY, HH:mm",
-            )}
           </p>
         </div>
         <div className="flex flex-col gap-2">
@@ -760,6 +803,13 @@ function AppointmentCard({
           )}
         </div>
       </div>
+      <OfficialIdentifiers patient={patient} />
+      <p className="text-xs text-gray-500 mt-1 mb-2">
+        {formatDateTime(
+          appointment.token_slot.start_datetime,
+          "ddd, DD MMM YYYY, HH:mm",
+        )}
+      </p>
       <div className="flex flex-wrap gap-1">
         {appointment.tags.map((tag) => (
           <TagBadge
@@ -793,7 +843,6 @@ function AppointmentCard({
 
 function AppointmentRow(props: {
   page?: number;
-  practitioners: string | null;
   Pagination: ({
     totalCount,
     noMargin,
@@ -818,13 +867,14 @@ function AppointmentRow(props: {
   const { facilityId } = useCurrentFacility();
   const { t } = useTranslation();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: [
       "appointments",
       facilityId,
       props.status,
       props.page,
-      props.practitioners,
+      props.resourceType,
+      props.resourceIds.join(","),
       props.slot,
       props.date_from,
       props.date_to,
@@ -837,7 +887,10 @@ function AppointmentRow(props: {
       queryParams: {
         status: props.status ?? "booked",
         slot: props.slot,
-        user: props.practitioners ?? undefined,
+        user:
+          props.resourceType === SchedulableResourceType.Practitioner
+            ? props.resourceIds.join(",")
+            : undefined,
         date_after: props.date_from,
         date_before: props.date_to,
         tags: props.tags,
@@ -896,10 +949,13 @@ function AppointmentRow(props: {
       </div>
 
       <div className="mt-2">
+        {isError && (
+          <ClinicalListError isFetching={isFetching} onRetry={refetch} />
+        )}
         {isLoading ? (
           <TableSkeleton count={5} />
         ) : appointments.length === 0 ? (
-          <AppointmentsEmptyState />
+          !isError && <AppointmentsEmptyState />
         ) : (
           <Table className="p-2 border-separate border-gray-200 border-spacing-y-3">
             <TableHeader>
@@ -950,7 +1006,7 @@ function AppointmentRow(props: {
   );
 }
 
-function AppointmentRowItem({ appointment }: { appointment: Appointment }) {
+function AppointmentRowItem({ appointment }: { appointment: AppointmentRead }) {
   const { patient } = appointment;
   const { t } = useTranslation();
 
@@ -967,6 +1023,7 @@ function AppointmentRowItem({ appointment }: { appointment: Appointment }) {
             <span className="text-xs text-gray-500">
               <PatientAge patient={patient} />, {t(`GENDER__${patient.gender}`)}
             </span>
+            <OfficialIdentifiers patient={patient} />
           </span>
         </span>
         {patient.deceased_datetime && (

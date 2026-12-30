@@ -7,6 +7,7 @@ export const LocalStorageKeys = {
   accessToken: "care_access_token",
   refreshToken: "care_refresh_token",
   patientTokenKey: "care_patient_token",
+  selectedPatientKey: "care_selected_patient",
   loginPreference: "care_login_preference",
 };
 

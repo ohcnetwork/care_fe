@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page } from "tests/test";
 
 /**
  * A facility, its identifier configs and the patients the patient search
@@ -97,6 +97,11 @@ export async function mockPatientSearchApis(page: Page) {
           preferences: {},
         },
       });
+    if (
+      pathname ===
+      `/api/v1/facility/${searchFacility.id}/appointments/available_users/`
+    )
+      return route.fulfill({ json: { users: [user] } });
     if (pathname === `/api/v1/facility/${searchFacility.id}/`)
       return route.fulfill({
         json: {

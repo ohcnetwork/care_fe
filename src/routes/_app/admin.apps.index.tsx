@@ -1,13 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { plugConfigListSearch } from "@/lib/router/search/admin";
-import { PlugConfigList } from "@/pages/Apps/PlugConfigList";
+import { appStoreSearch } from "@/lib/router/search/admin";
+import { AppStoreHome } from "@/pages/Apps/AppStoreHome";
 
 export const Route = createFileRoute("/_app/admin/apps/")({
-  validateSearch: plugConfigListSearch,
-  component: RouteComponent,
+  validateSearch: appStoreSearch,
+  component: AppStoreHome,
 });
-
-function RouteComponent() {
-  return <PlugConfigList />;
-}

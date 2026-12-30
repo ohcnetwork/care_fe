@@ -1,8 +1,8 @@
-import { type Locator, type Page, expect } from "@playwright/test";
 import { format, parseISO } from "date-fns";
 import { createTestEncounter } from "tests/helper/encounter";
 import { createTestPatient } from "tests/helper/patient";
 import { questionBlock } from "tests/helper/questionnaireV2";
+import { type Locator, type Page, expect } from "tests/test";
 
 /**
  * Fill-flow interaction helpers, targeting the v2 fill page (the one-scroll
@@ -71,22 +71,53 @@ export async function clearStringField(page: Page, labelText: string) {
  * reports one consistent day.
  */
 export async function pickToday(block: Locator, page: Page): Promise<string> {
+  return (await pickCalendarDay(block, page, "today")).shown;
+}
+
+/**
+ * Like `pickToday`, but `"other"` picks a different day of the same month
+ * (the 1st, or the 2nd when today is the 1st), so two answers can differ.
+ * `open: "keyboard"` opens the picker with Enter instead of a click, for a
+ * picker another control covers. Returns the day as submitted
+ * (`yyyy-MM-dd`) and as a response card shows it (`dd/MM/yyyy`).
+ */
+export async function pickCalendarDay(
+  block: Locator,
+  page: Page,
+  day: "today" | "other",
+  open: "click" | "keyboard" = "click",
+): Promise<{ iso: string; shown: string }> {
   const emptyPickers = block.getByRole("button", {
     name: "Pick a date",
     exact: true,
   });
   await expect(emptyPickers.first()).toBeVisible();
   const before = await emptyPickers.count();
-  await emptyPickers.first().click();
-  const isoDay = await page
+  if (open === "keyboard") {
+    await emptyPickers.first().press("Enter");
+  } else {
+    await emptyPickers.first().click();
+  }
+  const today = await page
     .locator('[role="gridcell"][data-today]')
     .getAttribute("data-day");
-  if (!isoDay) throw new Error("The calendar marks no day as today");
-  await page.locator(`[role="gridcell"][data-day="${isoDay}"] button`).click();
-  await page.keyboard.press("Escape");
+  if (!today) throw new Error("The calendar marks no day as today");
+  const month = today.slice(0, 8);
+  const iso =
+    day === "today" ? today : `${month}${today.endsWith("-01") ? "02" : "01"}`;
+  // A date question's picker (calendar in a tab panel) stays open after a
+  // pick; a date-time question's closes itself, and an Escape it no longer
+  // catches would reach the fill page, whose Esc shortcut minimizes it.
+  const staysOpen =
+    (await page
+      .getByRole("grid")
+      .locator("xpath=ancestor::*[@role='tabpanel']")
+      .count()) > 0;
+  await page.locator(`[role="gridcell"][data-day="${iso}"] button`).click();
+  if (staysOpen) await page.keyboard.press("Escape");
   await expect(page.getByRole("grid")).toHaveCount(0);
   await expect(emptyPickers).toHaveCount(before - 1);
-  return format(parseISO(isoDay), "dd/MM/yyyy");
+  return { iso, shown: format(parseISO(iso), "dd/MM/yyyy") };
 }
 
 /**
@@ -153,8 +184,8 @@ export async function submitAndExpectSuccess(page: Page) {
 /**
  * After submission, waits for navigation to the encounter updates page and
  * for the submitted response's answers to render, then asserts that
- * `expectedValues` are visible and `excludedValues` are NOT visible
- * anywhere on the page.
+ * `expectedValues` are visible on the page and `excludedValues` are NOT
+ * visible in the Questionnaire Responses list.
  */
 export async function verifySubmittedValues(
   page: Page,
@@ -162,15 +193,13 @@ export async function verifySubmittedValues(
   excludedValues: string[] = [],
 ) {
   await page.waitForURL(/\/encounter\/[^/]+\/updates/);
+  const responses = page.getByRole("region", {
+    name: "Questionnaire Responses",
+  });
   // The responses widget shows a skeleton until its list query settles, and
   // every row of a response renders together. Waiting for an answer row
   // keeps the `excludedValues` checks from passing on a still-loading page.
-  await expect(
-    page
-      .getByRole("region", { name: "Questionnaire Responses" })
-      .locator("tr, dl > div")
-      .first(),
-  ).toBeVisible();
+  await expect(responses.locator("tr, dl > div").first()).toBeVisible();
 
   for (const val of expectedValues) {
     const locator = page.getByText(val, { exact: true }).first();
@@ -178,8 +207,11 @@ export async function verifySubmittedValues(
     await expect(locator).toBeVisible();
   }
 
+  // Only the submitted responses: a short value such as "1" can also be any
+  // count on the page (the encounter history badge shows the patient's
+  // encounter count), which made these checks fail at random.
   for (const val of excludedValues) {
-    await expect(page.getByText(val, { exact: true })).toBeHidden();
+    await expect(responses.getByText(val, { exact: true })).toBeHidden();
   }
 }
 
