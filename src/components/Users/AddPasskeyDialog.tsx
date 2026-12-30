@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -26,7 +26,7 @@ import { Switch } from "@/components/ui/switch";
 import { PasskeyReauthForm } from "@/components/Users/PasskeyReauthForm";
 
 import useAuthUser from "@/hooks/useAuthUser";
-import { useUnmountSignal } from "@/hooks/useUnmountSignal";
+import { useOpenSignal } from "@/hooks/useOpenSignal";
 
 import { createPasskey, passkeyErrorMessage } from "@/Utils/passkey";
 import mutate from "@/Utils/request/mutate";
@@ -63,14 +63,24 @@ export function AddPasskeyDialog({
   open,
   onOpenChange,
 }: AddPasskeyDialogProps) {
+  const openSignal = useOpenSignal(open);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Password managers draw their prompt outside the dialog. */}
       <DialogContent onInteractOutside={(event) => event.preventDefault()}>
-        <AddPasskeySteps onClose={() => onOpenChange(false)} />
+        <AddPasskeySteps
+          openSignal={openSignal}
+          onClose={() => onOpenChange(false)}
+        />
       </DialogContent>
     </Dialog>
   );
+}
+
+interface AddPasskeyStepsProps {
+  openSignal: RefObject<AbortSignal | undefined>;
+  onClose: () => void;
 }
 
 /**
@@ -78,7 +88,7 @@ export function AddPasskeyDialog({
  * because Safari opens each passkey prompt only from a click of its own, and
  * a user who already has a passkey gets a prompt in both.
  */
-function AddPasskeySteps({ onClose }: { onClose: () => void }) {
+function AddPasskeySteps({ openSignal, onClose }: AddPasskeyStepsProps) {
   const { t } = useTranslation();
   const [options, setOptions] = useState<PasskeyCreationOptions>();
 
@@ -94,12 +104,14 @@ function AddPasskeySteps({ onClose }: { onClose: () => void }) {
       </DialogHeader>
       {options ? (
         <CreatePasskeyForm
+          openSignal={openSignal}
           options={options}
           onRefused={() => setOptions(undefined)}
           onClose={onClose}
         />
       ) : (
         <PasskeyReauthForm
+          openSignal={openSignal}
           confirmLabel={t("continue")}
           onConfirm={async (proof) =>
             setOptions(
@@ -113,21 +125,20 @@ function AddPasskeySteps({ onClose }: { onClose: () => void }) {
   );
 }
 
-interface CreatePasskeyFormProps {
+interface CreatePasskeyFormProps extends AddPasskeyStepsProps {
   options: PasskeyCreationOptions;
   /** The server refused the passkey, so these options can't be used again. */
   onRefused: () => void;
-  onClose: () => void;
 }
 
 function CreatePasskeyForm({
+  openSignal,
   options,
   onRefused,
   onClose,
 }: CreatePasskeyFormProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const unmountSignal = useUnmountSignal();
   const isFirstPasskey = !useAuthUser().passkey_enabled;
   const [name, setName] = useState(suggestPasskeyName);
   const [allowPasswordless, setAllowPasswordless] = useState(true);
@@ -141,7 +152,7 @@ function CreatePasskeyForm({
   } = useMutation({
     mutationFn: async () =>
       mutate(passkeyApi.registerVerify)({
-        ...(await createPasskey(options, unmountSignal.current)),
+        ...(await createPasskey(options, openSignal.current)),
         name: name.trim(),
         // Later passkeys keep the setting that the Security tab shows.
         allow_passwordless: isFirstPasskey ? allowPasswordless : undefined,

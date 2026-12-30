@@ -57,6 +57,7 @@ import { UserProfileEmptyState } from "@/components/Users/UserProfileEmptyState"
 import { UserProfileSection } from "@/components/Users/UserProfileSection";
 
 import useAuthUser, { useAuthContext } from "@/hooks/useAuthUser";
+import { useOpenSignal } from "@/hooks/useOpenSignal";
 import { usePasskeysAvailable } from "@/hooks/usePasskeysAvailable";
 
 import { LocalStorageKeys } from "@/common/constants";
@@ -84,6 +85,8 @@ export function PasskeySection() {
   const [toRename, setToRename] = useState<PasskeyRead>();
   const [toRevoke, setToRevoke] = useState<PasskeyRead>();
   const [isChangingPasswordless, setIsChangingPasswordless] = useState(false);
+  const revokeSignal = useOpenSignal(!!toRevoke);
+  const passwordlessSignal = useOpenSignal(isChangingPasswordless);
 
   const { data, isError, refetch } = useQuery({
     queryKey: ["passkeys", userId],
@@ -278,6 +281,7 @@ export function PasskeySection() {
             </DialogDescription>
           </DialogHeader>
           <PasskeyReauthForm
+            openSignal={passwordlessSignal}
             confirmLabel={allow_passwordless ? t("turn_off") : t("turn_on")}
             onConfirm={async (reauth) => {
               await mutate(passkeyApi.updateSettings, { silent: true })({
@@ -311,6 +315,7 @@ export function PasskeySection() {
           </DialogHeader>
           {toRevoke && (
             <PasskeyReauthForm
+              openSignal={revokeSignal}
               confirmLabel={t("revoke_passkey")}
               confirmVariant="destructive-solid"
               onConfirm={(proof) => revoke(toRevoke, proof)}

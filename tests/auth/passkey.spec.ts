@@ -4,7 +4,11 @@ import {
   submitSignIn,
   withSignedOutPage,
 } from "tests/helper/accountSecurity";
-import { backendHasPasskeys, VirtualAuthenticator } from "tests/helper/passkey";
+import {
+  backendHasPasskeys,
+  holdPasskeyPrompt,
+  VirtualAuthenticator,
+} from "tests/helper/passkey";
 import {
   createRoleUser,
   newSignedInPage,
@@ -182,42 +186,6 @@ test.describe("Passkeys", () => {
         );
       });
 
-      await test.step("Cancel stops a revoke that waits for the passkey", async () => {
-        const revokes: string[] = [];
-        page.on("request", (request) => {
-          if (request.url().endsWith("/revoke/")) revokes.push(request.url());
-        });
-        let answerOptions = () => {};
-        const cancelled = new Promise<void>((resolve) => {
-          answerOptions = resolve;
-        });
-        const optionsUrl = "**/api/v1/auth/passkey/reauthenticate/options/";
-        await page.route(optionsUrl, async (route) => {
-          await cancelled;
-          await route.continue();
-        });
-
-        await chooseRowAction(page, "Clinic laptop", "Revoke");
-        const dialog = page.getByRole("dialog");
-        await dialog
-          .getByRole("button", { name: "Revoke passkey", exact: true })
-          .click();
-        await dialog
-          .getByRole("button", { name: "Cancel", exact: true })
-          .click();
-        await expect(dialog).toBeHidden();
-        const options = page.waitForResponse(optionsUrl);
-        answerOptions();
-        await options;
-        await page.unroute(optionsUrl);
-
-        await openSecurityTab(page, user);
-        await expect(passkeySection(page).getByRole("listitem")).toContainText(
-          "Clinic laptop",
-        );
-        expect(revokes).toHaveLength(0);
-      });
-
       await test.step("Revoking the passkey of this session signs out", async () => {
         await chooseRowAction(page, "Clinic laptop", "Revoke");
         const dialog = page.getByRole("dialog", {
@@ -283,11 +251,11 @@ test.describe("Passkeys", () => {
         );
         await continueButton.click();
         await expect(card.getByRole("alert")).toHaveText(error);
+        // Fails at once if a toast shows the error too.
+        await expect(page.getByText(error)).toBeVisible();
 
         await continueButton.click();
         await expect(homeGreeting(page)).toBeVisible();
-        // A toast would still be up. The timeout ends before it could close.
-        await expect(page.getByText(error)).toHaveCount(0, { timeout: 1_000 });
       });
 
       await test.step("Turn on passwordless sign-in and use it", async () => {
@@ -308,6 +276,77 @@ test.describe("Passkeys", () => {
           .getByRole("button", { name: PASSKEY_SIGN_IN })
           .click();
         await expect(homeGreeting(page)).toBeVisible();
+      });
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("Cancel stops a change whose passkey answer comes too late", async ({
+    browser,
+  }) => {
+    const user = await createRoleUser({ role: "Staff" });
+    const { context, page } = await newSignedInPage(browser, user);
+    await VirtualAuthenticator.attach(page);
+
+    /** Answers the prompt behind `confirm` only after Cancel was clicked. */
+    async function cancelBeforeAnswer(
+      method: "create" | "get",
+      confirm: string,
+    ) {
+      // Keep the cancelled dialog on the page: it is still animating out when
+      // the answer comes.
+      await page.addStyleTag({
+        content: "[data-closed] { animation-duration: 60s !important; }",
+      });
+      const prompt = await holdPasskeyPrompt(page, method);
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: confirm, exact: true }).click();
+      await prompt.answered();
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      const requests = await prompt.release();
+      await expect(page.locator("[data-slot=dialog-content]")).toBeAttached();
+      expect(requests).toEqual([]);
+    }
+
+    try {
+      await test.step("Add a passkey", async () => {
+        await openSecurityTab(page, user);
+        const dialog = await openAddPasskeyDialog(page);
+        await dialog
+          .getByLabel("Password", { exact: true })
+          .fill(user.password);
+        await dialog
+          .getByRole("button", { name: "Continue", exact: true })
+          .click();
+        await expect(dialog.getByLabel("Name", { exact: true })).toBeVisible();
+        await cancelBeforeAnswer("create", "Create passkey");
+        await openSecurityTab(page, user);
+        await expect(passkeySection(page)).toContainText("No passkeys yet");
+      });
+
+      await addFirstPasskey(page, user, {
+        name: "Ward laptop",
+        passwordless: true,
+      });
+
+      await test.step("Turn off passwordless sign-in", async () => {
+        const toggle = passkeySection(page).getByRole("switch", {
+          name: "Sign in without a password",
+        });
+        await toggle.click();
+        await cancelBeforeAnswer("get", "Turn off");
+        await openSecurityTab(page, user);
+        await expect(toggle).toBeChecked();
+      });
+
+      await test.step("Revoke the passkey", async () => {
+        await chooseRowAction(page, "Ward laptop", "Revoke");
+        await cancelBeforeAnswer("get", "Revoke passkey");
+        await openSecurityTab(page, user);
+        await expect(passkeySection(page).getByRole("listitem")).toContainText(
+          "Ward laptop",
+        );
       });
     } finally {
       await context.close();

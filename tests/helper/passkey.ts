@@ -50,3 +50,49 @@ export class VirtualAuthenticator {
     });
   }
 }
+
+/**
+ * Holds back the answer to the page's next passkey prompt, to test an answer
+ * that comes just after the user closed the dialog.
+ */
+export async function holdPasskeyPrompt(page: Page, method: "create" | "get") {
+  const held = await page.evaluateHandle((method) => {
+    const { credentials } = navigator;
+    const prompt = credentials[method].bind(credentials);
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answered = new Promise<void>((resolve) => {
+      credentials[method] = async (options) => {
+        credentials[method] = prompt;
+        // Without its signal, the prompt answers even if the app closes it.
+        const answer = await prompt({ ...options, signal: undefined });
+        resolve();
+        await released;
+        return answer;
+      };
+    });
+    return { answered, release };
+  }, method);
+
+  return {
+    /** Waits until the authenticator has answered. The app doesn't know yet. */
+    answered: () => held.evaluate(({ answered }) => answered),
+    /** Gives the app the answer. Returns the passkey requests it then sends. */
+    release: () =>
+      held.evaluate(async ({ release }) => {
+        const { fetch } = window;
+        const sent: string[] = [];
+        window.fetch = (...args) => {
+          sent.push(String(args[0]));
+          return fetch(...args);
+        };
+        release();
+        // The app reacts in microtasks, which all run before this timer.
+        await new Promise((resolve) => setTimeout(resolve));
+        window.fetch = fetch;
+        return sent.filter((url) => url.includes("/passkey/"));
+      }),
+  };
+}

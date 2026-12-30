@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonVariant } from "@/components/ui/button";
@@ -16,7 +16,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { Muted } from "@/components/ui/typography";
 
 import useAuthUser from "@/hooks/useAuthUser";
-import { useUnmountSignal } from "@/hooks/useUnmountSignal";
 
 import {
   passkeyErrorMessage,
@@ -27,6 +26,8 @@ import { PasskeyReauthRequest } from "@/types/auth/passkey";
 const CODE_LENGTH = 6;
 
 interface PasskeyReauthFormProps {
+  /** From `useOpenSignal` of the dialog: closing it stops the change. */
+  openSignal: RefObject<AbortSignal | undefined>;
   confirmLabel: string;
   confirmVariant?: ButtonVariant;
   /** Sends the proof. Pass `silent: true` to it: this form shows its errors. */
@@ -41,6 +42,7 @@ interface PasskeyReauthFormProps {
  * user has neither.
  */
 export function PasskeyReauthForm({
+  openSignal,
   confirmLabel,
   confirmVariant,
   onConfirm,
@@ -48,7 +50,6 @@ export function PasskeyReauthForm({
 }: PasskeyReauthFormProps) {
   const { t } = useTranslation();
   const { passkey_enabled: hasPasskey, totp_enabled: hasTotp } = useAuthUser();
-  const unmountSignal = useUnmountSignal();
   const [prefersPassword, setPrefersPassword] = useState(false);
   const usePasskey = !!hasPasskey && !prefersPassword;
   const [password, setPassword] = useState("");
@@ -64,7 +65,7 @@ export function PasskeyReauthForm({
     mutationFn: async () =>
       onConfirm(
         usePasskey
-          ? await reauthenticateWithPasskey(unmountSignal.current)
+          ? await reauthenticateWithPasskey(openSignal.current)
           : { password, code },
       ),
   });
