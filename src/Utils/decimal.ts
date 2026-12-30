@@ -29,6 +29,8 @@ export function decimal(value: string | number | Decimal): Decimal {
 export function isValidDecimal(
   value: unknown,
 ): value is string | number | Decimal {
+  if (value == null) return false;
+
   try {
     return new Decimal(value as Decimal.Value).isFinite();
   } catch {
