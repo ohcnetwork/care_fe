@@ -1,5 +1,5 @@
-// PDF, image and compiler format detection need at most the first KiB. Keep
-// the rest of the file in browser-managed storage for printing.
+// Both PDF and image format detection need at most the first KiB. Keep
+// the rest of the document in browser-managed storage for printing.
 export async function readPrintSource(response: Response) {
   const source = await response.blob();
   const header = new Uint8Array(await source.slice(0, 1024).arrayBuffer());
