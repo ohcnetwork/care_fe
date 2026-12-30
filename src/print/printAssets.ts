@@ -29,19 +29,30 @@ export function detectImageFormat(bytes: Uint8Array): ImageFormat | null {
 }
 
 /** Reads an image's bytes, so other origins need to allow CORS. */
-export async function fetchPrintImage(url: string): Promise<Uint8Array> {
+export async function fetchPrintImage(
+  url: string,
+  signal?: AbortSignal,
+): Promise<Uint8Array> {
   const response = await fetch(new URL(url, window.location.href), {
     mode: "cors",
     credentials: "omit",
+    referrerPolicy: "no-referrer",
+    signal,
   });
   if (!response.ok) {
-    throw new Error(`Failed to load ${url}: HTTP ${response.status}`);
+    throw new Error(`Failed to load print image: HTTP ${response.status}`);
   }
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (!detectImageFormat(bytes)) {
-    throw new Error(`Unsupported image format: ${url}`);
+    throw new Error("Unsupported image format");
   }
   return bytes;
+}
+
+/** Review and printing must accept the same image bytes and decoder. */
+export async function fetchPrintBitmap(url: string, signal?: AbortSignal) {
+  const bytes = await fetchPrintImage(url, signal);
+  return createImageBitmap(new Blob([bytes as BlobPart]));
 }
 
 export function serializeSvg(element: SVGSVGElement): Uint8Array {

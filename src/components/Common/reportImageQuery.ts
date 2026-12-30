@@ -1,11 +1,12 @@
 import { queryOptions } from "@tanstack/react-query";
 
+import { fetchPrintBitmap } from "@/print/printAssets";
 import fileApi from "@/types/files/fileApi";
 import { isReportImage } from "@/Utils/reportImage";
 import { callApi } from "@/Utils/request/query";
 
-// Review and the editor observe the same decoded image. File metadata alone
-// is insufficient for approval, since the download or decode can still fail.
+// The browser can display formats the report printer rejects. Verify each
+// attachment with the print decoder before enabling approval.
 export function reportImageQuery(reportId: string | undefined, fileId: string) {
   return queryOptions({
     // File manager invalidates this prefix on archive, including mounted readers.
@@ -22,10 +23,8 @@ export function reportImageQuery(reportId: string | undefined, fileId: string) {
         !file.read_signed_url
       )
         return null;
-      const image = new Image();
-      image.referrerPolicy = "no-referrer";
-      image.src = file.read_signed_url;
-      await image.decode();
+      const bitmap = await fetchPrintBitmap(file.read_signed_url, signal);
+      bitmap.close();
       return file.read_signed_url;
     },
     meta: { persist: false },
