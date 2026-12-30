@@ -87,15 +87,16 @@ function LeafBlock({
   effectiveDisabled: boolean;
   locked: boolean;
 }) {
-  const { inert } = useFormRenderer();
+  const { inert, idSuffix } = useFormRenderer();
   const path = useResponseScope();
   const { QuestionAnnotation } = useFormChrome();
   const errors = useQuestionErrors(question.id);
   const errorsId = useId();
   const errorId = errors.length > 0 ? errorsId : undefined;
-  const suffix = path.length
+  const rowSuffix = path.length
     ? `-row-${path.map((entry) => entry.rowIndex).join("-")}`
     : "";
+  const suffix = rowSuffix + idSuffix;
   const inputId = `question-input-${question.id}${suffix}`;
   const labelId = `question-label-${question.id}${suffix}`;
   const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);

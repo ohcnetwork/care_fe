@@ -1089,17 +1089,19 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
     test.slow();
     const symptom = formQuestion("Symptom", "string");
     const allergy = formQuestion("Known allergy", "string");
-    const form = await setUpForm([symptom, allergy], "QV2 Repeatable");
+    const score = formQuestion("Pain score", "integer");
+    const form = await setUpForm([symptom, allergy, score], "QV2 Repeatable");
     const submissions = trackSubmissions(page, form.id);
     const symptomBlock = questionBlock(page, symptom.text);
     const symptomInputs = symptomBlock.getByRole("textbox");
     const addAnother = (block: Locator) =>
       block.getByRole("button", { name: "Add Another", exact: true });
 
-    await test.step("Studio: tick Repeatable on both, and Read only on Known allergy", async () => {
+    await test.step("Studio: tick Repeatable on all, and Read only on Known allergy", async () => {
       await setBehaviours(page, form.id, [
         [symptom, { Repeatable: true }],
         [allergy, { Repeatable: true, "Read only": true }],
+        [score, { Repeatable: true }],
       ]);
     });
 
@@ -1133,18 +1135,32 @@ test.describe("Questionnaire v2 repeatable questions and groups in encounters", 
       await expect(addAnother(block)).toBeDisabled();
     });
 
-    await test.step("Submit sends the two kept entries, and nothing empty or read-only", async () => {
+    await test.step("Reload and Resume: a number beside an empty entry comes back", async () => {
+      const scoreBlock = questionBlock(page, score.text);
+      const scores = scoreBlock.getByRole("spinbutton");
+      await addAnother(scoreBlock).click();
+      await scores.first().fill("7");
+      await page.reload();
+      await page.getByRole("button", { name: "Resume", exact: true }).click();
+      await expect(scores.first()).toHaveValue("7");
+    });
+
+    await test.step("Submit sends the kept entries, and nothing empty or read-only", async () => {
       await submitForm(page);
       await expectSubmitted(page);
       const results = submissions.at(-1);
       expect(submittedValues(results, symptom)).toEqual(["Fever", "Headache"]);
+      expect(submittedValues(results, score)).toEqual(["7"]);
       expect(submittedValues(results, allergy)).toBeUndefined();
     });
 
-    await test.step("The encounter overview shows only the two kept entries", async () => {
+    await test.step("The encounter overview shows only the kept entries", async () => {
       await expectAnswerRows(
         overviewCard(page, form.title).locator("tr, dl > div"),
-        [[symptom.text, "Fever, Headache"]],
+        [
+          [symptom.text, "Fever, Headache"],
+          [score.text, "7"],
+        ],
       );
     });
   });

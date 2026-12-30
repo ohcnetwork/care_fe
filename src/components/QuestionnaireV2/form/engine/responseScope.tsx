@@ -10,6 +10,15 @@ const ResponseScope = createContext<ResponsePath>(ROOT_PATH);
 
 export const useResponseScope = () => useContext(ResponseScope);
 
+/** Starts a form at its own root, even inside another form's row. */
+export function ResponseRootProvider({ children }: { children: ReactNode }) {
+  return (
+    <ResponseScope.Provider value={ROOT_PATH}>
+      {children}
+    </ResponseScope.Provider>
+  );
+}
+
 export function ResponseRowProvider({
   groupId,
   rowIndex,

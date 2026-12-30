@@ -178,7 +178,12 @@ export function coerceStructuredFillValue(
 ): StructuredFillResult {
   const type = question.structured_type;
   const fail = (error: string): StructuredFillResult => ({ ok: false, error });
-  if (!type || type === "files" || definition.draftPolicy === "exclude") {
+  if (
+    !type ||
+    type === "files" ||
+    type === "referral" ||
+    definition.draftPolicy === "exclude"
+  ) {
     return fail(
       `Question "${question.link_id}" cannot be filled with JSON records`,
     );

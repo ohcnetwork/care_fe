@@ -271,6 +271,7 @@ const STRUCTURED_TYPES: [value: string, label: string][] = [
   ["medication_request", "Medication Request"],
   ["medication_statement", "Medication Statement"],
   ["procedure", "Procedures"],
+  ["referral", "Referral"],
   ["service_request", "Service Request"],
   ["symptom", "Symptoms"],
   ["time_of_death", "Time of Death"],

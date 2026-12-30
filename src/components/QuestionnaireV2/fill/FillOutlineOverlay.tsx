@@ -56,8 +56,10 @@ function useActiveQuestionId(
     let frame = 0;
     const compute = () => {
       frame = 0;
-      const blocks =
-        container.querySelectorAll<HTMLElement>("[data-question-id]");
+      // A referral's request form is a <form>; its questions have no outline row.
+      const blocks = container.querySelectorAll<HTMLElement>(
+        "[data-question-id]:not(form *)",
+      );
       if (blocks.length === 0) {
         setActiveId(null);
         return;

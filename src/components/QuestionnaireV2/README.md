@@ -33,7 +33,9 @@ questions, that is the bug.
   questionnaire on one scroll, live-synced per-instance store (edits merge
   into responses instead of wiping them), a chrome/decoration seam for the
   studio canvas and the fill page's width policy, and the fill seams
-  (`validation.ts`, mode union, creation-time `initialResponses`).
+  (`validation.ts`, mode union, creation-time `initialResponses`). A form can
+  render inside another form's question (a referral's request form): its
+  provider starts from its own root response path and suffixes its input ids.
   - `form/engine/` — the headless half every host shares: the jotai store
     and enable_when resolution (`store.ts`), the type→component map
     (`questionTypeRegistry.tsx`), the inputs (`inputs/`, host-layout-free

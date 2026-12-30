@@ -24,7 +24,7 @@ import type { QuestionnaireRead } from "@/types/questionnaire/questionnaire";
 /** Where the questionnaire is being filled — what decides whether a
  *  structured question's slot can show an input at all. */
 export interface QuestionValidationContext {
-  questionnaire: QuestionnaireRead;
+  questionnaire: Pick<QuestionnaireRead, "subject_type">;
   subject: RendererSubject;
   /** `structuredRenderFailedAtom`: slots showing the error boundary's notice. */
   renderFailed: ReadonlySet<string>;

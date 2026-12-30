@@ -85,19 +85,31 @@ function scrollToQuestion(
     const blocks = root.querySelectorAll<HTMLElement>(
       `[data-question-id="${questionId}"]`,
     );
-    const block = responsePath?.length
+    const question = responsePath?.length
       ? Array.from(blocks).find(
           (candidate) =>
             candidate.dataset.responsePath === JSON.stringify(responsePath),
         )
       : blocks[0];
-    if (!block) return;
+    if (!question) return;
+    // Referrals show their own errors: go to the first one that has any, at its
+    // first unanswered question, or at its message when there is none.
+    const message = question.querySelector<HTMLElement>(
+      '[data-referral] [data-slot="field-error"]',
+    );
+    const block =
+      message
+        ?.closest("[data-referral]")
+        ?.querySelector('form [data-question-id] [role="alert"]')
+        ?.closest<HTMLElement>("[data-question-id]") ??
+      message ??
+      question;
     scrollFillQuestionIntoView(block, {
       container: scrollContainer,
       block: "center",
     });
     const input = block.querySelector<HTMLElement>(
-      `[id^="question-input-${questionId}"]`,
+      `[id^="question-input-${block.dataset.questionId}"]`,
     );
     if (input) {
       input.focus({ preventScroll: true });

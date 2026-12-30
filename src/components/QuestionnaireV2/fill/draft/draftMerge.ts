@@ -230,9 +230,10 @@ export function mergeDraftResponses(
     }
 
     // Plain question: the recorded VALUE SHAPE must still fit what the
-    // current question type can produce.
-    const shapeCompatible = response.values.every((entry) =>
-      valueTypeMatchesQuestion(fresh, entry),
+    // current question type can produce. A blank repeat row fits any type.
+    const shapeCompatible = response.values.every(
+      (entry) =>
+        !entryIsAnswered(entry) || valueTypeMatchesQuestion(fresh, entry),
     );
     if (!shapeCompatible) {
       if (draftResponseHasContent(response)) {
