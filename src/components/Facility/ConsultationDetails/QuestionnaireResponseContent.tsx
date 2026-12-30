@@ -1,3 +1,7 @@
+import {
+  indexStoredAnswers,
+  type StoredAnswerIndex,
+} from "@/components/QuestionnaireV2/shared/storedAnswers";
 import type { ReactNode } from "react";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
@@ -18,17 +22,19 @@ export function QuestionnaireResponseContent({
   formResponse: QuestionnaireResponse;
   variant?: "default" | "inline";
 }) {
+  const answers = indexStoredAnswers(formResponse.responses);
   const Section = variant === "inline" ? "div" : Card;
   const renderQuestion = (
     question: Question,
-    responses: Response[],
+    responses: StoredAnswerIndex<Response>,
   ): ReactNode => {
     if (question.type === "structured" || question.type === "display")
       return null;
     if (question.type === "group") {
       const rows = question.repeats
-        ? (responses.find((answer) => answer.question_id === question.id)
-            ?.sub_results ?? [])
+        ? (responses.byId.get(question.id)?.sub_results ?? []).map(
+            indexStoredAnswers,
+          )
         : [responses];
       return (
         <div key={question.id} className="space-y-4">
@@ -57,9 +63,7 @@ export function QuestionnaireResponseContent({
       );
     }
 
-    const questionResponse = responses.find(
-      (r: Response) => r.question_id === question.id,
-    );
+    const questionResponse = responses.byId.get(question.id);
     if (!questionResponse) return null;
 
     return (
@@ -118,7 +122,7 @@ export function QuestionnaireResponseContent({
       <Section className={variant === "default" ? "p-3 sm:p-4" : undefined}>
         <div className="space-y-6">
           {formResponse.questionnaire?.questions?.map((question) =>
-            renderQuestion(question, formResponse.responses),
+            renderQuestion(question, answers),
           )}
         </div>
       </Section>

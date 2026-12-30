@@ -1,3 +1,7 @@
+import {
+  indexStoredAnswers,
+  type StoredAnswerIndex,
+} from "@/components/QuestionnaireV2/shared/storedAnswers";
 import { Fragment, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -21,14 +25,14 @@ export default function ResourceResponseDetails({
 
   const renderQuestions = (
     questions: Question[],
-    answers: ResourceQuestionnaireAnswer[],
+    answers: StoredAnswerIndex<ResourceQuestionnaireAnswer>,
   ): ReactNode[] =>
     questions.flatMap((question) => {
-      const answer = answers.find((entry) => entry.question_id === question.id);
+      const answer = answers.byId.get(question.id);
 
       if (question.type === "group") {
         const groups = answer?.sub_results?.length
-          ? answer.sub_results
+          ? answer.sub_results.map(indexStoredAnswers)
           : question.repeats
             ? []
             : [answers];
@@ -114,7 +118,7 @@ export default function ResourceResponseDetails({
 
   const questions = renderQuestions(
     response.questionnaire.questions,
-    response.responses,
+    indexStoredAnswers(response.responses),
   );
 
   return (

@@ -18,6 +18,24 @@ export interface StoredAnswer {
   sub_results?: readonly (readonly StoredAnswer[])[];
 }
 
+export interface StoredAnswerIndex<T extends StoredAnswer = StoredAnswer> {
+  all: readonly T[];
+  byId: ReadonlyMap<string, T>;
+}
+
+/** Index one saved response or repeating row. The generic views use the
+ * first matching answer. Keep the full list for plugin field binding. */
+export function indexStoredAnswers<T extends StoredAnswer>(
+  answers: readonly T[],
+): StoredAnswerIndex<T> {
+  const byId = new Map<string, T>();
+  for (const answer of answers) {
+    const id = answer.question_id;
+    if (!byId.has(id)) byId.set(id, answer);
+  }
+  return { all: answers, byId };
+}
+
 export interface StoredAnswerValue {
   value?: unknown;
   coding?: Code | null;
