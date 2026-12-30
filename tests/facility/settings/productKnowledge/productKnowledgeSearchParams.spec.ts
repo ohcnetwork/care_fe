@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { createProductKnowledgeCategory } from "tests/helper/productKnowledge";
+import { expect, test } from "tests/test";
 
 import {
   filterSelectButton,
@@ -25,24 +26,18 @@ test.describe("Product knowledge search params", () => {
 
   const listPath = () => `/facility/${facilityId}/settings/product_knowledge`;
 
-  /** The slug of the first root category of the product knowledge. */
-  async function firstCategorySlug(page: Page) {
-    const request = waitForApiList(
-      page,
-      "/resource_category/",
-      (params) => params.get("resource_type") === "product_knowledge",
-    );
-    await page.goto(listPath());
-    const { results } = (await (await request).json()) as {
-      results: { slug: string }[];
-    };
-    return results[0].slug;
-  }
+  /**
+   * A new category without subcategories. Only such a category lists its
+   * product knowledge, and other specs add categories with subcategories
+   * that can come first in the list.
+   */
+  const leafCategorySlug = async () =>
+    (await createProductKnowledgeCategory(facilityId)).slug;
 
   test("writes the product type filter to the URL and the API request", async ({
     page,
   }) => {
-    const slug = await firstCategorySlug(page);
+    const slug = await leafCategorySlug();
     await page.goto(`${listPath()}/categories/${slug}`);
     await expect(page).toHaveURL(queryParam("status", "active"));
 
@@ -63,7 +58,7 @@ test.describe("Product knowledge search params", () => {
   test("restores the filters of a category from a bookmarked URL", async ({
     page,
   }) => {
-    const slug = await firstCategorySlug(page);
+    const slug = await leafCategorySlug();
     const request = waitForApiList(
       page,
       "/product_knowledge/",
@@ -89,7 +84,7 @@ test.describe("Product knowledge search params", () => {
   test("uses the active status in place of invalid filters", async ({
     page,
   }) => {
-    const slug = await firstCategorySlug(page);
+    const slug = await leafCategorySlug();
     const api = recordApiQueries(page);
     const request = waitForApiList(
       page,
