@@ -66,7 +66,7 @@
     "doctor": "npx react-doctor@latest"
   },
   "dependencies": {
-    "@base-ui/react": "1.9.0",
+    "@base-ui/react": "1.10.0",
     "@fontsource-variable/figtree": "5.3.0",
     "@fontsource-variable/geist-mono": "5.3.0",
     "@fontsource/libre-barcode-128-text": "^5.2.8",
