@@ -1,6 +1,7 @@
 import { nameInput } from "tests/helper/patientForm";
 import {
   mockSlotsPlugin,
+  mockTestPlugin,
   testPluginRemoteEntryUrl,
 } from "tests/helper/testPlugin";
 import { getFacilityId } from "tests/support/facilityId";
@@ -68,6 +69,24 @@ test.describe("Plugin slots", () => {
         }),
       ).toHaveText("Test plugin profile of care-nurse (another user)");
     });
+  });
+
+  test("a plugin link in the facility Settings menu opens the plugin page", async ({
+    page,
+  }) => {
+    const facilityId = getFacilityId();
+    await mockTestPlugin(page);
+
+    await page.goto(`/facility/${facilityId}/settings/general`);
+    const link = page
+      .locator('[data-sidebar="sidebar"]')
+      .getByRole("link", { name: "Test plugin settings", exact: true });
+    await link.click();
+
+    await expect(
+      page.locator('[data-cy="test-plugin-settings-page"]'),
+    ).toHaveText(`Test plugin settings ${facilityId}`);
+    await expect(link).toHaveAttribute("aria-current", "page");
   });
 
   test("a failing plugin leaves the page working", async ({ page }) => {
