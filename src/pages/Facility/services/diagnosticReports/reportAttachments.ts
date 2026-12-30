@@ -1,4 +1,4 @@
-import { fetchPrintImage } from "@/print/printAssets";
+import { fetchPrintImageBlob } from "@/print/printAssets";
 
 /** Wide enough for a printed page; keeps the files small. */
 const MAX_WIDTH = 1600;
@@ -13,8 +13,8 @@ async function canvasToJpeg(canvas: HTMLCanvasElement) {
 
 async function imageToJpeg(url: string) {
   // Normalises every format to JPEG; throws if the image can't be read.
-  const bytes = await fetchPrintImage(url);
-  const bitmap = await createImageBitmap(new Blob([bytes as BlobPart]));
+  const image = await fetchPrintImageBlob(url);
+  const bitmap = await createImageBitmap(image);
   const scale = Math.min(1, MAX_WIDTH / bitmap.width);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);

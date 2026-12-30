@@ -1,3 +1,5 @@
+import { readPrintSource } from "@/Utils/printBlob";
+
 /** Image formats the Typst compiler reads; any other fails the whole document. */
 type ImageFormat = "png" | "jpg" | "gif" | "webp" | "svg";
 
@@ -29,7 +31,7 @@ export function detectImageFormat(bytes: Uint8Array): ImageFormat | null {
 }
 
 /** Reads an image's bytes, so other origins need to allow CORS. */
-export async function fetchPrintImage(url: string): Promise<Uint8Array> {
+async function fetchImageResponse(url: string) {
   const response = await fetch(new URL(url, window.location.href), {
     mode: "cors",
     credentials: "omit",
@@ -37,11 +39,30 @@ export async function fetchPrintImage(url: string): Promise<Uint8Array> {
   if (!response.ok) {
     throw new Error(`Failed to load ${url}: HTTP ${response.status}`);
   }
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  return response;
+}
+
+function checkImageFormat(url: string, bytes: Uint8Array) {
   if (!detectImageFormat(bytes)) {
     throw new Error(`Unsupported image format: ${url}`);
   }
+}
+
+/** Typst needs the complete image bytes. */
+export async function fetchPrintImage(url: string): Promise<Uint8Array> {
+  const response = await fetchImageResponse(url);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  checkImageFormat(url, bytes);
   return bytes;
+}
+
+/** Canvas decoding needs only a Blob. Ignore the storage Content-Type. */
+export async function fetchPrintImageBlob(url: string): Promise<Blob> {
+  const { source, header } = await readPrintSource(
+    await fetchImageResponse(url),
+  );
+  checkImageFormat(url, header);
+  return source.slice();
 }
 
 export function serializeSvg(element: SVGSVGElement): Uint8Array {
