@@ -29,7 +29,6 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarMenu,
-  SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
   SidebarMenuSubButton,
@@ -42,6 +41,7 @@ import {
 } from "@/components/ui/sidebar/nav-utils";
 
 import { Avatar } from "@/components/Common/Avatar";
+import { SidebarNavButton } from "@/components/Common/SidebarNavButton";
 
 const hasActiveChild = (link: NavigationLink, path: string | null) =>
   !!link.children?.some(
@@ -221,7 +221,7 @@ export function NavMain({ links, label }: NavMainProps) {
                   )
                 ) : (
                   <SidebarMenuItem key={link.name}>
-                    <SidebarMenuButton
+                    <SidebarNavButton
                       asChild
                       tooltip={link.name}
                       isActive={isNavigationActive(path, link.url)}
@@ -244,7 +244,7 @@ export function NavMain({ links, label }: NavMainProps) {
                           {link.name}
                         </span>
                       </NavLink>
-                    </SidebarMenuButton>
+                    </SidebarNavButton>
                   </SidebarMenuItem>
                 ),
               )}
@@ -279,7 +279,7 @@ function CollapsibleNavItem({ link, path }: NavGroupProps) {
     >
       <SidebarMenuItem>
         <CollapsibleTrigger asChild>
-          <SidebarMenuButton
+          <SidebarNavButton
             aria-label={link.name}
             tooltip={link.name}
             isActive={childActive && !isOpen}
@@ -296,7 +296,7 @@ function CollapsibleNavItem({ link, path }: NavGroupProps) {
               {link.name}
             </span>
             <ChevronRight className="ml-auto transition-transform duration-200 group-data-open/collapsible:rotate-90 motion-reduce:transition-none" />
-          </SidebarMenuButton>
+          </SidebarNavButton>
         </CollapsibleTrigger>
         <CollapsibleContent>
           <SidebarMenuSub>
@@ -347,7 +347,7 @@ function PopoverMenu({ link, path }: NavGroupProps) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <SidebarMenuButton
+        <SidebarNavButton
           aria-label={link.name}
           tooltip={link.name}
           isActive={hasActiveChild(link, path)}
@@ -356,7 +356,7 @@ function PopoverMenu({ link, path }: NavGroupProps) {
           {link.icon ?? (
             <Avatar name={link.name} className="size-6 -m-1 rounded-sm" />
           )}
-        </SidebarMenuButton>
+        </SidebarNavButton>
       </PopoverTrigger>
       <PopoverContent
         side="right"
@@ -370,7 +370,7 @@ function PopoverMenu({ link, path }: NavGroupProps) {
             .map((subItem) => (
               <SidebarMenuItem key={subItem.name}>
                 <NavGroupHeading item={subItem} />
-                <SidebarMenuButton
+                <SidebarNavButton
                   asChild
                   isActive={isNavigationActive(path, subItem.url)}
                 >
@@ -384,7 +384,7 @@ function PopoverMenu({ link, path }: NavGroupProps) {
                       {subItem.name}
                     </span>
                   </NavLink>
-                </SidebarMenuButton>
+                </SidebarNavButton>
               </SidebarMenuItem>
             ))}
         </SidebarMenu>
