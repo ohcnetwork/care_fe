@@ -1,5 +1,5 @@
 import { formatRelative } from "date-fns";
-import { ReactNode } from "react";
+import { memo, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { HrefLink } from "@/lib/router/HrefLink";
@@ -20,12 +20,19 @@ import { useRouteParams } from "@/hooks/useRouteParams";
 
 interface NoteMessageProps {
   message: NoteRead;
-  onEdit?: () => void;
+  onEdit?: (message: NoteRead) => void;
+  today: number;
+  timeZone: string;
   children?: ReactNode;
 }
 
 /** The same author, Markdown bubble and persisted history in every discussion. */
-export function NoteMessage({ message, onEdit, children }: NoteMessageProps) {
+export const NoteMessage = memo(function NoteMessage({
+  message,
+  onEdit,
+  today,
+  children,
+}: NoteMessageProps) {
   const { t } = useTranslation();
   const authUser = useAuthUser();
   const { facilityId } = useRouteParams("/facility/:facilityId");
@@ -81,7 +88,7 @@ export function NoteMessage({ message, onEdit, children }: NoteMessageProps) {
               dateTime={message.created_date}
               title={formatDateTime(message.created_date)}
             >
-              {formatRelative(message.created_date, new Date())}
+              {formatRelative(message.created_date, today)}
             </time>
             {!!history.length && (
               <span className="text-gray-500">{t("notes__edited")}</span>
@@ -91,7 +98,7 @@ export function NoteMessage({ message, onEdit, children }: NoteMessageProps) {
                 variant="ghost"
                 size="sm"
                 className="h-6 px-1"
-                onClick={onEdit}
+                onClick={() => onEdit(message)}
               >
                 {t("notes__edit_message")}
               </Button>
@@ -125,4 +132,4 @@ export function NoteMessage({ message, onEdit, children }: NoteMessageProps) {
       </div>
     </div>
   );
-}
+});

@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { MessageSquare, Pencil, RefreshCw, Send } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AutoExpandingTextarea } from "@/components/ui/auto-expanding-textarea";
@@ -28,6 +28,7 @@ import { PLUGIN_Component } from "@/PluginEngine";
 
 import useAuthUser from "@/hooks/useAuthUser";
 
+import { NoteRead } from "@/types/notes/messages";
 import { HTTPError } from "@/Utils/request/types";
 import { isTouchDevice } from "@/Utils/utils";
 
@@ -169,6 +170,20 @@ export function NoteThreadConversation({
     },
   });
 
+  const resetEdit = editMutation.reset;
+  const startEditing = useCallback(
+    (message: NoteRead) => {
+      resetEdit();
+      setEditing({ id: message.id, text: message.message });
+    },
+    [resetEdit],
+  );
+
+  // Invalidate memoized timestamps at midnight or on a browser time zone change,
+  // even if the old and new zones currently have the same offset.
+  const today = new Date().setHours(0, 0, 0, 0);
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
   const renameMutation = useMutation({
     mutationFn: source.renameThread,
     retry: false,
@@ -305,17 +320,13 @@ export function NoteThreadConversation({
                 <li key={message.id}>
                   <NoteMessage
                     message={message}
+                    today={today}
+                    timeZone={timeZone}
                     onEdit={
                       writable &&
                       message.created_by?.id === authUser.id &&
                       editing?.id !== message.id
-                        ? () => {
-                            editMutation.reset();
-                            setEditing({
-                              id: message.id,
-                              text: message.message,
-                            });
-                          }
+                        ? startEditing
                         : undefined
                     }
                   >
