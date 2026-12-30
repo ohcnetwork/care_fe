@@ -245,7 +245,9 @@ function WorkspaceWidgetContent({
       );
     case "diagnostic_reports":
       return (
+        // Keyed by the encounter: an open report must not carry over
         <DiagnosticReportsWidget
+          key={selectedEncounterId}
           {...scope}
           facilityId={facilityId}
           title={title}

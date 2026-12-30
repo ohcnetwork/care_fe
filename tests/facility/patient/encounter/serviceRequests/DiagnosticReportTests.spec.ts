@@ -197,6 +197,10 @@ test.describe("Diagnostic reports grouped by test", () => {
       .filter({ has: page.getByRole("rowheader", { name: /Hemoglobin/ }) })
       .getByRole("cell");
     await expect(hemoglobinCells).toHaveCount(3);
+    // The reports share one range, so the row states it once
+    await expect(
+      table.getByRole("rowheader", { name: /Hemoglobin/ }),
+    ).toHaveText("Hemoglobing/dL12 - 17.5");
     await expect(hemoglobinCells.nth(0)).toHaveText("13.1");
     await expect(hemoglobinCells.nth(1)).toHaveText("11.2Low");
     // The preliminary report has no hemoglobin yet
@@ -351,6 +355,35 @@ test.describe("Diagnostic reports grouped by test", () => {
     await expect(rows.nth(2).getByRole("cell")).toHaveText([
       "9.4Low",
       "9.9Low",
+    ]);
+  });
+
+  test("shows each result's own range when the reports' ranges differ", async ({
+    page,
+  }) => {
+    await mockReports(page, [
+      createReport(CBC, hoursAgo(1), "final", [hemoglobin("13.1")]),
+      createReport(CBC, hoursAgo(25), "final", [
+        {
+          ...hemoglobin("125"),
+          value: { value: "125", unit: { code: "g/L", display: "g/L" } },
+          reference_range: [{ min: 120, max: 175 }],
+        },
+      ]),
+    ]);
+
+    await page.goto(
+      `${tabUrl()}?${new URLSearchParams({ test: `${CBC.system}|${CBC.code}` })}`,
+    );
+
+    const row = page
+      .getByRole("table", { name: "Results over time" })
+      .getByRole("row")
+      .filter({ has: page.getByRole("rowheader", { name: /Hemoglobin/ }) });
+    await expect(row.getByRole("rowheader")).toHaveText("Hemoglobin");
+    await expect(row.getByRole("cell")).toHaveText([
+      "13.1g/dL12 - 17.5",
+      "125g/L120 - 175",
     ]);
   });
 

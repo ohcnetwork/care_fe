@@ -13,14 +13,13 @@ import {
 export interface TrendCell {
   value: QuestionnaireSubmitResultValue;
   interpretation?: Interpretation;
+  referenceRange?: ObservationReferenceRange[];
+  qualifiedRanges?: QualifiedRange[];
 }
 
 export interface TrendRow {
   key: string;
   title?: string;
-  /** Those of the newest report that has the result. */
-  referenceRange?: ObservationReferenceRange[];
-  qualifiedRanges?: QualifiedRange[];
   /** By report id. */
   cells: Map<string, TrendCell>;
 }
@@ -51,6 +50,25 @@ export function sharedUnit({ cells }: TrendRow) {
       .map(({ value }) => unitOf(value)),
   );
   return units.size === 1 ? [...units][0] : undefined;
+}
+
+/**
+ * A cell with the ranges of all the row's values. Undefined when they differ,
+ * in range or in unit: each value must then show its own.
+ */
+export function sharedRange(row: TrendRow) {
+  const cells = [...row.cells.values()].filter(
+    ({ value }) => valueOf(value) !== undefined,
+  );
+  const ranges = new Set(
+    cells.map(({ value, referenceRange, qualifiedRanges }) =>
+      JSON.stringify([
+        unitOf(value),
+        referenceRange?.length ? referenceRange : (qualifiedRanges ?? []),
+      ]),
+    ),
+  );
+  return ranges.size === 1 ? cells[0] : undefined;
 }
 
 /** `key`, or `key#2` for its second use in the same report, and so on. */
@@ -97,14 +115,17 @@ export function buildTrend(
         ),
         title,
         code,
-        referenceRange: observation.reference_range,
-        qualifiedRanges: definition?.qualified_ranges,
         cells: new Map(),
         components: [],
       });
 
       if (!observation.component?.length) {
-        group.cells.set(id, observation);
+        group.cells.set(id, {
+          value: observation.value,
+          interpretation: observation.interpretation,
+          referenceRange: observation.reference_range,
+          qualifiedRanges: definition?.qualified_ranges,
+        });
         continue;
       }
 
@@ -119,12 +140,15 @@ export function buildTrend(
             ].join("|"),
           ),
           title: component.code?.display,
+          cells: new Map(),
+        }).cells.set(id, {
+          value: component.value,
+          interpretation: component.interpretation,
           referenceRange: component.reference_range,
           qualifiedRanges: definition?.component?.find(
             (c) => c.code?.code === component.code?.code,
           )?.qualified_ranges,
-          cells: new Map(),
-        }).cells.set(id, component);
+        });
       }
     }
   }

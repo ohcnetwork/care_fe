@@ -26,6 +26,7 @@ import { interpretationSeverity } from "@/components/Plots/referenceRange";
 
 import {
   buildTrend,
+  sharedRange,
   sharedUnit,
   TrendGroup,
   TrendRow,
@@ -130,6 +131,9 @@ export function DiagnosticReportTrendTable({
       interpretation: cell.interpretation,
     };
     const unit = sharedUnit(row) ? undefined : unitOf(cell.value);
+    const range = sharedRange(row)
+      ? undefined
+      : renderReferenceRange(cell.referenceRange, cell.qualifiedRanges);
     return (
       <div className="flex flex-col items-start gap-1">
         <span
@@ -146,13 +150,18 @@ export function DiagnosticReportTrendTable({
           )}
         </span>
         <PlotFlagChip flag={flag} />
+        {range && <div className="text-xs text-muted-foreground">{range}</div>}
       </div>
     );
   };
 
   const renderDetails = (row: TrendRow) => {
     const unit = sharedUnit(row);
-    const range = renderReferenceRange(row.referenceRange, row.qualifiedRanges);
+    const shared = sharedRange(row);
+    const range = renderReferenceRange(
+      shared?.referenceRange,
+      shared?.qualifiedRanges,
+    );
     return (
       (unit || range) && (
         <div className="mt-0.5 text-xs font-normal text-muted-foreground">
