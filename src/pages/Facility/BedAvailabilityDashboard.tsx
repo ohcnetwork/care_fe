@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Bed, Filter, RefreshCw, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -431,7 +431,7 @@ interface WardCardProps {
   facilityId: string;
 }
 
-function WardCard({ ward }: WardCardProps) {
+const WardCard = memo(function WardCard({ ward }: WardCardProps) {
   const { t } = useTranslation();
   const [sheetOpen, setSheetOpen] = useState(false);
   const Icon = LocationTypeIcons[ward.form as keyof typeof LocationTypeIcons];
@@ -559,4 +559,4 @@ function WardCard({ ward }: WardCardProps) {
       </SheetContent>
     </Sheet>
   );
-}
+});

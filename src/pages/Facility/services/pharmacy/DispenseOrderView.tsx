@@ -351,6 +351,19 @@ export function DispenseOrderView({
     });
   };
 
+  // Charge items of medications added directly to the order attach to the
+  // first draft invoice, if any. With no draft invoice they stay unbilled and
+  // the user can create an invoice manually.
+  const draftInvoiceId = invoices.find(
+    (inv) => inv.status === InvoiceStatus.draft,
+  )?.id;
+
+  const editContext = useMemo(
+    () =>
+      isOrderOpen ? { facilityId, locationId, draftInvoiceId } : undefined,
+    [isOrderOpen, facilityId, locationId, draftInvoiceId],
+  );
+
   if (isLoadingOrder || isLoadingDispenses) {
     return <TableSkeleton count={5} />;
   }
@@ -375,13 +388,6 @@ export function DispenseOrderView({
   // surfaces the next-action buttons instead.
   const showBanners = !isOrderCancelled;
 
-  // Charge items of medications added directly to the order attach to the
-  // first draft invoice, if any. With no draft invoice they stay unbilled and
-  // the user can create an invoice manually.
-  const draftInvoiceId = invoices.find(
-    (inv) => inv.status === InvoiceStatus.draft,
-  )?.id;
-
   // Adding is only possible when the new charge items can still land somewhere
   // editable: a draft invoice, an order with no invoices yet, or alongside
   // existing unbilled dispenses.
@@ -402,12 +408,6 @@ export function DispenseOrderView({
         draftInvoiceId={draftInvoiceId}
       />
     ) : null;
-
-  // Per-row edit context; the replacement dispense's charge item is appended
-  // to the draft invoice, if any.
-  const editContext = isOrderOpen
-    ? { facilityId, locationId, draftInvoiceId }
-    : undefined;
 
   const handleStartInProgress = () => {
     updateStatus({ newStatus: DispenseOrderStatus.in_progress });
