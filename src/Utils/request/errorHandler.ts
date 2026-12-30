@@ -2,6 +2,10 @@ import { t } from "i18next";
 import { toast } from "sonner";
 
 import * as Notifications from "@/Utils/Notifications";
+import {
+  toastValidationErrors,
+  type ValidationMessage,
+} from "@/Utils/request/toastValidationErrors";
 import { HTTPError, StructuredError } from "@/Utils/request/types";
 import { navigate } from "@/lib/router/navigate";
 
@@ -35,16 +39,17 @@ export function handleHttpError(error: Error) {
 
   if (isBadRequest(error)) {
     if (Array.isArray(cause)) {
-      let handled = false;
+      const groups: PydanticError[][] = [];
       for (const obj of cause) {
         const errs = obj.errors;
         if (isPydanticError(errs)) {
-          handled = true;
-          handlePydanticErrors(errs);
-          continue;
+          groups.push(errs);
         }
       }
-      if (handled) return;
+      if (groups.length) {
+        handlePydanticErrors(groups.flat());
+        return;
+      }
     }
 
     const errs = cause?.errors;
@@ -108,9 +113,10 @@ function isStructuredError(err: HTTPError["cause"]): err is StructuredError {
 function handleStructuredErrors(cause: StructuredError) {
   for (const value of Object.values(cause)) {
     if (Array.isArray(value)) {
+      const entries: ValidationMessage[] = [];
       value.forEach((err: unknown) => {
         if (typeof err === "string") {
-          toast.error(err);
+          entries.push({ message: err });
         } else if (err && typeof err === "object") {
           // Handle object errors - extract meaningful error messages
           const errorObj = err as Record<string, unknown>;
@@ -122,9 +128,10 @@ function handleStructuredErrors(cause: StructuredError) {
                 typeof message === "string" && message.length > 0,
             );
 
-          toast.error(errorMessage || t("something_went_wrong"));
+          entries.push({ message: errorMessage || t("something_went_wrong") });
         }
       });
+      toastValidationErrors(entries);
       return;
     }
     if (typeof value === "string") {
@@ -144,18 +151,18 @@ function isPydanticError(errors: unknown): errors is PydanticError[] {
 }
 
 function handlePydanticErrors(errors: PydanticError[]) {
-  errors.map(({ type, loc, msg }) => {
+  const entries = errors.map(({ type, loc, msg }) => {
     const message = typeof msg === "string" ? msg : Object.values(msg)[0];
     if (!loc?.length) {
-      toast.error(message);
-      return;
+      return { message };
     }
     type = type
       .replace("_", " ")
       .replace(/\b\w/g, (char) => char.toUpperCase());
-    toast.error(message, {
+    return {
+      message,
       description: `${type}: '${loc.map((part) => (typeof part === "number" ? part + 1 : part)).join(".")}'`,
-      duration: 8000,
-    });
+    };
   });
+  toastValidationErrors(entries);
 }
