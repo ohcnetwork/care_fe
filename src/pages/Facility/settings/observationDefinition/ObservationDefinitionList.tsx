@@ -99,7 +99,7 @@ export default function ObservationDefinitionList({
   });
 
   const { data: response, isLoading } = useQuery({
-    queryKey: ["observationDefinitions", qParams],
+    queryKey: ["observationDefinitions", facilityId, qParams],
     queryFn: query.debounced(observationDefinitionApi.list, {
       queryParams: {
         facility: facilityId,

@@ -30,7 +30,7 @@ export default function HealthcareServiceList({
   });
 
   const { data: response, isLoading } = useQuery({
-    queryKey: ["healthcareServices", qParams],
+    queryKey: ["healthcareServices", facilityId, qParams],
     queryFn: query.debounced(healthcareServiceApi.listHealthcareService, {
       pathParams: { facilityId },
       queryParams: {

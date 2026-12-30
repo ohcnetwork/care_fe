@@ -98,7 +98,7 @@ export default function ProductList({ facilityId }: { facilityId: string }) {
   });
 
   const { data: response, isLoading } = useQuery({
-    queryKey: ["products", qParams],
+    queryKey: ["products", facilityId, qParams],
     queryFn: query.debounced(productApi.listProduct, {
       pathParams: {
         facilityId,
