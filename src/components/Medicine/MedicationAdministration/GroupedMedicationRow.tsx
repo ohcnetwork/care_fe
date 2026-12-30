@@ -34,7 +34,6 @@ import {
 
 import {
   getGroupActiveWindow,
-  getGroupAdministrationsForTimeSlot,
   getGroupSlotWindowState,
   getSlotWindowState,
   GroupedMedication,
@@ -43,7 +42,10 @@ import {
   TIME_SLOTS,
 } from "./utils";
 
-type TimeSlot = (typeof TIME_SLOTS)[number] & { date: Date };
+type TimeSlot = (typeof TIME_SLOTS)[number] & {
+  date: Date;
+  administrations: MedicationAdministrationRead[];
+};
 
 /** Inline marker shown in the slot that contains a window's start or end. */
 const WindowCap: React.FC<{ label: string; date: Date }> = ({
@@ -63,7 +65,6 @@ interface GroupedMedicationRowProps {
   group: GroupedMedication;
   visibleSlots: TimeSlot[];
   currentDate: Date;
-  administrations?: MedicationAdministrationRead[];
   expandedGroups: Set<string>;
   onToggleExpand: (productId: string) => void;
   onAdminister: (medication: MedicationRequestRead) => void;
@@ -82,7 +83,6 @@ const IndividualMedicationRow: React.FC<{
   medication: MedicationRequestRead;
   visibleSlots: TimeSlot[];
   currentDate: Date;
-  administrations?: MedicationAdministrationRead[];
   onEditAdministration: (
     medication: MedicationRequestRead,
     admin: MedicationAdministrationRead,
@@ -95,7 +95,6 @@ const IndividualMedicationRow: React.FC<{
   medication,
   visibleSlots,
   currentDate,
-  administrations,
   onEditAdministration,
   onAdminister,
   patientId,
@@ -176,22 +175,10 @@ const IndividualMedicationRow: React.FC<{
 
       {/* Time slots - show administrations and administer button */}
       {visibleSlots.map((slot, slotIndex) => {
-        const slotAdmins = administrations?.filter((admin) => {
-          const adminDate = new Date(admin.occurrence_period_start);
-          const slotStartDate = new Date(slot.date);
-          const slotEndDate = new Date(slot.date);
-          const [startHour] = slot.start.split(":").map(Number);
-          const [endHour] = slot.end.split(":").map(Number);
-          slotStartDate.setHours(startHour, 0, 0, 0);
-          slotEndDate.setHours(endHour, 0, 0, 0);
-          return (
-            admin.request === medication.id &&
-            adminDate >= slotStartDate &&
-            adminDate < slotEndDate
-          );
-        });
-
-        const hasAdmins = slotAdmins && slotAdmins.length > 0;
+        const slotAdmins = slot.administrations.filter(
+          (admin) => admin.request === medication.id,
+        );
+        const hasAdmins = slotAdmins.length > 0;
         const isCurrentSlot = isTimeInSlot(currentDate, slot);
         const windowState = getSlotWindowState(slot, activeWindow);
 
@@ -222,7 +209,7 @@ const IndividualMedicationRow: React.FC<{
               <WindowCap label={t("ends")} date={activeWindow.end} />
             )}
             <div className="flex flex-wrap gap-1">
-              {slotAdmins?.map((admin) => {
+              {slotAdmins.map((admin) => {
                 const colorClass =
                   STATUS_COLORS[admin.status as keyof typeof STATUS_COLORS] ||
                   STATUS_COLORS.default;
@@ -303,7 +290,6 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
   group,
   visibleSlots,
   currentDate,
-  administrations,
   expandedGroups,
   onToggleExpand,
   onAdminister,
@@ -343,6 +329,7 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
         })
       : group.requests[0]; // Fallback to first request if no active ones
 
+  const requestIds = new Set(group.requests.map((request) => request.id));
   const groupWindow = getGroupActiveWindow(group);
 
   return (
@@ -474,12 +461,8 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
 
         {/* Time slot columns */}
         {visibleSlots.map((slot, slotIndex) => {
-          const slotAdmins = getGroupAdministrationsForTimeSlot(
-            administrations || [],
-            group,
-            slot.date,
-            slot.start,
-            slot.end,
+          const slotAdmins = slot.administrations.filter((admin) =>
+            requestIds.has(admin.request),
           );
           const isCurrentSlot = isTimeInSlot(currentDate, slot);
           const hasAdmins = slotAdmins.length > 0;
@@ -608,7 +591,6 @@ export const GroupedMedicationRow: React.FC<GroupedMedicationRowProps> = ({
             medication={medication}
             visibleSlots={visibleSlots}
             currentDate={currentDate}
-            administrations={administrations}
             onEditAdministration={onEditAdministration}
             onAdminister={onAdminister}
             patientId={patientId}

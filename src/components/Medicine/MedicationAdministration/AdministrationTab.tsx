@@ -45,6 +45,7 @@ import {
   GroupedMedication,
   LAST_ADMINISTERED_STATUSES,
   TIME_SLOTS,
+  administrationsBySlot,
   createMedicationAdministrationRequest,
   getLatestActiveRequest,
   groupMedicationsByProduct,
@@ -518,6 +519,10 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
   ) {
     content = <EmptyState searching searchQuery={searchQuery} />;
   } else {
+    const chartSlots = administrationsBySlot(
+      visibleSlots,
+      administrations.results,
+    );
     content = (
       <>
         {!groupedMedications.some(
@@ -622,9 +627,8 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
                     <GroupedMedicationRow
                       key={group.productId}
                       group={group}
-                      visibleSlots={visibleSlots}
+                      visibleSlots={chartSlots}
                       currentDate={currentDate}
-                      administrations={administrations?.results}
                       expandedGroups={expandedGroups}
                       onToggleExpand={handleToggleExpand}
                       onAdminister={handleAdminister}
