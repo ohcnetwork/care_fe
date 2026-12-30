@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import careConfig from "@careConfig";
 import { Building, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,6 +7,7 @@ import { OrgSelector } from "@/components/Questionnaire/OrgSelector";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import useAuthUser from "@/hooks/useAuthUser";
+import { useInfiniteList } from "@/hooks/useInfiniteList";
 import organizationApi from "@/types/organization/organizationApi";
 import { WorkspaceOrganizationRead } from "@/types/workspace/workspace";
 import query from "@/Utils/request/query";
@@ -27,12 +28,26 @@ export function WorkspaceInstanceOrganizationSelector({
   const { t } = useTranslation();
   const user = useAuthUser();
   const [search, setSearch] = useState("");
-  const { data, isLoading, isError, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    isError,
+    refetch,
+    ref,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  } = useInfiniteList({
     queryKey: ["workspace-organization-options", user.id, search],
-    queryFn: query.paginated(organizationApi.list, {
+    ...query.infinite(organizationApi.list, {
+      pageSize: careConfig.pagination.limitOffset.maxLimit,
       queryParams: { name: search || undefined },
     }),
   });
+  const retry = () => {
+    if (isFetchNextPageError) void fetchNextPage();
+    else void refetch();
+  };
   const removeOrganization = (id: string) => {
     if (disabled) return;
     onChange(
@@ -49,6 +64,9 @@ export function WorkspaceInstanceOrganizationSelector({
         onSearchChange={setSearch}
         isLoading={isLoading}
         organizations={data}
+        loadMoreRef={ref}
+        onRetry={isError ? retry : undefined}
+        isFetchingNextPage={isFetchingNextPage}
         onToggle={(id) => {
           if (disabled) return;
           if (value.includes(id)) {
@@ -65,7 +83,7 @@ export function WorkspaceInstanceOrganizationSelector({
         <Alert variant="destructive">
           <AlertDescription className="space-y-3">
             <p>{t("organizations_fetch_error")}</p>
-            <Button type="button" variant="outline" onClick={() => refetch()}>
+            <Button type="button" variant="outline" onClick={retry}>
               {t("try_again")}
             </Button>
           </AlertDescription>
