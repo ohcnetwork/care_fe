@@ -600,6 +600,39 @@ test.describe("Diagnostic reports grouped by test", () => {
     await expect(page.getByText(elsewhere.conclusion)).toHaveCount(0);
   });
 
+  test("does not open another patient's report from a link", async ({
+    page,
+  }) => {
+    const own = createReport(CBC, hoursAgo(1));
+    const linked = createReport(CBC, hoursAgo(2));
+    const foreign = createReport(CBC, hoursAgo(3));
+    foreign.encounter = {
+      ...foreign.encounter,
+      patient: { ...foreign.encounter.patient, id: faker.string.uuid() },
+    };
+    await mockReports(page, [own]);
+    for (const report of [linked, foreign]) {
+      await page.route(
+        (url) => url.pathname.endsWith(`/diagnostic_report/${report.id}/`),
+        (route) => route.fulfill({ json: report }),
+      );
+    }
+    // The patient's history names no encounter to check the report against
+    const link = (reportId: string) =>
+      `/facility/${getFacilityId()}/patient/${getPatientId()}/history/diagnostic_reports?${new URLSearchParams({ test: "all", reportId })}`;
+
+    await test.step("Open a link to the patient's own report", async () => {
+      await page.goto(link(linked.id));
+      await expect(page.getByText(linked.conclusion)).toBeVisible();
+    });
+
+    await test.step("Open a link to another patient's report", async () => {
+      await page.goto(link(foreign.id));
+      await expect(page.getByText(own.conclusion)).toBeVisible();
+      await expect(page.getByText(foreign.conclusion)).toHaveCount(0);
+    });
+  });
+
   test("lists the reports directly when none has a test code", async ({
     page,
   }) => {

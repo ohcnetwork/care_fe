@@ -5246,17 +5246,22 @@ test("the test results widget says when older reports are left out", async ({
     (route) => route.fulfill({ json: { count: 80, results: [report] } }),
   );
 
-  await page.goto(`${fixture.basePath}/labs`);
-
   const widget = page.getByRole("region", { name: "Test results" });
-  await expect(
-    widget.getByRole("button", { name: /Chest X-ray/ }),
-  ).toBeVisible();
-  await expect(
-    widget.getByText(
-      "Older reports without a test code are only in the Diagnostic Reports tab.",
-    ),
-  ).toBeVisible();
+
+  await test.step("Open the workspace page with the widget", async () => {
+    await page.goto(`${fixture.basePath}/labs`);
+    await expect(
+      widget.getByRole("button", { name: /Chest X-ray/ }),
+    ).toBeVisible();
+  });
+
+  await test.step("Read the notice about older reports", async () => {
+    await expect(
+      widget.getByText(
+        "Older reports without a test code are only in the Diagnostic Reports tab.",
+      ),
+    ).toBeVisible();
+  });
 });
 
 test("studio summary widgets show latest vitals, outstanding orders, current medication, and care-team encounters", async ({

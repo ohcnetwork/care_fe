@@ -572,10 +572,12 @@ export const DiagnosticReportsTab = ({
     }),
     enabled: !!reportId && !isLoading && !listedReport,
   });
-  // The link outlives a switch to another encounter, whose report it is not
+  // The link outlives a switch to another encounter, whose report it is not.
+  // The cached report may also be another patient's, as its key names no patient.
   const linkedReport =
     reportId &&
     linkedQuery.data?.id === reportId &&
+    linkedQuery.data.encounter.patient.id === patientId &&
     (!encounterId || linkedQuery.data.encounter.id === encounterId)
       ? linkedQuery.data
       : undefined;
