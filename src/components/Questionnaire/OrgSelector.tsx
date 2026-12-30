@@ -82,33 +82,35 @@ export function OrgSelector({
         className="text-base sm:text-sm"
       />
       <CommandList className="scrollbar-gutter-auto">
-        <CommandEmpty>{t("no_organizations_found")}</CommandEmpty>
-        <CommandGroup>
-          {isLoading ? (
-            <div className="flex items-center justify-center py-6">
-              <Spinner className="size-6 animate-spin" />
-            </div>
-          ) : (
-            organizations?.results.map((org) => (
-              <CommandItem
-                key={org.id}
-                value={org.id}
-                onSelect={() => onToggle(org.id)}
-              >
-                <div className="flex flex-1 items-center gap-2">
-                  <Building className="size-4" />
-                  <span>{org.name}</span>
-                  {org.description && (
-                    <span className="text-xs text-gray-500">
-                      - {org.description}
-                    </span>
-                  )}
-                </div>
-                {selected.includes(org.id) && <Check className="size-4" />}
-              </CommandItem>
-            ))
-          )}
-        </CommandGroup>
+        {isLoading ? (
+          <div className="flex items-center justify-center py-6">
+            <Spinner className="size-6 animate-spin" />
+          </div>
+        ) : (
+          <>
+            <CommandEmpty>{t("no_organizations_found")}</CommandEmpty>
+            <CommandGroup>
+              {organizations?.results.map((org) => (
+                <CommandItem
+                  key={org.id}
+                  value={org.id}
+                  onSelect={() => onToggle(org.id)}
+                >
+                  <div className="flex flex-1 items-center gap-2">
+                    <Building className="size-4" />
+                    <span>{org.name}</span>
+                    {org.description && (
+                      <span className="text-xs text-gray-500">
+                        - {org.description}
+                      </span>
+                    )}
+                  </div>
+                  {selected.includes(org.id) && <Check className="size-4" />}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </>
+        )}
       </CommandList>
     </Command>
   );
