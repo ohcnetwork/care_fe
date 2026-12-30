@@ -738,10 +738,15 @@ test.describe("Create Template on a new practitioner", () => {
       },
     });
     const careTeam = sheet.getByRole("group", { name: "Care Team" });
+    const careTeamRows = careTeam.getByRole("listitem");
 
-    /** Picks the member and a role, then selects Add. */
-    async function addCareTeamMember() {
-      await careTeam.getByRole("combobox", { name: "Select Member" }).click();
+    /** Adds a care team row, picks the member in it and returns the row. */
+    async function addCareTeamRow() {
+      const row = careTeamRows.nth(await careTeamRows.count());
+      await careTeam
+        .getByRole("button", { name: "Add Member", exact: true })
+        .click();
+      await row.getByRole("combobox", { name: "Select Member" }).click();
       const picker = page.getByRole("dialog", { name: "Select Member" });
       await picker
         .getByRole("combobox", { name: "Search" })
@@ -750,27 +755,28 @@ test.describe("Create Template on a new practitioner", () => {
         .getByRole("option")
         .filter({ hasText: member.username })
         .click();
-      await careTeam.getByRole("combobox", { name: "Select Role" }).click();
+      return row;
+    }
+
+    await test.step("Fill the encounter defaults", async () => {
+      await selectDepartment(page, sheet, department, { multiple: true });
+      await expect(departmentCards(sheet)).toContainText(department);
+      const row = await addCareTeamRow();
+      await row.getByRole("combobox", { name: "Select Role" }).click();
       await page
         .getByPlaceholder("Select Role", { exact: true })
         .fill("Acupuncturist");
       await page
         .getByRole("option", { name: "Acupuncturist", exact: true })
         .click();
-      await careTeam.getByRole("button", { name: "Add", exact: true }).click();
-    }
-
-    await test.step("Fill the encounter defaults", async () => {
-      await selectDepartment(page, sheet, department, { multiple: true });
-      await expect(departmentCards(sheet)).toContainText(department);
-      await addCareTeamMember();
-      await expect(careTeam.getByRole("listitem")).toHaveCount(1);
-      await expect(careTeam.getByRole("listitem")).toContainText(
-        `${member.name}Acupuncturist`,
-      );
-      await addCareTeamMember();
+      await expect(careTeamRows).toHaveCount(1);
+      await expect(careTeamRows).toContainText(`${member.name}Acupuncturist`);
+      const duplicate = await addCareTeamRow();
       await expectToast(page, "Member already added");
-      await expect(careTeam.getByRole("listitem")).toHaveCount(1);
+      await duplicate
+        .getByRole("button", { name: "Remove", exact: true })
+        .click();
+      await expect(careTeamRows).toHaveCount(1);
 
       await sheet.getByRole("combobox", { name: "Type of Encounter" }).click();
       await page

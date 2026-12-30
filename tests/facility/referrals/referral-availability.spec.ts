@@ -17,11 +17,13 @@ import { expect, test, type Locator, type Page } from "tests/test";
 
 import {
   addCareTeamMember,
+  addCareTeamRow,
   applyReferralFilter,
   assignedTo,
   careTeamMember,
   departmentReferralsUrl,
   referralRow,
+  selectCareTeamUser,
   selectReferralDepartment,
 } from "./referralUi";
 
@@ -44,9 +46,14 @@ async function addForm(
   title: string,
   type: "Request form" | "Response form",
 ) {
-  await sheet.getByRole("combobox", { name: "Form type", exact: true }).click();
+  const rows = sheet
+    .getByRole("group", { name: "Referral forms", exact: true })
+    .getByRole("listitem");
+  const row = rows.nth(await rows.count());
+  await sheet.getByRole("button", { name: "Add Form", exact: true }).click();
+  await row.getByRole("combobox", { name: "Form type", exact: true }).click();
   await page.getByRole("option", { name: type, exact: true }).click();
-  await sheet
+  await row
     .getByRole("combobox", { name: "Search active forms", exact: true })
     .click();
   await page.getByPlaceholder("Search option...", { exact: true }).fill(title);
@@ -162,9 +169,6 @@ test.describe("Referral availability settings", () => {
     });
 
     await test.step("The default care team takes a member once", async () => {
-      await expect(
-        sheet.getByRole("button", { name: "Add", exact: true }),
-      ).toBeDisabled();
       await addCareTeamMember(page, sheet, {
         username: member.username,
         role: PRACTITIONER_ROLES.cardiologist.display,
@@ -172,15 +176,29 @@ test.describe("Referral availability settings", () => {
       await expect(careTeamMember(sheet, member.name)).toContainText(
         "Cardiologist",
       );
-      await addCareTeamMember(page, sheet, {
-        username: member.username,
-        role: PRACTITIONER_ROLES.medicalPractitioner.display,
-      });
+      const duplicate = await addCareTeamRow(sheet);
+      await selectCareTeamUser(page, duplicate, member.username);
       await expectToast(page, "Member already added");
       await expect(careTeamMember(sheet, member.name)).toHaveCount(1);
       await expect(careTeamMember(sheet, member.name)).toContainText(
         "Cardiologist",
       );
+    });
+
+    await test.step("A row without a member and a role cannot be saved", async () => {
+      await submit.click();
+      await expect(
+        sheet.getByText("Please select a member", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        sheet.getByText("Please select a role", { exact: true }),
+      ).toBeVisible();
+      const removeEmptyRow = sheet.getByRole("button", {
+        name: "Remove",
+        exact: true,
+      });
+      await removeEmptyRow.click();
+      await expect(removeEmptyRow).toHaveCount(0);
     });
 
     await test.step("Save a restricted draft destination", async () => {
@@ -294,9 +312,7 @@ test.describe("Referral availability settings", () => {
         username: second.username,
         role: PRACTITIONER_ROLES.medicalPractitioner.display,
       });
-      await sheet
-        .getByRole("button", { name: "Save Changes", exact: true })
-        .click();
+      await sheet.getByRole("button", { name: "Save", exact: true }).click();
       await expect(sheet).toBeHidden();
       await expectAndDismissToast(page, "Referral availability updated");
     });
@@ -389,9 +405,7 @@ test.describe("Referral availability settings", () => {
       await sheet
         .getByRole("textbox", { name: "Description", exact: true })
         .fill(description);
-      await sheet
-        .getByRole("button", { name: "Save Changes", exact: true })
-        .click();
+      await sheet.getByRole("button", { name: "Save", exact: true }).click();
       await expect(sheet).toBeHidden();
       await expectAndDismissToast(page, "Referral availability updated");
       await expect(
@@ -406,11 +420,11 @@ test.describe("Referral availability settings", () => {
       await openEdit();
       const retired = formRow(sheet, active.requestForms[0].title);
       await expect(retired).toContainText("Request form");
-      await expect(retired).toContainText("Inactive form");
+      await expect(retired).toContainText(
+        "This form is inactive. Replace it or remove it.",
+      );
       await addForm(page, sheet, replacement.title, "Request form");
-      await sheet
-        .getByRole("button", { name: "Save Changes", exact: true })
-        .click();
+      await sheet.getByRole("button", { name: "Save", exact: true }).click();
       await expect(
         sheet.getByText(
           "Remove inactive forms or replace them with active forms before saving.",
@@ -423,9 +437,7 @@ test.describe("Referral availability settings", () => {
           exact: true,
         })
         .click();
-      await sheet
-        .getByRole("button", { name: "Save Changes", exact: true })
-        .click();
+      await sheet.getByRole("button", { name: "Save", exact: true }).click();
       await expect(sheet).toBeHidden();
       await expectAndDismissToast(page, "Referral availability updated");
       await openEdit();
@@ -434,14 +446,14 @@ test.describe("Referral availability settings", () => {
       );
       await expect(formRow(sheet, active.requestForms[0].title)).toHaveCount(0);
       await expect(
-        sheet.getByText("Inactive form", { exact: true }),
+        sheet.getByText("This form is inactive. Replace it or remove it.", {
+          exact: true,
+        }),
       ).toHaveCount(0);
     });
 
     await test.step("Delete the destination from its sheet", async () => {
-      await sheet
-        .getByRole("button", { name: "Delete availability", exact: true })
-        .click();
+      await sheet.getByRole("button", { name: "Delete", exact: true }).click();
       const confirmation = page.getByRole("dialog", {
         name: "Delete availability",
         exact: true,

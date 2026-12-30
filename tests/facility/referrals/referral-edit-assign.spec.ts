@@ -17,6 +17,7 @@ import { expect, test } from "tests/test";
 
 import {
   addCareTeamMember,
+  addCareTeamRow,
   applyReferralFilter,
   assignedTo,
   careTeamMember,
@@ -25,6 +26,7 @@ import {
   expectCurrentStep,
   openReferralActions,
   referralRow,
+  selectCareTeamUser,
 } from "./referralUi";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -82,9 +84,6 @@ test.describe("Start, assign and edit a referral", () => {
         exact: true,
       });
       await expect(save).toBeDisabled();
-      await expect(
-        dialog.getByRole("button", { name: "Add", exact: true }),
-      ).toBeDisabled();
       // The member directory starts on the first of the user's facilities,
       // in the order the page loaded them. The backend does not sort that
       // list, so a second getcurrentuser call can return another order.
@@ -120,15 +119,16 @@ test.describe("Start, assign and edit a referral", () => {
       await expect(careTeamMember(dialog, "Admin User")).toContainText(
         "Medical practitioner",
       );
-      await addCareTeamMember(page, dialog, {
-        username: "admin",
-        role: PRACTITIONER_ROLES.cardiologist.display,
-      });
+      const duplicate = await addCareTeamRow(dialog);
+      await selectCareTeamUser(page, duplicate, "admin");
       await expectToast(page, "Member already added");
       await expect(careTeamMember(dialog, "Admin User")).toHaveCount(1);
       await expect(careTeamMember(dialog, "Admin User")).toContainText(
         "Medical practitioner",
       );
+      await duplicate
+        .getByRole("button", { name: "Remove", exact: true })
+        .click();
       await dialog
         .getByRole("button", {
           name: `Remove ${colleagueName} from the default care team`,

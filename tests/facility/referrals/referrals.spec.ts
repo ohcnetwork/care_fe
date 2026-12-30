@@ -442,6 +442,9 @@ test.describe("Referrals", () => {
 
       await setAvailabilityStatus(page, "Draft");
       await dialog
+        .getByRole("button", { name: "Add Form", exact: true })
+        .click();
+      await dialog
         .getByRole("combobox", { name: "Search active forms", exact: true })
         .click();
       await page
@@ -453,6 +456,12 @@ test.describe("Referrals", () => {
       await expect(
         dialog.getByText(questionnaireTitle, { exact: true }),
       ).toBeVisible();
+      await expect(
+        dialog.getByRole("combobox", {
+          name: "Search active forms",
+          exact: true,
+        }),
+      ).toBeFocused();
       const createdAvailability = page.waitForResponse(
         (response) =>
           new URL(response.url()).pathname ===
@@ -527,9 +536,7 @@ test.describe("Referrals", () => {
         dialog.getByText(questionnaireTitle, { exact: true }),
       ).toBeVisible();
       await setAvailabilityStatus(page, "Active");
-      await dialog
-        .getByRole("button", { name: "Save Changes", exact: true })
-        .click();
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await expect(dialog).toBeHidden();
       const row = page.getByRole("listitem").filter({
         has: page.getByRole("heading", {
@@ -1106,7 +1113,7 @@ test.describe("Referrals", () => {
         exact: true,
       });
       await editDialog
-        .getByRole("button", { name: "Save Changes", exact: true })
+        .getByRole("button", { name: "Save", exact: true })
         .click();
       await expect(editDialog).toBeHidden();
       await expect(
