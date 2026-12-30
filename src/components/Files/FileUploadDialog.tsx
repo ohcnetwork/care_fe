@@ -1,6 +1,6 @@
 import { Spinner } from "@/components/ui/spinner";
 import { FileUp, Paperclip, Trash2, X } from "lucide-react";
-import { ReactNode, useEffect, useId, useRef, useState } from "react";
+import { ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,30 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 
 import { FileUploadReturn } from "@/hooks/useFileUpload";
+
+function ImagePreview({ file, alt }: { file: File; alt: string }) {
+  const ref = useRef<HTMLImageElement>(null);
+
+  useLayoutEffect(() => {
+    const image = ref.current;
+    if (!image) return;
+
+    const url = URL.createObjectURL(file);
+    image.src = url;
+    return () => {
+      image.removeAttribute("src");
+      URL.revokeObjectURL(url);
+    };
+  }, [file]);
+
+  return (
+    <img
+      ref={ref}
+      alt={alt}
+      className="size-16 shrink-0 rounded-md border border-border object-contain"
+    />
+  );
+}
 
 interface FileUploadCompletion {
   pending: boolean;
@@ -67,7 +91,6 @@ export default function FileUploadDialog({
   const descriptionId = useId();
   const [isPdf, setIsPdf] = useState(false);
   const idPrefix = instanceId ? `${instanceId}-` : "";
-  const [previewUrls, setPreviewUrls] = useState<(string | null)[]>([]);
   const pending = fileUpload.uploading || completion?.pending === true;
   const hasFiles = fileUpload.files.length > 0;
 
@@ -77,15 +100,13 @@ export default function FileUploadDialog({
     onOpenChange(nextOpen);
   };
 
-  useEffect(() => {
-    const urls = fileUpload.files.map((file) =>
-      file.type.startsWith("image/") ? URL.createObjectURL(file) : null,
-    );
-    setPreviewUrls(urls);
-    return () => {
-      urls.forEach((url) => url && URL.revokeObjectURL(url));
-    };
-  }, [fileUpload.files]);
+  // Keep other previews mounted when removing a file. A file can be picked twice.
+  const occurrences = new Map<string, number>();
+  const fileKeys = fileUpload.files.map((file) => {
+    const count = occurrences.get(file.name) ?? 0;
+    occurrences.set(file.name, count + 1);
+    return `${file.name}-${count}`;
+  });
 
   const fileNameField = (index: number) => (
     <Field>
@@ -158,17 +179,16 @@ export default function FileUploadDialog({
               <div className="space-y-3">
                 {fileUpload.files.map((file, index) => (
                   <div
-                    key={`${file.name}-${index}`}
+                    key={fileKeys[index]}
                     className="space-y-3 rounded-md border border-border p-3"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      {!isPdf && previewUrls[index] ? (
-                        <img
-                          src={previewUrls[index]}
+                      {!isPdf && file.type.startsWith("image/") ? (
+                        <ImagePreview
+                          file={file}
                           alt={t("file_upload_preview_named", {
                             name: file.name,
                           })}
-                          className="size-16 shrink-0 rounded-md border border-border object-contain"
                         />
                       ) : (
                         <Paperclip className="size-4 shrink-0 text-muted-foreground" />
