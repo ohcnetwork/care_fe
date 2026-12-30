@@ -184,8 +184,8 @@ export async function submitAndExpectSuccess(page: Page) {
 /**
  * After submission, waits for navigation to the encounter updates page and
  * for the submitted response's answers to render, then asserts that
- * `expectedValues` are visible and `excludedValues` are NOT visible
- * anywhere on the page.
+ * `expectedValues` are visible on the page and `excludedValues` are NOT
+ * visible in the Questionnaire Responses list.
  */
 export async function verifySubmittedValues(
   page: Page,
@@ -193,15 +193,13 @@ export async function verifySubmittedValues(
   excludedValues: string[] = [],
 ) {
   await page.waitForURL(/\/encounter\/[^/]+\/updates/);
+  const responses = page.getByRole("region", {
+    name: "Questionnaire Responses",
+  });
   // The responses widget shows a skeleton until its list query settles, and
   // every row of a response renders together. Waiting for an answer row
   // keeps the `excludedValues` checks from passing on a still-loading page.
-  await expect(
-    page
-      .getByRole("region", { name: "Questionnaire Responses" })
-      .locator("tr, dl > div")
-      .first(),
-  ).toBeVisible();
+  await expect(responses.locator("tr, dl > div").first()).toBeVisible();
 
   for (const val of expectedValues) {
     const locator = page.getByText(val, { exact: true }).first();
@@ -209,8 +207,11 @@ export async function verifySubmittedValues(
     await expect(locator).toBeVisible();
   }
 
+  // Only the submitted responses: a short value such as "1" can also be any
+  // count on the page (the encounter history badge shows the patient's
+  // encounter count), which made these checks fail at random.
   for (const val of excludedValues) {
-    await expect(page.getByText(val, { exact: true })).toBeHidden();
+    await expect(responses.getByText(val, { exact: true })).toBeHidden();
   }
 }
 

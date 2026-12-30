@@ -8,7 +8,7 @@ on:
 
 jobs:
   unit-tests:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-latest
     permissions:
       contents: read
 
@@ -17,11 +17,22 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up Node.js
+        id: node
         uses: actions/setup-node@v6
         with:
           node-version: "24"
 
+      # Read the Playwright build's exact Linux x64 install when available.
+      # Do not wait for it or publish a second copy on a miss.
+      - name: Restore installed dependencies
+        id: modules
+        uses: actions/cache/restore@v6
+        with:
+          path: node_modules/
+          key: playwright-modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'package.json', 'scripts/install-platform-deps.ts', '.npmrc') }}
+
       - name: Install dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
 
       - name: Run unit tests
