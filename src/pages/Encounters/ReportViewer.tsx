@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   ChevronDown,
@@ -67,7 +67,6 @@ export default function ReportViewer({
   reportType = ReportType.DISCHARGE_SUMMARY,
 }: ReportViewerProps) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
   const { facility } = useCurrentFacilitySilently();
   const { hasPermission } = usePermissions();
 
@@ -189,19 +188,23 @@ export default function ReportViewer({
     reportExtension?.toLowerCase() === "html" ||
     !!reportDetail?.mime_type?.startsWith("text/html");
 
-  const stopPolling = useCallback(() => {
+  const stopStatusChecks = useCallback(() => {
     if (pollIntervalRef.current) {
       clearInterval(pollIntervalRef.current);
       pollIntervalRef.current = null;
     }
+    pollControllerRef.current?.abort();
+    pollControllerRef.current = null;
+  }, []);
+
+  const stopPolling = useCallback(() => {
+    stopStatusChecks();
     if (pollTimeoutRef.current) {
       clearTimeout(pollTimeoutRef.current);
       pollTimeoutRef.current = null;
     }
-    pollControllerRef.current?.abort();
-    pollControllerRef.current = null;
     generationStartRef.current = null;
-  }, []);
+  }, [stopStatusChecks]);
 
   useEffect(() => stopPolling, [stopPolling]);
 
@@ -224,59 +227,32 @@ export default function ReportViewer({
         // the report list, and late replies must not stop a new generation.
         if (signal.aborted || (response && Object.keys(response).length > 0))
           return;
-
-        const startTime = generationStartRef.current;
-        stopPolling();
-
-        const freshData = await queryClient.query({
-          queryKey: [
-            "reports",
-            associatingId,
-            "template",
-            effectiveTSlug,
-            reportType,
-            "fresh",
-          ],
-          queryFn: query(reportApi.listReports, {
-            queryParams: {
-              associating_id: associatingId,
-              upload_completed: "true",
-              report_type: reportType,
-              is_archived: "false",
-              template: effectiveTSlug,
-              limit: 1,
-            },
-          }),
-        });
-
-        const newReport = freshData?.results?.[0];
-        const isNewReport =
-          newReport &&
-          startTime &&
-          new Date(newReport.created_date) > startTime;
-
-        if (isNewReport) {
-          await refetchReports();
-          setSelectedReportId(newReport.id);
-          toast.success(t("report_generation_completed"));
-        } else {
-          toast.error(t("report_generation_failed"));
-        }
-
-        setIsGenerating(false);
       } catch {
-        // Continue polling on transient errors
+        // Continue polling on transient status errors.
+        return;
+      }
+
+      // Refresh the displayed list once. Keep the timeout active until the
+      // refresh settles, and ignore it if we left or started another run.
+      stopStatusChecks();
+      const startTime = generationStartRef.current;
+      const result = await refetchReports();
+      if (!startTime || generationStartRef.current !== startTime) return;
+
+      stopPolling();
+      setIsGenerating(false);
+      // The query cache reports request failures. Never select stale data.
+      if (result.isError) return;
+
+      const newReport = result.data?.results[0];
+      if (newReport && new Date(newReport.created_date) > startTime) {
+        setSelectedReportId(newReport.id);
+        toast.success(t("report_generation_completed"));
+      } else {
+        toast.error(t("report_generation_failed"));
       }
     },
-    [
-      associatingId,
-      reportType,
-      effectiveTSlug,
-      stopPolling,
-      queryClient,
-      refetchReports,
-      t,
-    ],
+    [associatingId, stopPolling, stopStatusChecks, refetchReports, t],
   );
 
   const startPolling = useCallback(
