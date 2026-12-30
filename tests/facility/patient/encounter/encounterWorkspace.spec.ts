@@ -5144,60 +5144,72 @@ test("the test results widget shows a repeated test once with its results side b
 
   const widget = page.getByRole("region", { name: "Latest labs", exact: true });
   const cbcRow = widget.getByRole("button", { name: /CBC panel/ });
-  await expect(cbcRow).toBeVisible();
-  await expect(cbcRow).toContainText("3 results");
-  await expect(cbcRow).toContainText("Preliminary");
-  // One test per encounter-scoped request, not one row per report
-  expect(
-    listRequests.every(
-      (url) =>
-        url.searchParams.get("encounter") === fixture.currentEncounter.id,
-    ),
-  ).toBe(true);
-  // The configured limit folds the rest away
-  await expect(widget.getByRole("button", { name: /Lipid panel/ })).toHaveCount(
-    0,
-  );
-  await widget.getByRole("button", { name: "Show all 3 tests" }).click();
-  await expect(
-    widget.getByRole("button", { name: /Lipid panel/ }),
-  ).toBeVisible();
-
-  await cbcRow.click();
   const sheet = page.getByRole("dialog", { name: "CBC panel" });
-  // Each report's value side by side, newest first
   const table = sheet.getByRole("table", { name: "Results over time" });
-  await expect(table.getByRole("columnheader")).toHaveCount(4);
-  await expect(
-    table
-      .getByRole("row")
-      .filter({ has: page.getByRole("rowheader", { name: /Hemoglobin/ }) })
-      .getByRole("cell"),
-  ).toHaveText(["12.1", "12.6", "13.4"]);
 
-  await table.getByRole("columnheader").nth(2).getByRole("button").click();
-  await expect(table).toHaveCount(0);
-  await expect(sheet.getByText(cbcRuns[1].conclusion)).toBeVisible();
-  const runs = sheet.getByRole("list", { name: "Results", exact: true });
-  await expect(runs.getByRole("button")).toHaveCount(3);
-  await expect(runs.getByRole("button").nth(1)).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await runs.getByRole("button").first().click();
-  await expect(sheet.getByText(cbcRuns[0].conclusion)).toBeVisible();
+  await test.step("List each test once, up to the limit", async () => {
+    await expect(cbcRow).toBeVisible();
+    await expect(cbcRow).toContainText("3 results");
+    await expect(cbcRow).toContainText("Preliminary");
+    // One test per encounter-scoped request, not one row per report
+    expect(
+      listRequests.every(
+        (url) =>
+          url.searchParams.get("encounter") === fixture.currentEncounter.id,
+      ),
+    ).toBe(true);
+    // The configured limit folds the rest away
+    await expect(
+      widget.getByRole("button", { name: /Lipid panel/ }),
+    ).toHaveCount(0);
+  });
 
-  await sheet.getByRole("button", { name: "Results over time" }).click();
-  await expect(table).toBeVisible();
+  await test.step("Show the rest of the tests", async () => {
+    await widget.getByRole("button", { name: "Show all 3 tests" }).click();
+    await expect(
+      widget.getByRole("button", { name: /Lipid panel/ }),
+    ).toBeVisible();
+  });
 
-  await page.keyboard.press("Escape");
-  await expect(sheet).toHaveCount(0);
-  await widget.getByRole("button", { name: /Chest X-ray/ }).click();
-  await expect(
-    page
-      .getByRole("dialog", { name: "Chest X-ray" })
-      .getByText(scan.conclusion),
-  ).toBeVisible();
+  await test.step("Open a repeated test on its results side by side", async () => {
+    await cbcRow.click();
+    // Each report's value, newest first
+    await expect(table.getByRole("columnheader")).toHaveCount(4);
+    await expect(
+      table
+        .getByRole("row")
+        .filter({ has: page.getByRole("rowheader", { name: /Hemoglobin/ }) })
+        .getByRole("cell"),
+    ).toHaveText(["12.1", "12.6", "13.4"]);
+  });
+
+  await test.step("Open one of its reports, and go back", async () => {
+    await table.getByRole("columnheader").nth(2).getByRole("button").click();
+    await expect(table).toHaveCount(0);
+    await expect(sheet.getByText(cbcRuns[1].conclusion)).toBeVisible();
+    const runs = sheet.getByRole("list", { name: "Results", exact: true });
+    await expect(runs.getByRole("button")).toHaveCount(3);
+    await expect(runs.getByRole("button").nth(1)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await runs.getByRole("button").first().click();
+    await expect(sheet.getByText(cbcRuns[0].conclusion)).toBeVisible();
+
+    await sheet.getByRole("button", { name: "Results over time" }).click();
+    await expect(table).toBeVisible();
+  });
+
+  await test.step("Open a report without a test code", async () => {
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await widget.getByRole("button", { name: /Chest X-ray/ }).click();
+    await expect(
+      page
+        .getByRole("dialog", { name: "Chest X-ray" })
+        .getByText(scan.conclusion),
+    ).toBeVisible();
+  });
 });
 
 test("the test results widget says when older reports are left out", async ({
