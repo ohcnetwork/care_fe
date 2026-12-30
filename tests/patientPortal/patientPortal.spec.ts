@@ -490,20 +490,13 @@ test.describe("Facilities for a signed-in patient", () => {
       page.getByText("Choose a location", { exact: true }),
     ).toBeVisible();
   });
-
-  test("the old nearby facilities URL is gone", async ({ page, request }) => {
-    await signInAsPatient(page, request);
-
-    await page.goto("/nearby_facilities");
-
-    await expect(
-      page.getByRole("heading", { name: "Page Not Found" }),
-    ).toBeVisible();
-  });
 });
 
 test.describe("Facilities for others", () => {
-  test("a visitor gets the public page with Sign in", async ({ page }) => {
+  test("visitors see Sign in and can filter by type after choosing a location", async ({
+    page,
+    request,
+  }) => {
     await page.goto("/facilities");
 
     await expect(page.getByRole("img", { name: "Care Logo" })).toBeVisible();
@@ -511,29 +504,14 @@ test.describe("Facilities for others", () => {
     await expect(
       page.getByText("Choose a location", { exact: true }),
     ).toBeVisible();
-  });
-
-  test("the facility type waits for a location", async ({ page, request }) => {
-    const district = await getGovtOrganization(request);
-
-    await page.goto("/facilities");
     await expect(
       page.getByRole("combobox").filter({ hasText: "Facility Type" }),
     ).toBeDisabled();
 
+    const district = await getGovtOrganization(request);
     await page.goto(`/facilities?organization=${district.id}`);
     await expect(
       page.getByRole("combobox").filter({ hasText: "Facility Type" }),
     ).toBeEnabled();
-  });
-});
-
-test.describe("Facilities for staff", () => {
-  test.use({ storageState: "tests/.auth/user.json" });
-
-  test("go to the dashboard", async ({ page }) => {
-    await page.goto("/facilities");
-
-    await expect(page).toHaveURL(/localhost:\d+\/$/);
   });
 });

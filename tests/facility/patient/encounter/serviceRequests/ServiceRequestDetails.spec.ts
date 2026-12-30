@@ -183,7 +183,7 @@ test.describe("View service requests", () => {
       ).toBeVisible();
       await page
         .getByRole("row")
-        .filter({ hasText: patientId })
+        .filter({ hasText: order.title })
         .getByRole("button", { name: "See Details", exact: true })
         .click();
       await expect(page).toHaveURL(

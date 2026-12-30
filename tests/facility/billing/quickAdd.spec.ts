@@ -308,10 +308,6 @@ test("Quick Add Escape discards its selection without posting", async ({
 });
 
 test.describe("Quick Add network recovery", () => {
-  // Keep the synthetic failure at the page's network boundary. The PWA
-  // service worker can otherwise forward the request outside page.route.
-  test.use({ serviceWorkers: "block" });
-
   test("Quick Add preserves a failed submission and prevents duplicate retries while pending", async ({
     page,
     request,
