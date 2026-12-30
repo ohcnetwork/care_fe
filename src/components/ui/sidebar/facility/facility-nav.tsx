@@ -104,12 +104,6 @@ function generateFacilityLinks(
       visibility: permissions.canReadReferral,
     },
     {
-      id: "facility.resources",
-      name: t("resource"),
-      url: `${baseUrl}/resource`,
-      icon: <FacilitySidebarIcon name="resources" />,
-    },
-    {
       id: "facility.users",
       section: t("administration"),
       name: t("users"),

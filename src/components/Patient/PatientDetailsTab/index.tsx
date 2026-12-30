@@ -12,7 +12,6 @@ import { Accounts } from "./Accounts";
 import { PatientFilesTab } from "./PatientFiles";
 import { PatientNotesTab } from "./PatientNotes";
 import { PatientUsers } from "./PatientUsers";
-import { ResourceRequests } from "./ResourceRequests";
 import { Updates } from "./patientUpdates";
 
 export interface PatientProps {
@@ -51,10 +50,6 @@ export const BASE_PATIENT_TABS: Tab[] = [
   {
     route: "referrals",
     component: PatientReferralsTab,
-  },
-  {
-    route: "resource_requests",
-    component: ResourceRequests,
   },
   {
     route: "users",
