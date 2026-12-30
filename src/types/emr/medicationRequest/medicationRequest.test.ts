@@ -64,6 +64,45 @@ test("a mixed-unit range from day 5 through week 2 still covers days 5–14", ()
   assert.equal(computeMedicationDispenseQuantity([instruction]), "10");
 });
 
+test("an hourly order for hours 1–4 has exactly four doses", () => {
+  const instruction = dailyTablet({
+    low: { value: "1", unit: "h" },
+    high: { value: "4", unit: "h" },
+  });
+  assert.ok(instruction.timing);
+  const { repeat } = instruction.timing;
+  repeat.period_unit = "h";
+  assert.equal(computeMedicationDispenseQuantity([instruction]), "4");
+  delete repeat.bounds_range;
+  repeat.bounds_duration = { value: "4", unit: "h" };
+  assert.equal(computeMedicationDispenseQuantity([instruction]), "4");
+  delete repeat.bounds_duration;
+  repeat.bounds_period = {
+    start: "2026-06-01T08:00:00Z",
+    end: "2026-06-01T12:00:00Z",
+  };
+  assert.equal(computeMedicationDispenseQuantity([instruction]), "4");
+  repeat.bounds_period.end = "2026-06-01T12:00:00.001Z";
+  assert.equal(computeMedicationDispenseQuantity([instruction]), "5");
+});
+
+test("three doses per two hours count four doses in exactly 160 minutes", () => {
+  const instruction = dailyTablet({
+    low: { value: "1", unit: "d" },
+    high: { value: "1", unit: "d" },
+  });
+  const bounds_period = {
+    start: "2026-06-01T08:00:00Z",
+    end: "2026-06-01T10:40:00Z",
+  };
+  instruction.timing = {
+    repeat: { frequency: 3, period: "2", period_unit: "h", bounds_period },
+  };
+  assert.equal(computeMedicationDispenseQuantity([instruction]), "4");
+  bounds_period.end = "2026-06-01T10:40:00.001Z";
+  assert.equal(computeMedicationDispenseQuantity([instruction]), "5");
+});
+
 test("fractional doses use the full week before rounding for dispensing", () => {
   const instruction = dailyTablet({
     low: { value: "2", unit: "wk" },

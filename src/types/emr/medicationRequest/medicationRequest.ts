@@ -1720,54 +1720,43 @@ export function convertToDays(value: string, unit: string): Decimal {
 }
 
 export function convertToHours(value: string, unit: string): Decimal {
-  switch (unit) {
-    case "h":
-      return new Decimal(value);
-    case "d":
-      return multiply(value, 24) as Decimal;
-    case "wk":
-      return multiply(value, 24 * 7) as Decimal;
-    case "mo":
-      return multiply(value, 24 * 30) as Decimal;
-    case "a":
-      return multiply(value, 24 * 365) as Decimal;
-    default:
-      return new Decimal(0);
-  }
+  // Four hours expressed in days can round back to just over four hours.
+  return unit === "h"
+    ? new Decimal(value)
+    : convertToDays(value, unit).times(24);
 }
 
-/**
- * The course length in days from whichever scheduling bound is set: a duration
- * directly, a range by its inclusive span (`high - low + 1`, so e.g. day 4 → day
- * 7 is 4 days), or a period by `end - start`. Null when no usable bound is set.
- */
-function effectiveDurationDays(repeat: Timing["repeat"]): Decimal | null {
+const MS_PER_HOUR = 3_600_000;
+const MS_PER_DAY = 24 * MS_PER_HOUR;
+
+// Rounding a fractional day or hour before counting doses can add a dose.
+function effectiveDurationMs(repeat: Timing["repeat"]): Decimal | null {
   if (repeat.bounds_duration && repeat.bounds_duration.value !== "0") {
-    return convertToDays(
+    return convertToHours(
       repeat.bounds_duration.value,
       repeat.bounds_duration.unit,
-    );
+    ).times(MS_PER_HOUR);
   }
   if (repeat.bounds_range) {
     const { low, high } = repeat.bounds_range;
     if (low.unit === high.unit) {
       // Count whole units first, so weeks 2–3 cover two full weeks.
       const span = new Decimal(high.value).minus(low.value).plus(1);
-      return convertToDays(span.toString(), high.unit);
+      return convertToHours(span.toString(), high.unit).times(MS_PER_HOUR);
     }
     // Mixed-unit ranges from the API retain their inclusive day span.
-    return convertToDays(high.value, high.unit)
-      .minus(convertToDays(low.value, low.unit))
-      .plus(1);
+    return convertToHours(high.value, high.unit)
+      .minus(convertToHours(low.value, low.unit))
+      .plus(24)
+      .times(MS_PER_HOUR);
   }
   if (repeat.bounds_period?.start && repeat.bounds_period.end) {
     const start = new Date(repeat.bounds_period.start).getTime();
     const end = new Date(repeat.bounds_period.end).getTime();
     if (end <= start) return null;
     // dateOnlyToIso encodes an inclusive day through 23:59:59.999 UTC.
-    const day = 86_400_000;
-    const fullDays = start % day === 0 && (end + 1) % day === 0;
-    return divide(end - start + (fullDays ? 1 : 0), day) as Decimal;
+    const fullDays = start % MS_PER_DAY === 0 && (end + 1) % MS_PER_DAY === 0;
+    return new Decimal(end - start + (fullDays ? 1 : 0));
   }
   return null;
 }
@@ -1782,8 +1771,8 @@ export function computeTotalDoseQuantity(
   if (!repeat?.period_unit) return null;
 
   // Course length from duration / range / period (not just bounds_duration).
-  const durationDays = effectiveDurationDays(repeat);
-  if (durationDays === null || !durationDays.greaterThan(0)) return null;
+  const durationMs = effectiveDurationMs(repeat);
+  if (durationMs === null || !durationMs.greaterThan(0)) return null;
 
   const { frequency = 1, period = "1", period_unit } = repeat;
 
@@ -1791,25 +1780,21 @@ export function computeTotalDoseQuantity(
   if (instruction.text) {
     const slots = manSlotFraction(instruction.text);
     if (slots) {
-      return durationDays
+      return durationMs
         .times(doseValue)
         .times(slots.numerator)
-        .div(slots.denominator);
+        .div(slots.denominator.times(MS_PER_DAY));
     }
     // Not a valid M-A-N pattern -- fall through to standard FHIR computation
   }
 
   // Standard FHIR: dose × numberOfDoses
-  const totalDurationInHours = multiply(durationDays, 24) as Decimal;
-  const periodInHours = convertToHours(period, period_unit);
+  const periodMs = convertToHours(period, period_unit).times(MS_PER_HOUR);
 
-  if (isZero(periodInHours) || !frequency) return null;
+  if (isZero(periodMs) || !frequency) return null;
 
   // Dividing by a rounded interval (e.g. 24 / 7) can add a whole dose.
-  const numberOfDoses = totalDurationInHours
-    .times(frequency)
-    .div(periodInHours)
-    .ceil();
+  const numberOfDoses = durationMs.times(frequency).div(periodMs).ceil();
 
   if (instruction.dose_and_rate?.dose_range) {
     const lowDose = instruction.dose_and_rate.dose_range.low.value || "0";
