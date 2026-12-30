@@ -246,20 +246,11 @@ test.describe("Activity Definition Resource Category List", () => {
     await searchInput.fill(faker.string.uuid());
 
     await expect(page.getByText(testData.title)).toBeHidden();
+    await expect(page.getByText(/no results/i)).toBeVisible();
 
     await searchInput.clear();
 
     await expect(page.getByText(testData.title)).toBeVisible();
-  });
-
-  test("should show no results message when searching for non-existent category", async ({
-    page,
-  }) => {
-    await page.goto(`/facility/${facilityId}/settings/activity_definitions`);
-
-    await page.getByPlaceholder(/search/i).fill(faker.string.alphanumeric(10));
-
-    await expect(page.getByText(/no results/i)).toBeVisible();
   });
 });
 
