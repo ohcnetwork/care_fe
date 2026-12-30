@@ -85,3 +85,46 @@ test("scrubSentryEvent scrubs request URLs, drops headers/cookies/query_string, 
     },
   ]);
 });
+
+test("scrubSentryEvent drops console breadcrumbs containing redirect URLs", () => {
+  const uuid = "550e8400-e29b-41d4-a716-446655440000";
+  const queryValue = "secret-token-value";
+  const redirectUrl = `https://evil.example/facility/${uuid}/patient?token=${queryValue}`;
+
+  const input: ErrorEvent = {
+    type: undefined,
+    breadcrumbs: [
+      {
+        category: "console",
+        level: "error",
+        message: `Invalid redirect URL: ${redirectUrl}`,
+        data: {
+          arguments: [`Invalid redirect URL: ${redirectUrl}`],
+          logger: "console",
+        },
+      },
+      {
+        category: "navigation",
+        data: {
+          from: `/facility/${uuid}/patients?token=${queryValue}`,
+          to: "/login",
+        },
+      },
+    ],
+  };
+
+  const scrubbed = scrubSentryEvent(input);
+  const serialized = JSON.stringify(scrubbed.breadcrumbs);
+
+  assert.equal(serialized.includes(uuid), false);
+  assert.equal(serialized.includes(queryValue), false);
+  assert.deepEqual(scrubbed.breadcrumbs, [
+    {
+      category: "navigation",
+      data: {
+        from: "/facility/<id>/patients",
+        to: "/login",
+      },
+    },
+  ]);
+});

@@ -14,7 +14,11 @@ export function scrubUrl(url: string): string {
   return withoutQuery.replace(UUID_SEGMENT_PATTERN, "$1<id>");
 }
 
-function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
+function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
+  if (breadcrumb.category === "console") {
+    return null;
+  }
+
   if (!breadcrumb.data) {
     return breadcrumb;
   }
@@ -60,7 +64,9 @@ export function scrubSentryEvent(event: ErrorEvent): ErrorEvent {
   }
 
   if (Array.isArray(nextEvent.breadcrumbs)) {
-    nextEvent.breadcrumbs = nextEvent.breadcrumbs.map(scrubBreadcrumb);
+    nextEvent.breadcrumbs = nextEvent.breadcrumbs
+      .map(scrubBreadcrumb)
+      .filter((breadcrumb): breadcrumb is Breadcrumb => breadcrumb !== null);
   }
 
   return nextEvent;
