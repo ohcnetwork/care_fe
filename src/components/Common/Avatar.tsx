@@ -45,12 +45,14 @@ function Avatar({
   colors: propColors,
   name,
   imageUrl,
+  lazyImage = false,
   className,
   ...props
 }: React.ComponentProps<typeof AvatarRoot> & {
   colors?: [string, string];
   name: string;
   imageUrl?: string;
+  lazyImage?: boolean;
   className?: string;
 }) {
   const [hasImageError, setHasImageError] = React.useState(false);
@@ -61,6 +63,7 @@ function Avatar({
     propColors ||
     (avatarText ? getColorPair(avatarText) : getColorPair("user"));
 
+  const lazy = lazyImage && !!imageUrl;
   const shouldShowFallback = !imageUrl || hasImageError;
 
   return (
@@ -75,10 +78,13 @@ function Avatar({
     >
       <AvatarImage
         data-slot="avatar-image"
+        keepMounted={lazy}
+        loading={lazy ? "lazy" : undefined}
         src={imageUrl}
         alt={name}
         className={cn(
           "aspect-square size-full object-cover rounded-md",
+          lazy && "absolute inset-0 aria-hidden:invisible",
           className,
         )}
         onLoadingStatusChange={(status) => {

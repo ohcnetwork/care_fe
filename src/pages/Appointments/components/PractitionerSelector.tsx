@@ -397,6 +397,7 @@ export const PractitionerSelector = ({
                       className="flex items-center gap-2 p-2 cursor-pointer hover:bg-gray-50"
                     >
                       <Avatar
+                        lazyImage
                         imageUrl={user.profile_picture_url}
                         name={formatName(user, true)}
                         className="size-6"
@@ -474,6 +475,7 @@ export const PractitionerSelector = ({
                         className="flex items-center gap-2 p-2 cursor-pointer hover:bg-gray-50"
                       >
                         <Avatar
+                          lazyImage
                           imageUrl={user.profile_picture_url}
                           name={formatName(user, true)}
                           className="size-6"
@@ -638,6 +640,7 @@ export const PractitionerSelector = ({
                         onClick={() => !isSelected && handleUserSelect(user)}
                       >
                         <Avatar
+                          lazyImage
                           imageUrl={user.profile_picture_url}
                           name={formatName(user, true)}
                           className="size-8"
