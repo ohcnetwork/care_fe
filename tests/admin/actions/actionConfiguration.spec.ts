@@ -1,7 +1,7 @@
-import { expect, test } from "@playwright/test";
 import { deleteActionConfiguration } from "tests/helper/actionConfigurations";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

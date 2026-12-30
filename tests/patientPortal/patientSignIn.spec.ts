@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "tests/test";
 
 import { FACILITY_TIME_ZONE } from "tests/helper/appointments";
 import {

@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import {
   careTeamCard,
   careTeamMembers,
@@ -18,6 +17,7 @@ import {
 } from "tests/facility/patient/encounter/encounterLifecycle";
 import { apiRequest } from "tests/helper/roleUser";
 import { expectAndDismissToast, expectToast } from "tests/helper/ui";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

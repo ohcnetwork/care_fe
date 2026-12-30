@@ -1,4 +1,3 @@
-import { expect, type Page, test } from "@playwright/test";
 import { apiList } from "tests/helper/api";
 import {
   type ChargeItemRead,
@@ -8,6 +7,7 @@ import {
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, test } from "tests/test";
 
 import {
   getServiceRequest,
@@ -124,21 +124,12 @@ test.describe("Cancel a service request", () => {
       await test.step("The lab no longer lists it as active", async () => {
         const locationId = await locationIdByName(facilityId);
         await page.goto(
-          `/facility/${facilityId}/locations/${locationId}/service_requests`,
+          `/facility/${facilityId}/locations/${locationId}/service_requests?patient=${patientId}`,
         );
         await expect(
           page.getByRole("tab", { name: "Active", exact: true }),
         ).toHaveAttribute("aria-selected", "true");
-        // Wait for the list (or its empty state) before checking for the row.
-        await expect(
-          page
-            .getByRole("table")
-            .or(page.getByText("No service requests found"))
-            .first(),
-        ).toBeVisible();
-        await expect(
-          page.getByRole("row").filter({ hasText: patientId }),
-        ).toHaveCount(0);
+        await expect(page.getByText("No service requests found")).toBeVisible();
       });
     });
   }

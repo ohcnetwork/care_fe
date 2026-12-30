@@ -13,7 +13,7 @@ import { hasDuplicateClinicalCode } from "@/components/Questionnaire/QuestionTyp
 import query from "@/Utils/request/query";
 import { dateQueryString, formatName } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
-import { Code, isCodePresent } from "@/types/base/code/code";
+import { Code, clinicalCodeKey, isCodePresent } from "@/types/base/code/code";
 import {
   DIAGNOSIS_CLINICAL_STATUS_COLORS,
   DIAGNOSIS_SEVERITY_COLORS,
@@ -72,9 +72,10 @@ function convertToDiagnosisRequest(diagnosis: Diagnosis): DiagnosisRequest {
     onset: diagnosis.onset
       ? {
           ...diagnosis.onset,
+          // Left out when there is no date: the backend rejects "".
           onset_datetime: diagnosis.onset.onset_datetime
             ? format(new Date(diagnosis.onset.onset_datetime), "yyyy-MM-dd")
-            : "",
+            : undefined,
         }
       : undefined,
     recorded_date: diagnosis.recorded_date,
@@ -103,14 +104,10 @@ function sortByOnset(diagnoses: DiagnosisRequest[]): DiagnosisRequest[] {
 
 function checkForDuplicateDiagnosis(
   existingDiagnoses: DiagnosisRequest[],
-  newDiagnosis: Pick<DiagnosisRequest, "code"> | Code,
+  code: Code,
   t: (key: string) => string,
 ) {
-  const codeToCheck = "code" in newDiagnosis ? newDiagnosis.code : newDiagnosis;
-  const codeValue =
-    typeof codeToCheck === "string" ? codeToCheck : codeToCheck.code;
-
-  if (hasDuplicateClinicalCode(existingDiagnoses, codeValue)) {
+  if (hasDuplicateClinicalCode(existingDiagnoses, code)) {
     toast.warning(t("diagnosis_already_exist_warning"));
     return true;
   }
@@ -266,6 +263,13 @@ export function DiagnosisQuestion({
     count: diagnoses.length + 1,
   });
 
+  const handleReplaceDiagnosisCode = (index: number, code: Code) => {
+    const others = diagnoses.filter((_, i) => i !== index);
+    if (checkForDuplicateDiagnosis(others, code, t)) return false;
+    handleUpdateDiagnosis(index, { code });
+    return true;
+  };
+
   const handleAddHistoricalDiagnoses = async (
     selectedDiagnoses: DiagnosisRequest[],
   ) => {
@@ -273,9 +277,10 @@ export function DiagnosisQuestion({
     // encounters can hold the same code, and unsaved rows are keyed by it.
     const pickedCodes = new Set<string>();
     const nonDuplicateDiagnoses = selectedDiagnoses.filter((diagnosis) => {
-      if (pickedCodes.has(diagnosis.code.code)) return false;
-      pickedCodes.add(diagnosis.code.code);
-      return !checkForDuplicateDiagnosis(diagnoses, diagnosis, t);
+      const key = clinicalCodeKey(diagnosis.code);
+      if (pickedCodes.has(key)) return false;
+      pickedCodes.add(key);
+      return !checkForDuplicateDiagnosis(diagnoses, diagnosis.code, t);
     });
 
     if (nonDuplicateDiagnoses.length === 0) {
@@ -432,6 +437,7 @@ export function DiagnosisQuestion({
       onAdd={handleCodeSelect}
       onUpdate={handleUpdateDiagnosis}
       onRemove={handleRemoveDiagnosis}
+      onReplaceCode={handleReplaceDiagnosisCode}
     />
   );
 }
