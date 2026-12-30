@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
-import { questionLabel } from "@/components/QuestionnaireV2/builder/actions/labels";
+import { createQuestionLabeler } from "@/components/QuestionnaireV2/builder/actions/labels";
 
 import { Question } from "@/types/questionnaire/question";
 
@@ -41,7 +41,10 @@ export function QuestionTreeNav({
   ariaLabel,
 }: QuestionTreeNavProps) {
   const { t } = useTranslation();
-  const peers = flattenQuestions(questions).map((item) => item.question);
+  const labelFor = createQuestionLabeler(
+    flattenQuestions(questions).map((item) => item.question),
+    t,
+  );
   const items = buildQuestionTree(questions).filter(
     (item) => !hiddenIds?.has(item.question.id),
   );
@@ -82,7 +85,7 @@ export function QuestionTreeNav({
             !item.question.text && "italic text-gray-400",
           )}
         >
-          {questionLabel(item.question, t, peers)}
+          {labelFor(item.question)}
         </span>
         {rowAdornment && (
           <span

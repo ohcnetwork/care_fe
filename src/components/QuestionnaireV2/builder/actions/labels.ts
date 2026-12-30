@@ -39,18 +39,37 @@ export function operatorLabel(operator: ActionRuleOperator, t: TFunction) {
   return t(OPERATOR_LABEL_KEYS[operator]);
 }
 
+function questionTitle(question: Question, t: TFunction): string {
+  return question.text || t("untitled_question");
+}
+
 export function questionLabel(
   question: Question,
   t: TFunction,
   peers: Question[] = [],
 ): string {
-  const title = question.text || t("untitled_question");
+  const title = questionTitle(question, t);
   const duplicated = peers.some(
-    (peer) =>
-      peer.id !== question.id &&
-      (peer.text || t("untitled_question")) === title,
+    (peer) => peer.id !== question.id && questionTitle(peer, t) === title,
   );
   return duplicated ? `${title} (${question.link_id})` : title;
+}
+
+/** Index the full peer list once, before filtering hidden or unusable rows.
+ * Only different question IDs with the same localized title need a suffix. */
+export function createQuestionLabeler(peers: Question[], t: TFunction) {
+  const firstId = new Map<string, string>();
+  const duplicates = new Set<string>();
+  for (const peer of peers) {
+    const title = questionTitle(peer, t);
+    if (!firstId.has(title)) firstId.set(title, peer.id);
+    else if (firstId.get(title) !== peer.id) duplicates.add(title);
+  }
+
+  return (question: Question) => {
+    const title = questionTitle(question, t);
+    return duplicates.has(title) ? `${title} (${question.link_id})` : title;
+  };
 }
 
 /** "Patient › Age" */

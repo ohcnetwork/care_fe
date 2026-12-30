@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { questionLabel } from "@/components/QuestionnaireV2/builder/actions/labels";
+import { createQuestionLabeler } from "@/components/QuestionnaireV2/builder/actions/labels";
 import { flattenQuestions } from "@/components/QuestionnaireV2/shared/questionTree";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,7 +29,10 @@ export function StudioMobileQuestionNav({
 }: StudioMobileQuestionNavProps) {
   const { t } = useTranslation();
   const entries = flattenQuestions(questions);
-  const questionPeers = entries.map((entry) => entry.question);
+  const labelFor = createQuestionLabeler(
+    entries.map((entry) => entry.question),
+    t,
+  );
 
   if (questions.length === 0) {
     return (
@@ -60,7 +63,7 @@ export function StudioMobileQuestionNav({
           <SelectContent>
             {entries.map(({ question }) => (
               <SelectItem key={question.id} value={question.id}>
-                {questionLabel(question, t, questionPeers)}
+                {labelFor(question)}
               </SelectItem>
             ))}
           </SelectContent>

@@ -27,8 +27,8 @@ import { contextFieldInput } from "./contextFieldInput";
 import {
   ActionVariableSources,
   contextValueLabel,
+  createQuestionLabeler,
   operatorLabel,
-  questionLabel,
   unusableReasonLabel,
 } from "./labels";
 
@@ -55,7 +55,10 @@ export function ActionConditionRow({
 }: ActionConditionRowProps) {
   const { t } = useTranslation();
   const { questions, contextValues } = sources;
-  const questionPeers = questions.map((entry) => entry.question);
+  const labelFor = createQuestionLabeler(
+    questions.map((entry) => entry.question),
+    t,
+  );
   const target = questionOfRef(rule.ref, questions);
   const fieldInput = contextFieldInput(
     contextValues.find((value) => value.ref === rule.ref),
@@ -133,7 +136,7 @@ export function ActionConditionRow({
                           !!entry.unusable && entry.unusable !== "link_id"
                         }
                       >
-                        {questionLabel(entry.question, t, questionPeers)}
+                        {labelFor(entry.question)}
                         {entry.unusable && entry.unusable !== "link_id" && (
                           <span className="ml-1 text-xs text-gray-400">
                             · {unusableReasonLabel(entry.unusable, t)}

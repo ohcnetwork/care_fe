@@ -1,5 +1,14 @@
 import { Check, Lock } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
@@ -260,6 +269,40 @@ export function ConditionQuestionTable({
     });
   };
 
+  const replaceCode = (index: number, code: Code) => {
+    const condition = conditions[index];
+    if (!onReplaceCode(index, code)) return;
+    // An unsaved row is keyed by its code: keep it active. The
+    // button goes once coded, so focus moves to the next field.
+    const nextKey = condition.id ?? conditionKey({ code });
+    setActiveKey(nextKey);
+    setFocusTarget({ key: nextKey, col: "site" });
+  };
+
+  // Both question hosts close over the current list. Keep one set of event
+  // handlers for all rows, forwarding edits to the latest committed render.
+  const latest = useRef({ onUpdate, remove, replaceCode });
+  useLayoutEffect(() => {
+    latest.current = { onUpdate, remove, replaceCode };
+  });
+  const actions = useMemo(
+    () => ({
+      activate: setActiveKey,
+      update: (index: number, updates: ConditionUpdate) =>
+        latest.current.onUpdate(index, updates),
+      remove: (index: number) => latest.current.remove(index),
+      replaceCode: (index: number, code: Code) =>
+        latest.current.replaceCode(index, code),
+    }),
+    [],
+  );
+
+  // Refresh onset labels and date bounds if the tab crosses midnight or changes zones.
+  const dateContext = [
+    dateQueryString(new Date()),
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+  ].join("/");
+
   return (
     <div
       ref={gridRef}
@@ -361,18 +404,9 @@ export function ConditionQuestionTable({
               condition={condition}
               disabled={rowDisabled(index)}
               active={activeKey === key}
-              onActivate={() => setActiveKey(key)}
-              onUpdate={(updates) => onUpdate(index, updates)}
-              onRemove={() => remove(index)}
+              actions={actions}
               assigned={isAssigned(condition)}
-              onReplaceCode={(code) => {
-                if (!onReplaceCode(index, code)) return;
-                // An unsaved row is keyed by its code: keep it active. The
-                // button goes once coded, so focus moves to the next field.
-                const nextKey = condition.id ?? conditionKey({ code });
-                setActiveKey(nextKey);
-                setFocusTarget({ key: nextKey, col: "site" });
-              }}
+              dateContext={dateContext}
             />
           );
         })}
@@ -399,17 +433,14 @@ function StackedLabel({ id, children }: { id?: string; children: string }) {
 const cellClassName =
   "border-r align-top @max-4xl:block @max-4xl:border-r-0 @max-4xl:p-0";
 
-function ConditionTableRow({
+const ConditionTableRow = memo(function ConditionTableRow({
   kind,
   rowKey,
   number,
   condition,
   disabled,
   active,
-  onActivate,
-  onUpdate,
-  onRemove,
-  onReplaceCode,
+  actions,
   assigned,
 }: {
   kind: ConditionKind;
@@ -419,13 +450,18 @@ function ConditionTableRow({
   disabled: boolean;
   /** The row being worked on: tinted, outlined, its note a field. */
   active: boolean;
-  onActivate: () => void;
-  onUpdate: (updates: ConditionUpdate) => void;
-  onRemove: () => void;
-  onReplaceCode: (code: Code) => void;
+  dateContext: string;
+  actions: {
+    activate: (key: string) => void;
+    update: ConditionQuestionTableProps["onUpdate"];
+    remove: ConditionQuestionTableProps["onRemove"];
+    replaceCode: (index: number, code: Code) => void;
+  };
   assigned: boolean;
 }) {
   const { t } = useTranslation();
+  const index = number - 1;
+  const onUpdate = (updates: ConditionUpdate) => actions.update(index, updates);
   const formatDate = useDateLabel();
   const id = useId();
   // Controlled, so Tab in the open picker can close it (see below).
@@ -482,7 +518,7 @@ function ConditionTableRow({
           <AssignCodeButton
             system={CONDITION_KINDS[kind].system}
             code={condition.code}
-            onSelect={onReplaceCode}
+            onSelect={(code) => actions.replaceCode(index, code)}
             disabled={
               disabled || condition.verification_status === "entered_in_error"
             }
@@ -717,7 +753,7 @@ function ConditionTableRow({
             onMarkInError={() =>
               onUpdate({ verification_status: "entered_in_error" })
             }
-            onRemove={onRemove}
+            onRemove={() => actions.remove(index)}
           />
         </TableCell>
       </TableRow>
@@ -734,7 +770,7 @@ function ConditionTableRow({
               note={condition.note}
               active={active}
               disabled={disabled}
-              onActivate={onActivate}
+              onActivate={() => actions.activate(rowKey)}
               onChange={(note) => onUpdate({ note })}
             />
           </TableCell>
@@ -742,7 +778,7 @@ function ConditionTableRow({
       )}
     </TableBody>
   );
-}
+});
 
 /** The active row's note is a field; other rows show it as "Note: …" text,
  *  which opens the field with the caret at the end. */
