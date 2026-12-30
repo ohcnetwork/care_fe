@@ -20,6 +20,52 @@ function ExpandableText({
   );
 }
 
+// Write, measure, then restore as a group. Alternating style writes and
+// reads per description forces the whole table to lay out for every row.
+function checkOverflow(contents: HTMLDivElement[]) {
+  const clamps = contents.map((content) => {
+    const clamp = content.style.getPropertyValue("-webkit-line-clamp");
+    content.style.setProperty("-webkit-line-clamp", "unset");
+    content.style.setProperty("height", "calc(var(--spacing) * 6)");
+    return clamp;
+  });
+
+  const overflow = contents.map(
+    (content) => content.scrollHeight > content.offsetHeight,
+  );
+
+  contents.forEach((content, index) => {
+    content.style.setProperty("-webkit-line-clamp", clamps[index]);
+    content.style.setProperty("height", "auto");
+    content.dataset.overflow = String(overflow[index]);
+  });
+}
+
+const pending = new Set<HTMLDivElement>();
+let overflowObserver: ResizeObserver | undefined;
+
+function observeOverflow(content: HTMLDivElement) {
+  overflowObserver ??= new ResizeObserver((entries) => {
+    checkOverflow(entries.map(({ target }) => target as HTMLDivElement));
+  });
+
+  // Establish initial button visibility before ResizeObserver starts
+  // delivering changes, since the button can change the available width.
+  if (!pending.size) {
+    queueMicrotask(() => {
+      checkOverflow([...pending]);
+      pending.clear();
+    });
+  }
+  pending.add(content);
+  overflowObserver.observe(content);
+
+  return () => {
+    pending.delete(content);
+    overflowObserver?.unobserve(content);
+  };
+}
+
 function ExpandableTextContent({
   children,
   className,
@@ -29,30 +75,7 @@ function ExpandableTextContent({
 
   useEffect(() => {
     const content = contentRef.current;
-    if (!content) return;
-
-    const checkOverflow = () => {
-      // Temporarily remove line-clamp to check actual content height
-      const existing = content.style.getPropertyValue("-webkit-line-clamp");
-      content.style.setProperty("-webkit-line-clamp", "unset");
-      content.style.setProperty("height", "calc(var(--spacing) * 6)");
-
-      const hasOverflow = content.scrollHeight > content.offsetHeight;
-
-      // Reset the line-clamp and height
-      content.style.setProperty("-webkit-line-clamp", existing);
-      content.style.setProperty("height", "auto");
-
-      content.dataset.overflow = hasOverflow ? "true" : "false";
-    };
-
-    checkOverflow();
-
-    // Check on resize
-    const observer = new ResizeObserver(checkOverflow);
-    observer.observe(content);
-
-    return () => observer.disconnect();
+    if (content) return observeOverflow(content);
   }, []);
 
   return (
