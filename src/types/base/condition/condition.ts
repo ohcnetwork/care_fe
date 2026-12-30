@@ -4,6 +4,7 @@ import { GENDER_TYPES, GENDERS } from "@/common/constants";
 import { QualifiedRange } from "@/types/base/qualifiedRange/qualifiedRange";
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
+import { t } from "i18next";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
@@ -85,7 +86,9 @@ export const conditionSchema = z.discriminatedUnion("_conditionType", [
     metric: z.literal("patient_age"),
     operation: z.literal(ConditionOperation.equality),
     value: z.object({
-      value: z.number().min(0, "Value must be >= 0"),
+      value: z
+        .number()
+        .min(0, { error: () => t("value_must_be_non_negative") }),
       value_type: z.enum(CONDITION_AGE_VALUE_TYPES),
     }),
     _conditionType: z.literal("patient_age_equality"),
@@ -95,12 +98,16 @@ export const conditionSchema = z.discriminatedUnion("_conditionType", [
     operation: z.literal(ConditionOperation.in_range),
     value: z
       .object({
-        min: z.number().min(0, "Min value must be >= 0"),
-        max: z.number().min(0, "Max value must be >= 0"),
+        min: z
+          .number()
+          .min(0, { error: () => t("min_value_must_be_non_negative") }),
+        max: z
+          .number()
+          .min(0, { error: () => t("max_value_must_be_non_negative") }),
         value_type: z.enum(CONDITION_AGE_VALUE_TYPES),
       })
       .refine((data) => data.min <= data.max, {
-        message: "Min value must be <= max value",
+        error: () => t("min_less_max_error"),
         path: ["max"],
       }),
     _conditionType: z.literal("patient_age_in_range"),
@@ -115,7 +122,10 @@ export const conditionSchema = z.discriminatedUnion("_conditionType", [
     metric: z.literal("encounter_tag"),
     operation: z.literal(ConditionOperation.has_tag),
     value: z.object({
-      value: z.string().trim().min(1, "Tags are required"),
+      value: z
+        .string()
+        .trim()
+        .min(1, { error: () => t("tags_required") }),
       value_type: z.enum([TagResource.ENCOUNTER, TagResource.PATIENT]),
     }),
     _conditionType: z.literal("encounter_tag_has_tag"),
@@ -124,7 +134,10 @@ export const conditionSchema = z.discriminatedUnion("_conditionType", [
     metric: z.literal("patient_tag"),
     operation: z.literal(ConditionOperation.has_tag),
     value: z.object({
-      value: z.string().trim().min(1, "Tags are required"),
+      value: z
+        .string()
+        .trim()
+        .min(1, { error: () => t("tags_required") }),
       value_type: z.enum([TagResource.PATIENT]),
     }),
     _conditionType: z.literal("patient_tag_has_tag"),

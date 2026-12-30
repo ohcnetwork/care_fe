@@ -39,20 +39,6 @@ import tokenSubQueueApi from "@/types/tokens/tokenSubQueue/tokenSubQueueApi";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 
-const createSubQueueFormSchema = z.object({
-  name: z.string().trim().min(1, "Service point name is required"),
-  status: z.enum(TokenSubQueueStatus),
-});
-
-const editSubQueueFormSchema = z.object({
-  name: z.string().trim().min(1, "Service point name is required"),
-  status: z.enum(TokenSubQueueStatus),
-});
-
-type CreateSubQueueFormData = z.infer<typeof createSubQueueFormSchema>;
-type EditSubQueueFormData = z.infer<typeof editSubQueueFormSchema>;
-type SubQueueFormData = CreateSubQueueFormData | EditSubQueueFormData;
-
 interface SubQueueFormSheetProps {
   facilityId: string;
   resourceType: SchedulableResourceType;
@@ -71,6 +57,21 @@ export default function SubQueueFormSheet({
   onSuccess,
 }: SubQueueFormSheetProps) {
   const { t } = useTranslation();
+
+  const createSubQueueFormSchema = z.object({
+    name: z.string().trim().min(1, t("service_point_name_required")),
+    status: z.enum(TokenSubQueueStatus),
+  });
+
+  const editSubQueueFormSchema = z.object({
+    name: z.string().trim().min(1, t("service_point_name_required")),
+    status: z.enum(TokenSubQueueStatus),
+  });
+
+  type CreateSubQueueFormData = z.infer<typeof createSubQueueFormSchema>;
+  type EditSubQueueFormData = z.infer<typeof editSubQueueFormSchema>;
+  type SubQueueFormData = CreateSubQueueFormData | EditSubQueueFormData;
+
   const [isOpen, setIsOpen] = useState(false);
   const queryClient = useQueryClient();
 

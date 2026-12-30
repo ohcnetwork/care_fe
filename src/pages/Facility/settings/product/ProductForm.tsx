@@ -67,20 +67,6 @@ import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { goBack } from "@/Utils/utils";
 
-const formSchema = z.object({
-  status: z.enum(ProductStatusOptions),
-  product_knowledge: z.string().min(1, "Product Knowledge is required"),
-  charge_item_definition: z.string().optional(),
-  batch: z
-    .object({
-      lot_number: z.string().optional(),
-    })
-    .required(),
-  expiration_date: z.date(),
-  standard_pack_size: z.number().min(0).optional(),
-  purchase_price: zodDecimal({ min: 0 }).optional().nullable(),
-});
-
 export default function ProductForm({
   facilityId,
   productId,
@@ -176,6 +162,21 @@ export function ProductFormContent({
   }>;
 }) {
   const { t } = useTranslation();
+
+  const formSchema = z.object({
+    status: z.enum(ProductStatusOptions),
+    product_knowledge: z.string().min(1, t("product_knowledge_required")),
+    charge_item_definition: z.string().optional(),
+    batch: z
+      .object({
+        lot_number: z.string().optional(),
+      })
+      .required(),
+    expiration_date: z.date(),
+    standard_pack_size: z.number().min(0).optional(),
+    purchase_price: zodDecimal({ min: 0 }).optional().nullable(),
+  });
+
   const queryClient = useQueryClient();
   const isEditMode = Boolean(productId);
   const [createCidOpen, setCreateCidOpen] = useState(false);

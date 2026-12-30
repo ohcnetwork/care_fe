@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -46,11 +46,6 @@ import deliveryOrderApi from "@/types/inventory/deliveryOrder/deliveryOrderApi";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import mutate from "@/Utils/request/mutate";
 
-const medicationReturnSchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
-  note: z.string().optional(),
-});
-
 interface CreateMedicationReturnSheetProps {
   facilityId: string;
   locationId: string;
@@ -63,6 +58,16 @@ export function CreateMedicationReturnSheet({
   trigger,
 }: CreateMedicationReturnSheetProps) {
   const { t } = useTranslation();
+
+  const medicationReturnSchema = useMemo(
+    () =>
+      z.object({
+        name: z.string().trim().min(1, t("name_is_required")),
+        note: z.string().optional(),
+      }),
+    [t],
+  );
+
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<

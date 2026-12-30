@@ -38,21 +38,6 @@ import query from "@/Utils/request/query";
 import { dateQueryString } from "@/Utils/utils";
 import dayjs from "dayjs";
 
-const createQueueFormSchema = z.object({
-  name: z.string().trim().min(1, "Queue name is required"),
-  date: z.date({
-    error: "Date is required",
-  }),
-});
-
-const editQueueFormSchema = z.object({
-  name: z.string().trim().min(1, "Queue name is required"),
-});
-
-type CreateQueueFormData = z.infer<typeof createQueueFormSchema>;
-type EditQueueFormData = z.infer<typeof editQueueFormSchema>;
-type QueueFormData = CreateQueueFormData | EditQueueFormData;
-
 interface QueueFormSheetProps {
   facilityId: string;
   resourceType: SchedulableResourceType;
@@ -77,6 +62,22 @@ export default function QueueFormSheet({
   onOpenChange,
 }: QueueFormSheetProps) {
   const { t } = useTranslation();
+
+  const createQueueFormSchema = z.object({
+    name: z.string().trim().min(1, t("queue_name_required")),
+    date: z.date({
+      error: t("date_is_required"),
+    }),
+  });
+
+  const editQueueFormSchema = z.object({
+    name: z.string().trim().min(1, t("queue_name_required")),
+  });
+
+  type CreateQueueFormData = z.infer<typeof createQueueFormSchema>;
+  type EditQueueFormData = z.infer<typeof editQueueFormSchema>;
+  type QueueFormData = CreateQueueFormData | EditQueueFormData;
+
   const [internalOpen, setInternalOpen] = useState(false);
   const isOpen = open ?? internalOpen;
   const setIsOpen = onOpenChange ?? setInternalOpen;

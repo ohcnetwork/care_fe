@@ -24,8 +24,6 @@ test.use({ storageState: "tests/.auth/user.json" });
 
 // Create a healthcare service
 // (flows/facility/healthcare-service/create-healthcare-service.mdx).
-// "Name is required" and "At least one location is required" are hard-coded
-// English zod messages (HealthcareServiceForm.tsx), not en.json strings.
 
 test.describe("Healthcare Service Create", () => {
   let facilityId: string;
