@@ -105,6 +105,31 @@ const manifest = {
 
 A child id in parentheses is the parent id plus that suffix: `.invoices` under `facility.billing` is `facility.billing.invoices`. Paths are relative to `src/components/ui/sidebar/`.
 
+## Adding links to the sidebar footer
+
+A plugin adds links above the user menu with `customNavItems`:
+
+```tsx
+const manifest = {
+  plugin: "care_example_fe",
+  customNavItems: [
+    { name: "Documentation", url: "https://docs.example.org" },
+    {
+      name: "Licenses",
+      url: "/licenses",
+      placement: ["facility", "admin"],
+      icon: <Scale />,
+    },
+  ],
+};
+```
+
+- `url` is an app path (`/…`) or an absolute `http(s)` URL. A link with any other URL is not shown.
+- `openInNewTab` defaults to `true` for an `http(s)` URL and to `false` for an app path.
+- `placement` lists the sidebars that show the link: `facility` (which includes facility settings), `organization`, `location`, `service`, `admin`, `patient`, or `all` (the default).
+- `name` is translated if it is an i18n key. `icon` is optional.
+- A deployment adds the same links, without `icon`, with `REACT_CUSTOM_NAV_LINKS` (see `.example.env`). These links are not `NavMain` items, so `hiddenNavItems` does not hide them.
+
 ## Encounter workspace widgets
 
 Core widgets reuse the same components as the standard encounter Overview. A

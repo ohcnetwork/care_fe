@@ -340,6 +340,7 @@ const careConfig = {
    * Placeholders like {facilityId}, {userId} will be replaced at runtime
    */
   customShortcuts: parseJson(env.REACT_CUSTOM_SHORTCUTS) ?? [],
+  customNavLinks: parseJson(env.REACT_CUSTOM_NAV_LINKS) ?? [],
   /**
    * System identifier for patient phone number configuration
    */
