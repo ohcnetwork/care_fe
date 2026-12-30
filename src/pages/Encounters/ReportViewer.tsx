@@ -45,6 +45,7 @@ import reportApi from "@/types/emr/report/reportApi";
 import { TemplateBaseRead } from "@/types/emr/template/template";
 import templateApi from "@/types/emr/template/templateApi";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
+import { readPrintBlob } from "@/Utils/printBlob";
 import mutate from "@/Utils/request/mutate";
 import query, { callApi } from "@/Utils/request/query";
 import { formatDateTime, relativeTime } from "@/Utils/utils";
@@ -384,16 +385,7 @@ export default function ReportViewer({
 
     try {
       const response = await fetch(pdfUrl);
-      const bytes = await response.arrayBuffer();
-      // Never trust the storage Content-Type. Like pdf.js, accept the PDF
-      // header in the first 1024 bytes; anything else (HTML-format reports)
-      // is printed in a sandbox without allow-scripts, so it stays inert.
-      const isPdf = new TextDecoder("latin1")
-        .decode(bytes.slice(0, 1024))
-        .includes("%PDF-");
-      const blob = new Blob([bytes], {
-        type: isPdf ? "application/pdf" : "text/html;charset=utf-8",
-      });
+      const { blob, isPdf } = await readPrintBlob(response);
       const blobUrl = window.URL.createObjectURL(blob);
       const iframe = document.createElement("iframe");
       if (!isPdf) {
