@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Building2, Check, ChevronRight, Star } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
@@ -87,6 +87,7 @@ export function AdmissionCareTeamPicker({
   // The department opened from the results; without one, all staff.
   const [department, setDepartment] = useState<FacilityOrganizationRead>();
   const searchRef = useRef<HTMLInputElement>(null);
+  const staffListRef = useRef<HTMLDivElement>(null);
 
   // Removing the focused element makes Base UI focus the popup, so render
   // the next step now and focus its search box before that happens.
@@ -157,12 +158,19 @@ export function AdmissionCareTeamPicker({
       : departments;
 
   const isMember = (user: UserReadMinimal) => memberIds.includes(user.id);
-  // Staff wait for departments and members go last, so the highlighted row stays in view.
-  const staff = departmentSearchQuery.isLoading
-    ? []
-    : [...(staffResults ?? [])].sort(
-        (a, b) => Number(isMember(a)) - Number(isMember(b)),
-      );
+  // Members can't be picked, so list them last to keep the highlighted row in view.
+  const staff = [...(staffResults ?? [])].sort(
+    (a, b) => Number(isMember(a)) - Number(isMember(b)),
+  );
+
+  // Departments load above the staff and can push the highlighted row out of view.
+  const departmentCount = departmentSearchQuery.data?.results.length ?? 0;
+  useEffect(() => {
+    if (!departmentCount) return;
+    staffListRef.current
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [departmentCount]);
 
   const { searchQuery: roleQuery, valuesetId } = useValueSetSearchResults({
     system: ROLE_SYSTEM,
@@ -254,7 +262,7 @@ export function AdmissionCareTeamPicker({
         }
         autoFocus
       />
-      <CommandList className="max-h-72">
+      <CommandList ref={staffListRef} className="max-h-72">
         <CommandEmpty>
           {staffQuery.isFetching || departmentSearchQuery.isFetching
             ? t("searching")

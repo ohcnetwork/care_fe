@@ -219,16 +219,18 @@ test.describe("Manage care team for an encounter", () => {
     });
   });
 
-  test("The first row stays highlighted when departments load late", async ({
+  test("The highlighted person stays in view when departments load late", async ({
     page,
   }) => {
-    const staffLoaded = page.waitForResponse(/\/users\/\?.*search_text=care/);
+    let showDepartments = () => {};
+    const held = new Promise<void>((resolve) => {
+      showDepartments = resolve;
+    });
     await page.route(/\/organizations\/\?.*name=care/, async (route) => {
       const response = await route.fetch({
         url: route.request().url().replace("name=care", "name="),
       });
-      await staffLoaded;
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await held;
       await route.fulfill({ response });
     });
 
@@ -237,12 +239,16 @@ test.describe("Manage care team for an encounter", () => {
       .getByRole("button", { name: "Add Member" })
       .click();
     await page.getByPlaceholder("Search staff or departments").fill("care");
-    const firstDepartment = page
-      .getByRole("group", { name: "Departments" })
-      .getByRole("option")
-      .first();
-    await expect(firstDepartment).toHaveAttribute("aria-selected", "true");
-    await expect(firstDepartment).toBeInViewport();
+    const highlighted = page
+      .getByRole("group", { name: "Staff" })
+      .getByRole("option", { selected: true });
+    await expect(highlighted).toBeInViewport();
+
+    showDepartments();
+    await expect(
+      page.getByRole("group", { name: "Departments" }).getByRole("option"),
+    ).toHaveCount(5);
+    await expect(highlighted).toBeInViewport({ ratio: 0.9 });
   });
 
   test("Closing before picking a role does not add the member", async ({
