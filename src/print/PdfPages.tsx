@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useInView } from "react-intersection-observer";
 import { Document, Page } from "react-pdf";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,6 +12,40 @@ import "react-pdf/dist/Page/TextLayer.css";
 import "@/lib/pdfWorker";
 
 const MAX_PAGE_WIDTH = 900;
+
+function PreviewPage({
+  pageNumber,
+  width,
+  shortDocument,
+}: {
+  pageNumber: number;
+  width: number;
+  shortDocument: boolean;
+}) {
+  const { ref, inView } = useInView({
+    rootMargin: "1200px 0px",
+    skip: shortDocument,
+    initialInView: pageNumber === 1,
+    fallbackInView: true,
+  });
+
+  return (
+    <div ref={ref} className="mx-auto" style={{ width }}>
+      <Page
+        pageNumber={pageNumber}
+        width={width}
+        renderAnnotationLayer={false}
+        // Keep the text layer and accessibility tree on every page. Only
+        // nearby pages need full-size bitmaps. Printing uses the original PDF.
+        devicePixelRatio={shortDocument || inView ? undefined : 0.1}
+        loading={
+          <Skeleton className="mx-auto mb-6 aspect-210/297 w-full rounded-md" />
+        }
+        className="mb-6 overflow-hidden rounded-sm bg-white shadow-xl"
+      />
+    </div>
+  );
+}
 
 export default function PdfPages({ url }: { url: string }) {
   const { t } = useTranslation();
@@ -43,15 +78,11 @@ export default function PdfPages({ url }: { url: string }) {
       >
         {width !== undefined &&
           Array.from({ length: pageCount }, (_, i) => (
-            <Page
+            <PreviewPage
               key={i}
               pageNumber={i + 1}
               width={Math.min(width, MAX_PAGE_WIDTH)}
-              renderAnnotationLayer={false}
-              loading={
-                <Skeleton className="mx-auto mb-6 aspect-210/297 w-full rounded-md" />
-              }
-              className="mx-auto mb-6 w-fit overflow-hidden rounded-sm bg-white shadow-xl"
+              shortDocument={pageCount <= 3}
             />
           ))}
       </Document>
