@@ -25,7 +25,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   SidebarMenu,
-  SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -33,6 +32,8 @@ import { useAppSidebar } from "@/components/ui/sidebar/app-sidebar-provider";
 import { NavigationLink } from "@/components/ui/sidebar/nav-main";
 
 import { SidebarUserAvatar } from "@/components/ui/sidebar/sidebar-user-avatar";
+
+import { SidebarNavButton } from "@/components/Common/SidebarNavButton";
 
 import { useAppVersion } from "@/hooks/useAppVersion";
 import useAuthUser, { useAuthContext } from "@/hooks/useAuthUser";
@@ -69,7 +70,7 @@ export function FacilityNavUser({
       <SidebarMenuItem>
         <DropdownMenu onOpenChange={handleMenuOpenChange}>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton
+            <SidebarNavButton
               size="lg"
               className="bg-strong-background/50 border pl-2 border-strong-border data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
               tooltip={formatName(user)}
@@ -92,7 +93,7 @@ export function FacilityNavUser({
                   <ChevronsUpDown className="ml-auto size-4 opacity-60" />
                 </>
               )}
-            </SidebarMenuButton>
+            </SidebarNavButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
             className="w-(--anchor-width) min-w-56 rounded-lg"
@@ -190,7 +191,7 @@ export function PatientNavUser() {
       <SidebarMenuItem>
         <DropdownMenu onOpenChange={handleMenuOpenChange}>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton
+            <SidebarNavButton
               size="lg"
               className="bg-strong-background/60 shadow-sm data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
               tooltip={patient?.name || phoneNumber}
@@ -217,7 +218,7 @@ export function PatientNavUser() {
                   <SidebarUserAvatar name={patient?.name || phoneNumber} />
                 </div>
               )}
-            </SidebarMenuButton>
+            </SidebarNavButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
             className="w-(--anchor-width) min-w-56 rounded-lg"

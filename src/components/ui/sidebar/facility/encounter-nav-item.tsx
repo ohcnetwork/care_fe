@@ -14,15 +14,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from "@/components/ui/sidebar";
+import { SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { useAppSidebar } from "@/components/ui/sidebar/app-sidebar-provider";
 import { FacilitySidebarIcon } from "@/components/ui/sidebar/facility/facility-sidebar-icon";
 import { NavLink } from "@/components/ui/sidebar/nav-main";
 import { isNavigationActive } from "@/components/ui/sidebar/nav-utils";
+
+import { SidebarNavButton } from "@/components/Common/SidebarNavButton";
 
 import {
   ENCOUNTER_LIST_CLASSES,
@@ -79,7 +77,7 @@ export function EncounterNavItem({ facilityId }: { facilityId: string }) {
 
   return (
     <SidebarMenuItem className="flex items-center gap-1">
-      <SidebarMenuButton
+      <SidebarNavButton
         asChild
         tooltip={listName(current)}
         isActive={!!viewing}
@@ -93,7 +91,7 @@ export function EncounterNavItem({ facilityId }: { facilityId: string }) {
           <FacilitySidebarIcon name="encounters" />
           <span title={listName(current)}>{listName(current)}</span>
         </NavLink>
-      </SidebarMenuButton>
+      </SidebarNavButton>
       {ENCOUNTER_LIST_CLASSES.length > 1 && (
         <DropdownMenu
           onOpenChange={(open) => {
