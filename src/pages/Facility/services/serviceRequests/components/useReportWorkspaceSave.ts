@@ -85,7 +85,8 @@ export function useReportWorkspaceSave({
       });
       const state = client.getQueryState<DiagnosticReportRead>(queryKey);
       if (
-        state?.status === "success" &&
+        state?.data &&
+        state.status === "success" &&
         !state.isInvalidated &&
         state.fetchStatus === "idle"
       ) {
