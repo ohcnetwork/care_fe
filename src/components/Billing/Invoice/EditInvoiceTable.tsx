@@ -786,6 +786,9 @@ export function EditInvoiceTable({
                                               <FormControl>
                                                 <MonetaryAmountInput
                                                   hideCurrency={true}
+                                                  preservePrecision={
+                                                    isPercentage
+                                                  }
                                                   value={value}
                                                   onChange={(e) => {
                                                     const newValue =

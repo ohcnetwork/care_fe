@@ -34,11 +34,25 @@ test.describe("Edit Charge Item Tax Components", () => {
           data.results = data.results.map(
             (item: {
               id?: string;
+              unit_price_components?: Array<Record<string, unknown>>;
               charge_item_definition?: Record<string, unknown>;
             }) =>
               item.id === chargeItem.id
                 ? {
                     ...item,
+                    unit_price_components: [
+                      ...(item.unit_price_components ?? []),
+                      {
+                        monetary_component_type: "discount",
+                        code: {
+                          code: "STAFF",
+                          system: "discount",
+                          display: "Staff Discount",
+                        },
+                        factor: "0.125",
+                        conditions: [],
+                      },
+                    ],
                     charge_item_definition: {
                       ...(item.charge_item_definition ?? {}),
                       id: "cid-tax-test",
@@ -129,6 +143,17 @@ test.describe("Edit Charge Item Tax Components", () => {
             value: "male",
           }),
         ],
+      }),
+    );
+    expect(updatedItem?.unit_price_components).toContainEqual(
+      expect.objectContaining({
+        monetary_component_type: "discount",
+        code: {
+          code: "STAFF",
+          system: "discount",
+          display: "Staff Discount",
+        },
+        factor: "0.125",
       }),
     );
 
