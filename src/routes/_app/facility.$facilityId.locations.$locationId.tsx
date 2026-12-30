@@ -1,3 +1,5 @@
+import { InventorySyncStatus } from "@/pages/Facility/services/inventory/sync/InventorySyncStatus";
+import useInventoryStatus from "@/pages/Facility/services/inventory/sync/useInventoryStatus";
 import {
   createFileRoute,
   Navigate,
@@ -65,6 +67,10 @@ function RouteComponent() {
   const isExternal = path.startsWith("/inventory/external");
   const needsLocation = isExternal || needsInventory(path);
   const usage = location?.inventory_usage ?? "none";
+  const sync = useInventoryStatus(locationId, {
+    enabled: isExternal && usage === "store",
+  });
+  const managedExternal = isExternal && usage === "store" && !!sync.data;
   const blocked = !location
     ? null
     : isExternal && usage !== "store"
@@ -74,12 +80,31 @@ function RouteComponent() {
         : null;
 
   useEffect(() => {
+    if (managedExternal) {
+      toast.info(t("odoo_managed_store"), { id: "odoo_managed_store" });
+      return;
+    }
     if (!blocked) return;
     const [title, description] = UNAVAILABLE[blocked];
     toast.info(t(title), { id: title, description: t(description) });
-  }, [blocked, t]);
+  }, [blocked, managedExternal, t]);
 
   if (needsLocation && isLoading) return <Loading />;
+  if (isExternal && usage === "store") {
+    if (sync.isPending) return <Loading />;
+    if (sync.isError)
+      return (
+        <InventorySyncStatus facilityId={facilityId} locationId={locationId} />
+      );
+    if (managedExternal)
+      return (
+        <Navigate
+          to="/facility/$facilityId/locations/$locationId/inventory/summary"
+          params={{ facilityId, locationId }}
+          replace
+        />
+      );
+  }
 
   // Switching location keeps the page, so this is often a location without
   // it; land on the location's overview instead
@@ -95,6 +120,14 @@ function RouteComponent() {
 
   return (
     <div>
+      {usage === "store" &&
+        (path.startsWith("/inventory/") || needsInventory(path)) &&
+        !/\/print\/?$/.test(path) && (
+          <InventorySyncStatus
+            facilityId={facilityId}
+            locationId={locationId}
+          />
+        )}
       <Outlet />
     </div>
   );

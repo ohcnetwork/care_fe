@@ -26,7 +26,11 @@ import useFilters from "@/hooks/useFilters";
 import { inventoryListSearch } from "@/lib/router/search/inventory";
 
 import { isLessThan, round } from "@/Utils/decimal";
-import { getExpiryBadgeVariant, getExpiryStatus } from "@/Utils/inventory";
+import {
+  formatLotExpiry,
+  getExpiryBadgeVariant,
+  getExpiryStatus,
+} from "@/Utils/inventory";
 import query from "@/Utils/request/query";
 import { dateQueryString, parseValidISO } from "@/Utils/utils";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
@@ -248,11 +252,7 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
                   <TableCell>
                     {inventory.product.expiration_date ? (
                       <div className="flex items-center gap-2">
-                        <span>
-                          {new Date(
-                            inventory.product.expiration_date,
-                          ).toLocaleDateString()}
-                        </span>
+                        <span>{formatLotExpiry(inventory)}</span>
                         <ExpiryStatusBadge
                           expirationDate={inventory.product.expiration_date}
                         />

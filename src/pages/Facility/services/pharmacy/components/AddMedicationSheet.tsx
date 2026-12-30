@@ -1,3 +1,5 @@
+import { needsPrescription } from "@/pages/Facility/services/inventory/sync/policy";
+import useInventoryStatus from "@/pages/Facility/services/inventory/sync/useInventoryStatus";
 import { RefreshCcwIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -90,6 +92,7 @@ export function AddMedicationSheet({
 }: Props) {
   const { t } = useTranslation();
 
+  const sync = useInventoryStatus(locationId);
   const [open, setOpen] = useState(false);
   const [productKnowledge, setProductKnowledge] = useState<
     ProductKnowledgeBase | undefined
@@ -120,6 +123,10 @@ export function AddMedicationSheet({
 
   const handleSelectMedication = (pk: ProductKnowledgeBase | undefined) => {
     if (!pk) return;
+    if (needsPrescription(sync.data, pk)) {
+      toast.error(t("odoo_prescription_required"));
+      return;
+    }
     setProductKnowledge(pk);
     setInstruction({
       ...EMPTY_INSTRUCTION,
@@ -161,7 +168,11 @@ export function AddMedicationSheet({
   const areLotsValid = lots.length > 0 && lots.every(isLotValid);
 
   const handleSave = async () => {
-    if (!productKnowledge) return;
+    if (!productKnowledge || sync.isPending || sync.isError) return;
+    if (needsPrescription(sync.data, productKnowledge)) {
+      toast.error(t("odoo_prescription_required"));
+      return;
+    }
     if (!isDoseValid || !isFrequencyValid || !areLotsValid) return;
 
     try {
@@ -208,12 +219,18 @@ export function AddMedicationSheet({
       {/* Inline "add row" placeholder */}
       <div className="rounded-md border-t border-dashed border-gray-300 -mx-2 pt-4 px-2 transition-colors">
         <ProductKnowledgeSelect
+          disabled={sync.isPending || sync.isError}
           value={undefined}
           onChange={handleSelectMedication}
           placeholder={t("add_medication")}
           className="w-full"
           hideClearButton
         />
+        {sync.data?.require_prescription && (
+          <p className="mt-2 text-sm text-gray-600">
+            {t("odoo_prescription_hint")}
+          </p>
+        )}
       </div>
 
       <Sheet open={open} onOpenChange={setOpen}>

@@ -425,7 +425,7 @@ export function SupplyDeliveryTable({
               </TableCell>
               {extensionValuesAfter(delivery, "batch")}
               <TableCell>
-                {expiry ? formatDate(parseISO(expiry), "dd/MM/yyyy") : "-"}
+                {expiry ? formatDate(parseISO(expiry), "dd MMM yyyy") : "-"}
               </TableCell>
               {extensionValuesAfter(delivery, "expiry")}
               <TableCell>

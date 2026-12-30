@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { formatDate } from "date-fns";
 import { ChevronDownIcon, SearchIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,6 +22,7 @@ import inventoryApi from "@/types/inventory/product/inventoryApi";
 import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";
 import { isPositive, round } from "@/Utils/decimal";
 import {
+  formatLotExpiry,
   getExpiryBadgeVariant,
   isProductRestrictedFromDispensing,
 } from "@/Utils/inventory";
@@ -225,10 +225,7 @@ export default function StockLotSelector({
                             className="border-none rounded-sm text-xs px-1 py-0"
                           >
                             {t("expiry_short")}:{" "}
-                            {formatDate(
-                              selectedInventory.product.expiration_date,
-                              "MM/yyyy",
-                            )}
+                            {formatLotExpiry(selectedInventory)}
                           </Badge>
                         </div>
                       )}
@@ -330,10 +327,7 @@ export default function StockLotSelector({
                             inv.product.expiration_date,
                           )}
                         >
-                          {t("expiry")}:{" "}
-                          {inv.product.expiration_date
-                            ? formatDate(inv.product.expiration_date, "MM/yyyy")
-                            : "-"}
+                          {t("expiry")}: {formatLotExpiry(inv)}
                         </Badge>
                       )}
                     </div>

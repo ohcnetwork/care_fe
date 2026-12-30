@@ -1,3 +1,7 @@
+import { needsAnotherReceiver } from "@/pages/Facility/services/inventory/sync/policy";
+import useInventoryStatus, {
+  inventoryStatusKey,
+} from "@/pages/Facility/services/inventory/sync/useInventoryStatus";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronLeft,
@@ -129,6 +133,12 @@ export function DeliveryOrderShow({
   const queryClient = useQueryClient();
   // The print and edit pages are below the order page, in the same tab.
   const pathname = usePathname();
+  const sync = useInventoryStatus(locationId, { enabled: internal });
+  const managed = internal && !!sync.data;
+  const otherReceiver =
+    internal && needsAnotherReceiver(sync.data, deliveryOrderId);
+  const receiptBlocked =
+    internal && (sync.isPending || sync.isError || otherReceiver);
   const { getExtensions } = useExtensionSchemas();
 
   const allExtensions = getExtensions(
@@ -203,6 +213,14 @@ export function DeliveryOrderShow({
           queryKey: ["supplyDeliveries", deliveryOrderId],
         });
         queryClient.invalidateQueries({ queryKey: ["deliveryOrders"] });
+        if (managed) {
+          void queryClient.invalidateQueries({
+            queryKey: inventoryStatusKey(locationId),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ["inventory", facilityId, locationId],
+          });
+        }
         toast.success(t("supply_deliveries_updated_successfully"));
       },
       onError: (_error) => {
@@ -229,6 +247,7 @@ export function DeliveryOrderShow({
           ["supplyDeliveries", deliveryOrderId],
           ["allSupplyDeliveries"],
           ["supplyRequests"],
+          inventoryStatusKey(locationId),
           ["inventory", facilityId],
           ["inventoryItems", facilityId],
           ["dispensableItems", facilityId],
@@ -317,6 +336,11 @@ export function DeliveryOrderShow({
   }
 
   function handleSubmitDialog() {
+    if (
+      receiptBlocked &&
+      confirmDialog.status === SupplyDeliveryStatus.completed
+    )
+      return;
     if (!supplyDeliveries?.results) return;
 
     const selectedSupplyDeliveries = supplyDeliveries.results
@@ -341,6 +365,7 @@ export function DeliveryOrderShow({
   }
 
   function handleConfirmUpdateStock() {
+    if (receiptBlocked) return;
     if (!supplyDeliveries?.results) return;
 
     if (selectedDeliveries.length === 0) {
@@ -429,6 +454,29 @@ export function DeliveryOrderShow({
       shortCutContext="facility:inventory:delivery"
       className="max-w-[100vw] mx-auto"
     >
+      {managed &&
+        isRequester &&
+        deliveryOrder.status === DeliveryOrderStatus.pending && (
+          <p className="mb-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+            {t("odoo_damaged_stock")}
+          </p>
+        )}
+      {otherReceiver && isRequester && (
+        <p
+          role="status"
+          className="mb-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm"
+        >
+          {t("odoo_other_receiver")}
+        </p>
+      )}
+      {managed && sync.data?.pending_order_ids.includes(deliveryOrderId) && (
+        <p
+          role="status"
+          className="mb-3 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm"
+        >
+          {t("odoo_transfer_pending")}
+        </p>
+      )}
       <div
         className={cn(
           "space-y-6",
@@ -766,21 +814,25 @@ export function DeliveryOrderShow({
               {deliveryOrder.status === DeliveryOrderStatus.pending &&
                 isRequester && (
                   <>
-                    <Button
-                      onClick={handleConfirmUpdateStock}
-                      className="h-10"
-                      disabled={
-                        isUpdating ||
-                        isUpsertingDeliveries ||
-                        selectedDeliveries.length === 0 ||
-                        !isWithinUpsertLimit
-                      }
-                    >
-                      {isUpsertingDeliveries
-                        ? t("updating")
-                        : t("receive_update_stock")}
-                      <ShortcutBadge actionId="enter-action" />
-                    </Button>
+                    {!receiptBlocked && (
+                      <Button
+                        onClick={handleConfirmUpdateStock}
+                        className="h-10"
+                        disabled={
+                          isUpdating ||
+                          isUpsertingDeliveries ||
+                          selectedDeliveries.length === 0 ||
+                          !isWithinUpsertLimit
+                        }
+                      >
+                        {isUpsertingDeliveries
+                          ? t("updating")
+                          : managed
+                            ? t("odoo_confirm_receipt")
+                            : t("receive_update_stock")}
+                        <ShortcutBadge actionId="enter-action" />
+                      </Button>
+                    )}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="outline" size="icon" className="h-10">
@@ -799,17 +851,19 @@ export function DeliveryOrderShow({
                         >
                           {t("mark_as_abandoned")}
                         </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={handleMarkAsDamaged}
-                          disabled={
-                            isUpdating ||
-                            isUpsertingDeliveries ||
-                            selectedDeliveries.length === 0 ||
-                            !isWithinUpsertLimit
-                          }
-                        >
-                          {t("mark_as_damaged")}
-                        </DropdownMenuItem>
+                        {!managed && !receiptBlocked && (
+                          <DropdownMenuItem
+                            onClick={handleMarkAsDamaged}
+                            disabled={
+                              isUpdating ||
+                              isUpsertingDeliveries ||
+                              selectedDeliveries.length === 0 ||
+                              !isWithinUpsertLimit
+                            }
+                          >
+                            {t("mark_as_damaged")}
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </>
@@ -847,6 +901,8 @@ export function DeliveryOrderShow({
                         isRequester
                       }
                       autoSelectOnMount={
+                        !receiptBlocked &&
+                        !managed &&
                         deliveryOrder.status === DeliveryOrderStatus.pending
                       }
                       selectedDeliveries={selectedDeliveries}
@@ -925,14 +981,18 @@ export function DeliveryOrderShow({
         </Card>
 
         <Dialog
-          open={confirmDialog.open}
+          open={confirmDialog.open && !receiptBlocked}
           onOpenChange={(open) =>
             setConfirmDialog((prev) => ({ ...prev, open }))
           }
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{t("receive_update_stock")}</DialogTitle>
+              <DialogTitle>
+                {managed
+                  ? t("odoo_confirm_receipt")
+                  : t("receive_update_stock")}
+              </DialogTitle>
               <DialogDescription>
                 {t("apply_updates_selected", {
                   count: selectedDeliveries.length,
@@ -977,46 +1037,52 @@ export function DeliveryOrderShow({
                 </RadioGroup>
               </div>
 
-              {confirmDialog.status === SupplyDeliveryStatus.completed && (
-                <div className="space-y-4">
-                  <Label>{t("item_condition")}</Label>
-                  <RadioGroup
-                    value={confirmDialog.condition}
-                    onValueChange={(value: SupplyDeliveryCondition) =>
-                      setConfirmDialog((prev) => ({
-                        ...prev,
-                        condition: value,
-                      }))
-                    }
-                    className="flex flex-wrap gap-3"
-                  >
-                    <Label
-                      htmlFor={SupplyDeliveryCondition.normal}
-                      className="flex items-center justify-center px-4 py-3 rounded-md border-[1.5px] cursor-pointer transition-all border-gray-300 bg-white hover:border-gray-400"
-                    >
-                      <RadioGroupItem
-                        value={SupplyDeliveryCondition.normal}
-                        id={SupplyDeliveryCondition.normal}
-                      />
-                      <div className="flex items-center space-x-2">
-                        <span className="font-medium">{t("normal")}</span>
-                      </div>
-                    </Label>
-                    <Label
-                      htmlFor={SupplyDeliveryCondition.damaged}
-                      className="flex items-center justify-center px-4 py-3 rounded-md border-[1.5px] cursor-pointer transition-all border-gray-300 bg-white hover:border-gray-400"
-                    >
-                      <RadioGroupItem
-                        value={SupplyDeliveryCondition.damaged}
-                        id={SupplyDeliveryCondition.damaged}
-                      />
-                      <div className="flex items-center space-x-2">
-                        <span className="font-medium">{t("damaged")}</span>
-                      </div>
-                    </Label>
-                  </RadioGroup>
-                </div>
+              {managed && (
+                <p className="text-sm">
+                  {t("odoo_damaged_stock")} {t("odoo_receipt_hint")}
+                </p>
               )}
+              {!managed &&
+                confirmDialog.status === SupplyDeliveryStatus.completed && (
+                  <div className="space-y-4">
+                    <Label>{t("item_condition")}</Label>
+                    <RadioGroup
+                      value={confirmDialog.condition}
+                      onValueChange={(value: SupplyDeliveryCondition) =>
+                        setConfirmDialog((prev) => ({
+                          ...prev,
+                          condition: value,
+                        }))
+                      }
+                      className="flex flex-wrap gap-3"
+                    >
+                      <Label
+                        htmlFor={SupplyDeliveryCondition.normal}
+                        className="flex items-center justify-center px-4 py-3 rounded-md border-[1.5px] cursor-pointer transition-all border-gray-300 bg-white hover:border-gray-400"
+                      >
+                        <RadioGroupItem
+                          value={SupplyDeliveryCondition.normal}
+                          id={SupplyDeliveryCondition.normal}
+                        />
+                        <div className="flex items-center space-x-2">
+                          <span className="font-medium">{t("normal")}</span>
+                        </div>
+                      </Label>
+                      <Label
+                        htmlFor={SupplyDeliveryCondition.damaged}
+                        className="flex items-center justify-center px-4 py-3 rounded-md border-[1.5px] cursor-pointer transition-all border-gray-300 bg-white hover:border-gray-400"
+                      >
+                        <RadioGroupItem
+                          value={SupplyDeliveryCondition.damaged}
+                          id={SupplyDeliveryCondition.damaged}
+                        />
+                        <div className="flex items-center space-x-2">
+                          <span className="font-medium">{t("damaged")}</span>
+                        </div>
+                      </Label>
+                    </RadioGroup>
+                  </div>
+                )}
             </div>
 
             <DialogFooter>

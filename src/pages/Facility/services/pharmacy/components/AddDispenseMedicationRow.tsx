@@ -1,3 +1,5 @@
+import { completesRequest } from "@/pages/Facility/services/inventory/sync/policy";
+import useInventoryStatus from "@/pages/Facility/services/inventory/sync/useInventoryStatus";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -52,6 +54,7 @@ export function AddDispenseMedicationRow({
   draftInvoiceId,
 }: Props) {
   const { t } = useTranslation();
+  const sync = useInventoryStatus(locationId);
   const queryClient = useQueryClient();
 
   const { mutateAsync: attachChargeItemsToInvoice } = useMutation({
@@ -86,7 +89,7 @@ export function AddDispenseMedicationRow({
     const whenPrepared = new Date();
 
     await saveMedication(
-      lots.map((lot) => ({
+      lots.map((lot, index) => ({
         api: medicationDispenseApi.create,
         referenceId: `add_medication_lot_${lot.item.id}`,
         body: {
@@ -100,7 +103,12 @@ export function AddDispenseMedicationRow({
           authorizing_request: null,
           item: lot.item.id,
           quantity: lot.quantity,
-          fully_dispensed: true,
+          fully_dispensed: completesRequest(
+            !!sync.data,
+            true,
+            index,
+            lots.length,
+          ),
           order: dispenseOrderId,
         } satisfies MedicationDispenseCreate,
       })),

@@ -1,3 +1,4 @@
+import useInventoryStatus from "@/pages/Facility/services/inventory/sync/useInventoryStatus";
 import {
   Bed,
   CalendarClock,
@@ -24,6 +25,7 @@ export function LocationNav() {
   const usesInventory = (location?.inventory_usage ?? "none") !== "none";
   const isStore = location?.inventory_usage === "store";
 
+  const sync = useInventoryStatus(locationId, { enabled: isStore });
   const baseUrl = `/facility/${facilityId}/locations/${locationId}`;
 
   return (
@@ -96,7 +98,7 @@ export function LocationNav() {
               name: t("to_dispatch"),
               url: `${baseUrl}/inventory/internal/dispatch/`,
             },
-            ...(isStore
+            ...(isStore && sync.data === null && !sync.isError
               ? [
                   {
                     id: "location.inventory.purchase_orders",

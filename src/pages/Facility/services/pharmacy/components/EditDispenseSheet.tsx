@@ -1,3 +1,8 @@
+import {
+  needsPrescription,
+  rejectsRequest,
+} from "@/pages/Facility/services/inventory/sync/policy";
+import useInventoryStatus from "@/pages/Facility/services/inventory/sync/useInventoryStatus";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { PencilIcon, ReplaceIcon } from "lucide-react";
@@ -125,6 +130,13 @@ export function EditDispenseSheet({
   const effectivePk =
     substitution?.substitutedProductKnowledge ?? basePk ?? dispensedPk;
 
+  const sync = useInventoryStatus(locationId, { enabled: open });
+  const needsOrder =
+    !!sync.data &&
+    (medication
+      ? rejectsRequest(medication)
+      : needsPrescription(sync.data, effectivePk));
+
   const initialLot = (): LotSelection => ({
     item: dispense.item,
     quantity: roundWhole(dispense.quantity),
@@ -199,11 +211,10 @@ export function EditDispenseSheet({
       !isSameLot ||
       !isEqual(lot.quantity || "0", dispense.quantity));
 
-  // Cancelling the original dispense restores its stock, so when the same lot
-  // is kept, the original quantity is available on top of the lot's current
-  // net content.
+  // Only native CARE restores canceled stock in this transaction. Linked
+  // stores wait for Odoo to release the hold and refresh the free quantity.
   const maxQuantity = lot
-    ? isSameLot
+    ? isSameLot && sync.data === null && !sync.isError
       ? add(lot.item.net_content, dispense.quantity).toString()
       : lot.item.net_content
     : "0";
@@ -221,7 +232,14 @@ export function EditDispenseSheet({
       return;
     }
 
-    if (!encounterId) return;
+    if (
+      !encounterId ||
+      needsOrder ||
+      sync.isError ||
+      sync.isPending ||
+      !isQuantityValid
+    )
+      return;
 
     const createBody: MedicationDispenseCreate = {
       status: dispense.status,
@@ -242,7 +260,9 @@ export function EditDispenseSheet({
       authorizing_request: medication?.id ?? null,
       item: lot.item.id,
       quantity: lot.quantity,
-      fully_dispensed: true,
+      // A correction of a partial fill must not close the remaining request.
+      fully_dispensed:
+        !sync.data || !medication || medication.dispense_status === "complete",
       order: dispense.order.id,
     };
 
@@ -376,6 +396,11 @@ export function EditDispenseSheet({
           </div>
         </SheetBody>
 
+        {needsOrder && (
+          <p role="alert" className="px-4 text-sm text-red-700">
+            {t("odoo_prescription_required")}
+          </p>
+        )}
         <SheetFooter>
           <Button
             type="button"
@@ -390,6 +415,9 @@ export function EditDispenseSheet({
             disabled={
               isSaving ||
               !lot ||
+              sync.isError ||
+              sync.isPending ||
+              needsOrder ||
               !isQuantityValid ||
               (hasChanges && !encounterId)
             }

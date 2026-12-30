@@ -127,7 +127,7 @@ export function buildDeliveryOrderPrintContent({
         ...(internal
           ? [
               inventoryProduct?.batch?.lot_number || "-",
-              expiryDate ? format(new Date(expiryDate), "dd/MM/yyyy") : "-",
+              expiryDate ? format(new Date(expiryDate), "dd MMM yyyy") : "-",
             ]
           : []),
       ];

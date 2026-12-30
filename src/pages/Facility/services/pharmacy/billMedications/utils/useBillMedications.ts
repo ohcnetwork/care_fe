@@ -1,4 +1,12 @@
 import { navigate } from "@/lib/router/navigate";
+import {
+  completesRequest,
+  type DispenseAttempt,
+  dispenseAttempt,
+  needsPrescription,
+  rejectsRequest,
+} from "@/pages/Facility/services/inventory/sync/policy";
+import useInventoryStatus from "@/pages/Facility/services/inventory/sync/useInventoryStatus";
 import { BillMedicationLineItemSchemaType } from "@/pages/Facility/services/pharmacy/billMedications/formSchema";
 import { createAndIssueInvoice } from "@/pages/Facility/services/pharmacy/utils/createAndIssueInvoice";
 import usePatientDefaultBillingAccount from "@/types/billing/account/hooks/useDefaultBillingAccount";
@@ -20,8 +28,10 @@ import { MedicationCategory } from "@/types/emr/medicationRequest/medicationRequ
 import { PrescriptionStatus } from "@/types/emr/prescription/prescription";
 import prescriptionApi from "@/types/emr/prescription/prescriptionApi";
 import { BatchRequestObject, useBatchRequest } from "@/Utils/request/batch";
+import { HTTPError } from "@/Utils/request/types";
 import { generateAlternateIdentifier } from "@/Utils/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -40,6 +50,11 @@ export default function useBillMedications({
 }: Options) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const sync = useInventoryStatus(locationId);
+  const pending = useRef<DispenseAttempt | null>(null);
+  useEffect(() => {
+    pending.current = null;
+  }, [patientId, locationId]);
 
   const { data: account, refetch: refetchAccount } =
     usePatientDefaultBillingAccount({
@@ -48,6 +63,17 @@ export default function useBillMedications({
     });
 
   const dispenseMutation = useBatchRequest({
+    onError: (error) => {
+      // CARE already displays validation errors returned by individual lines.
+      if (
+        sync.data &&
+        (!(error instanceof HTTPError) ||
+          error.status >= 500 ||
+          error.status === 408)
+      ) {
+        toast.error(t("odoo_dispense_uncertain"));
+      }
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ["prescription", patientId],
@@ -79,12 +105,48 @@ export default function useBillMedications({
       items: BillMedicationLineItemSchemaType[];
       prescriptionsToComplete?: string[];
     }) => {
+      if (sync.isPending || sync.isError) {
+        toast.error(t("inventory_status_unavailable"));
+        return;
+      }
+      if (
+        sync.data &&
+        items.some(
+          (item) =>
+            item.isSelected &&
+            (item.medication
+              ? rejectsRequest(item.medication) ||
+                item.medication.dispense_status === "complete"
+              : item.lots.some((lot) =>
+                  needsPrescription(
+                    sync.data,
+                    lot.item.product.product_knowledge,
+                  ),
+                )),
+        )
+      ) {
+        toast.error(t("odoo_prescription_required"));
+        return;
+      }
+      // Keep the order identity if the server may have committed the batch
+      // before the client lost its response. Never retry a dispense automatically.
+      const attempt = sync.data
+        ? dispenseAttempt(
+            pending.current,
+            patientId,
+            locationId,
+            generateAlternateIdentifier,
+          )
+        : null;
+      pending.current = attempt;
       const requests = [
         ...getDispenseCreateRequests({
+          linked: !!sync.data,
           items,
           locationId,
           fallbackEncounterId,
-          alternateIdentifier: generateAlternateIdentifier(patientId),
+          alternateIdentifier:
+            attempt?.id ?? generateAlternateIdentifier(patientId),
         }),
 
         ...(prescriptionsToComplete
@@ -93,6 +155,7 @@ export default function useBillMedications({
       ];
 
       const response = await dispenseMutation.mutateAsync(requests);
+      if (pending.current === attempt) pending.current = null;
 
       const dispenseOrder = (response as DispenseOrderBatchResponse).results
         .map((item) => item.data?.order)
@@ -123,7 +186,9 @@ export default function useBillMedications({
 
       return { dispenseOrder, invoiceFailed, issuedInvoiceId };
     },
-    onSuccess: ({ dispenseOrder, invoiceFailed, issuedInvoiceId }) => {
+    onSuccess: (result) => {
+      if (!result) return;
+      const { dispenseOrder, invoiceFailed, issuedInvoiceId } = result;
       queryClient.invalidateQueries({ queryKey: ["medication_dispense"] });
       queryClient.invalidateQueries({ queryKey: ["accounts", patientId] });
       queryClient.invalidateQueries({ queryKey: ["invoice"] });
@@ -149,6 +214,7 @@ export default function useBillMedications({
 }
 
 const getDispenseCreateRequests = ({
+  linked,
   items,
   alternateIdentifier,
   locationId,
@@ -156,6 +222,7 @@ const getDispenseCreateRequests = ({
 }: {
   items: BillMedicationLineItemSchemaType[];
   alternateIdentifier: string;
+  linked: boolean;
   locationId: string;
   fallbackEncounterId: string;
 }) => {
@@ -168,7 +235,7 @@ const getDispenseCreateRequests = ({
       continue;
     }
 
-    for (const lot of item.lots) {
+    for (const [index, lot] of item.lots.entries()) {
       const body: MedicationDispenseCreate = {
         status: MedicationDispenseStatus.preparation,
         category: item.medication?.category ?? MedicationCategory.outpatient,
@@ -178,7 +245,12 @@ const getDispenseCreateRequests = ({
         authorizing_request: item.medication?.id ?? null,
         item: lot.item.id,
         quantity: lot.quantity,
-        fully_dispensed: item.allGiven,
+        fully_dispensed: completesRequest(
+          linked,
+          item.allGiven,
+          index,
+          item.lots.length,
+        ),
         location: locationId,
         substitution: item.substitution
           ? {

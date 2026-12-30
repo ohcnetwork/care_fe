@@ -3,6 +3,7 @@ import {
   endOfMonth,
   formatDate,
   isAfter,
+  parseISO,
   startOfMonth,
 } from "date-fns";
 
@@ -101,6 +102,6 @@ export function getExpiryBadgeVariant(
  */
 export function formatLotExpiry(inventory: InventoryRead) {
   return inventory.product.expiration_date
-    ? formatDate(inventory.product.expiration_date, "MM/yyyy")
+    ? formatDate(parseISO(inventory.product.expiration_date), "dd MMM yyyy")
     : "-";
 }
