@@ -84,7 +84,7 @@ export function ActionConditionWarnings({
                 type="button"
                 variant="tertiary"
                 size="sm"
-                className="h-auto px-0 text-amber-900"
+                className="h-auto max-w-full justify-start px-0 text-left whitespace-normal text-amber-900"
                 onClick={() => onMarkRequired(question.id)}
               >
                 {t("action_mark_required", {
