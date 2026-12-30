@@ -16,6 +16,7 @@ import { filesDefinition } from "./definitions/files";
 import { medicationRequestDefinition } from "./definitions/medicationRequest";
 import { medicationStatementDefinition } from "./definitions/medicationStatement";
 import { procedureDefinition } from "./definitions/procedure";
+import { referralDefinition } from "./definitions/referral";
 import { serviceRequestDefinition } from "./definitions/serviceRequest";
 import { symptomDefinition } from "./definitions/symptom";
 import { timeOfDeathDefinition } from "./definitions/timeOfDeath";
@@ -42,6 +43,7 @@ export const STRUCTURED_TYPE_REGISTRY: {
   time_of_death: timeOfDeathDefinition,
   service_request: serviceRequestDefinition,
   charge_item: chargeItemDefinition,
+  referral: referralDefinition,
 };
 
 export function structuredDefinitionFor<K extends StructuredQuestionType>(

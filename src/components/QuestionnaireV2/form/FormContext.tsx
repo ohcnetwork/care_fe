@@ -3,12 +3,16 @@ import {
   createContext,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
 } from "react";
 
-import { responseMap } from "@/components/QuestionnaireV2/form/engine/responseScope";
+import {
+  ResponseRootProvider,
+  responseMap,
+} from "@/components/QuestionnaireV2/form/engine/responseScope";
 import {
   initializeResponses,
   questionnaireAtom,
@@ -40,6 +44,8 @@ interface FormContextValue {
   inert: boolean;
   /** The fill session is mid-submit: every question is read-only until it settles. */
   frozen: boolean;
+  /** Keeps input ids unique when this form sits inside another one. */
+  idSuffix: string;
 }
 
 const FormContext = createContext<FormContextValue | null>(null);
@@ -187,14 +193,27 @@ export function QuestionnaireFormProvider({
     );
   }, [questionnaire, store]);
 
+  const nested = useContext(FormContext) !== null;
+  const instanceId = useId();
+  const idSuffix = nested ? `-${instanceId}` : "";
   const value = useMemo(
-    () => ({ mode, subject, questionnaire, revealHidden, inert, frozen }),
-    [mode, subject, questionnaire, revealHidden, inert, frozen],
+    () => ({
+      mode,
+      subject,
+      questionnaire,
+      revealHidden,
+      inert,
+      frozen,
+      idSuffix,
+    }),
+    [mode, subject, questionnaire, revealHidden, inert, frozen, idSuffix],
   );
 
   return (
     <FormContext.Provider value={value}>
-      <JotaiProvider store={store}>{children}</JotaiProvider>
+      <JotaiProvider store={store}>
+        <ResponseRootProvider>{children}</ResponseRootProvider>
+      </JotaiProvider>
     </FormContext.Provider>
   );
 }

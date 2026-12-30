@@ -23,6 +23,7 @@ export const STRUCTURED_QUESTION_TYPES = [
   "service_request",
   "charge_item",
   "appointment",
+  "referral",
 ] as const;
 
 export type StructuredQuestionType = (typeof STRUCTURED_QUESTION_TYPES)[number];

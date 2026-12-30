@@ -230,6 +230,25 @@ const appointment_questionnaire: QuestionnaireRead = {
   ],
 };
 
+const referral_questionnaire: QuestionnaireRead = {
+  id: "referral",
+  slug: "referral",
+  version: "0.0.1",
+  title: "Referral",
+  status: "active",
+  subject_type: "encounter",
+  questions: [
+    {
+      id: "referral",
+      text: "Referral",
+      type: "structured",
+      structured_type: "referral",
+      link_id: "1.1",
+      required: true,
+    },
+  ],
+};
+
 const structuredQuestionEntries = [
   {
     value: "allergy_intolerance",
@@ -282,6 +301,11 @@ const structuredQuestionEntries = [
     value: "appointment",
     label: "Appointment",
     questionnaire: appointment_questionnaire,
+  },
+  {
+    value: "referral",
+    label: "Referral",
+    questionnaire: referral_questionnaire,
   },
 ] as const;
 

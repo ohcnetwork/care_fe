@@ -17,6 +17,7 @@ import type { EncounterEdit } from "@/types/emr/encounter/encounter";
 import type { MedicationRequestCreate } from "@/types/emr/medicationRequest/medicationRequest";
 import type { MedicationStatementRequest } from "@/types/emr/medicationStatement";
 import type { ProcedureRequest } from "@/types/emr/procedure/procedure";
+import type { CreateReferralQuestion } from "@/types/emr/referral/referral";
 import type { ServiceRequestApplyActivityDefinitionForm } from "@/types/emr/serviceRequest/serviceRequest";
 import type { SymptomRequest } from "@/types/emr/symptom/symptom";
 import type { FileUploadQuestion } from "@/types/files/file";
@@ -39,6 +40,7 @@ export interface StructuredDataMap {
   time_of_death: string;
   service_request: ServiceRequestApplyActivityDefinitionForm;
   charge_item: ApplyChargeItemDefinitionRequest;
+  referral: CreateReferralQuestion;
 }
 
 export type DataTypeFor<K extends StructuredQuestionType> =

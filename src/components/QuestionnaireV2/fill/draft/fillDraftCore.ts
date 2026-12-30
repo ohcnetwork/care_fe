@@ -43,6 +43,10 @@ export function reviveDraftResponses(
         const revived = new Date(raw);
         entry.value = isNaN(revived.getTime()) ? undefined : revived;
       }
+      if (entry.type === "referral") {
+        for (const referral of entry.value ?? [])
+          reviveDraftResponses(referral.responses);
+      }
     }
   }
   return responses;

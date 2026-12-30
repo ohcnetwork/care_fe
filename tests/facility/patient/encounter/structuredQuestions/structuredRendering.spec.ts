@@ -30,6 +30,7 @@ const STRUCTURED_FIXED_FORMS: { slug: string; text: string }[] = [
   { slug: "time_of_death", text: "Time of Death" },
   { slug: "charge_item", text: "Charge Item" },
   { slug: "appointment", text: "Appointment" },
+  { slug: "referral", text: "Referral" },
 ];
 
 /** The slot's degradation notices — none of them may show for a core type

@@ -24,13 +24,6 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/context/PermissionContext";
 import { cn } from "@/lib/utils";
@@ -42,18 +35,17 @@ import {
   ReferralQuestionnaireResult,
   ReferralRetrieve,
 } from "@/types/emr/referral/referral";
-import referralApi, {
-  referralAvailabilityApi,
-} from "@/types/emr/referral/referralApi";
+import referralApi from "@/types/emr/referral/referralApi";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { HTTPError } from "@/Utils/request/types";
 
 import { ReferralDestinationPicker } from "./ReferralDestinationPicker";
 import { ReferralQuestionnaireAnswers } from "./ReferralQuestionnaireAnswers";
-import { ReferralQuestionnaireForm } from "./ReferralQuestionnaireForm";
 import { hasUnsupportedReferralQuestions } from "./referralQuestionnaireUtils";
+import { ReferralRequestForm } from "./ReferralRequestForm";
 import { referralResourceError } from "./referralResourceError";
+import { useReferralRequestForms } from "./useReferralRequestForms";
 
 interface CreateReferralDialogProps {
   children?: ReactNode;
@@ -224,21 +216,7 @@ function CreateReferralContent({
       : undefined
     : patientData;
   const patient = encounter?.patient ?? patientData;
-  const questionnairesQuery = useQuery({
-    queryKey: [
-      "referral-availabilities",
-      availability?.id,
-      "questionnaires",
-      "request",
-    ],
-    queryFn: query(referralAvailabilityApi.questionnaires, {
-      pathParams: { availabilityId: availability?.id ?? "" },
-      queryParams: { questionnaire_type: "request" },
-    }),
-    enabled: !!availability,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-  });
+  const questionnairesQuery = useReferralRequestForms(availability?.id);
   const questionnaires = questionnairesQuery.data?.results ?? [];
   const questionnaire = questionnaireId
     ? questionnaires.find((item) => item.id === questionnaireId)
@@ -516,70 +494,21 @@ function CreateReferralContent({
                       {t("referral_service_questions_description")}
                     </p>
                   </div>
-                  {questionnairesQuery.isPending ? (
-                    <p
-                      role="status"
-                      className="flex items-center gap-2 py-6 text-sm"
-                    >
-                      <Spinner className="size-4 animate-spin" />
-                      {t("loading")}
-                    </p>
-                  ) : questionnairesQuery.isError ? (
-                    <div className="space-y-2">
-                      <FieldError>{t("referral_forms_load_failed")}</FieldError>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => questionnairesQuery.refetch()}
-                      >
-                        {t("try_again")}
-                      </Button>
-                    </div>
-                  ) : !questionnaire ? (
-                    <p className="text-sm text-muted-foreground">
-                      {t("referral_no_request_form")}
-                    </p>
-                  ) : (
-                    <>
-                      {questionnaires.length > 1 && (
-                        <Field>
-                          <FieldLabel htmlFor={`${formId}-questionnaire`}>
-                            {t("referral_request_form")}
-                          </FieldLabel>
-                          <Select
-                            value={questionnaire.id}
-                            onValueChange={(value) => {
-                              setQuestionnaireId(value);
-                              createMutation.reset();
-                            }}
-                          >
-                            <SelectTrigger id={`${formId}-questionnaire`}>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {questionnaires.map((item) => (
-                                <SelectItem key={item.id} value={item.id}>
-                                  {item.title}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </Field>
-                      )}
-                      <ReferralQuestionnaireForm
-                        key={`${availability.id}-${questionnaire.id}`}
-                        questionnaire={questionnaire}
-                        patientId={patientId}
-                        encounterId={encounterId}
-                        facilityId={facilityId}
-                        formId={formId}
-                        disabled={step === "review" || createMutation.isPending}
-                        onSubmit={review}
-                        onReadyChange={setFormReady}
-                      />
-                    </>
-                  )}
+                  <ReferralRequestForm
+                    availabilityId={availability.id}
+                    questionnaire={questionnaire}
+                    onQuestionnaireChange={(next) => {
+                      setQuestionnaireId(next.id);
+                      createMutation.reset();
+                    }}
+                    patientId={patientId}
+                    encounterId={encounterId}
+                    facilityId={facilityId}
+                    formId={formId}
+                    disabled={step === "review" || createMutation.isPending}
+                    onSubmit={review}
+                    onReadyChange={setFormReady}
+                  />
                 </CreationSection>
               )}
             </div>

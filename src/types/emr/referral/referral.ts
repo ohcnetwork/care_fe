@@ -1,5 +1,6 @@
 import { Code } from "@/types/base/code/code";
 import { CareTeamMember, CareTeamResponse } from "@/types/careTeam/careTeam";
+import { QuestionnaireResponse } from "@/types/questionnaire/form";
 import { QuestionnaireRead } from "@/types/questionnaire/questionnaire";
 import { UserReadMinimal } from "@/types/user/user";
 
@@ -155,4 +156,20 @@ export interface ReferralCreate {
   note: string;
   questionnaire: string;
   questionnaire_response: ReferralQuestionnaireSubmission;
+}
+
+export interface CreateReferralQuestion {
+  /** When it was added. Tells it apart from others to the same destination. */
+  key: number;
+  availability: Pick<ReferralAvailabilityRead, "id" | "name" | "referral_type">;
+  title: string;
+  note: string;
+  /** Unset until the destination's request form has loaded. */
+  questionnaire?: Pick<
+    ReferralQuestionnaire,
+    "id" | "subject_type" | "questions"
+  >;
+  /** Whether that form is on screen. */
+  formReady?: boolean;
+  responses: Record<string, QuestionnaireResponse>;
 }
