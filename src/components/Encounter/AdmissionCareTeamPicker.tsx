@@ -167,9 +167,11 @@ export function AdmissionCareTeamPicker({
   const departmentCount = departmentSearchQuery.data?.results.length ?? 0;
   useEffect(() => {
     if (!departmentCount) return;
-    staffListRef.current
-      ?.querySelector('[aria-selected="true"]')
-      ?.scrollIntoView({ block: "nearest" });
+    const highlighted = staffListRef.current?.querySelector(
+      '[aria-selected="true"]',
+    );
+    if (highlighted) highlighted.scrollIntoView({ block: "nearest" });
+    else staffListRef.current?.scrollTo({ top: 0 });
   }, [departmentCount]);
 
   const { searchQuery: roleQuery, valuesetId } = useValueSetSearchResults({
