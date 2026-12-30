@@ -156,7 +156,7 @@ test.describe("Open Patient Home", () => {
         await page.keyboard.press("s");
         const sheet = page.getByRole("dialog", { name: "Book Appointment" });
         await expect(sheet).toBeVisible();
-        await page.keyboard.press("Escape");
+        await sheet.getByRole("button", { name: "Close", exact: true }).click();
         await expect(sheet).toBeHidden();
       });
 

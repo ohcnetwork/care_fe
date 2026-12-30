@@ -5,7 +5,7 @@ import {
   TokenSlot,
 } from "@/types/scheduling/schedule";
 import { format, isWithinInterval } from "date-fns";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import RadioInput from "@/components/ui/RadioInput";
@@ -176,6 +176,10 @@ export function AppointmentSlotList({
     onSlotSelect(filteredAvailableSlots?.[0]?.id);
   }, [autoSelectFirst, filteredAvailableSlots, onSlotSelect]);
 
+  // Check live status and local display time on each render, even when
+  // the slot data is unchanged.
+  const now = new Date();
+
   return (
     <div
       className={cn(
@@ -286,14 +290,16 @@ export function AppointmentSlotList({
                   {slots.map((slot) => (
                     <TokenSlotButton
                       key={slot.id}
-                      slot={slot}
-                      availability={availability}
-                      selectedSlotId={selectedSlotId}
-                      onClick={() => {
-                        onSlotSelect(
-                          selectedSlotId === slot.id ? undefined : slot.id,
-                        );
-                      }}
+                      id={slot.id}
+                      allocated={slot.allocated}
+                      capacity={availability.tokens_per_slot}
+                      selected={selectedSlotId === slot.id}
+                      onSlotSelect={onSlotSelect}
+                      time={format(slot.start_datetime, "HH:mm")}
+                      isOngoingSlot={isWithinInterval(now, {
+                        start: slot.start_datetime,
+                        end: slot.end_datetime,
+                      })}
                     />
                   ))}
                 </div>
@@ -306,45 +312,37 @@ export function AppointmentSlotList({
   );
 }
 
-export const TokenSlotButton = ({
-  slot,
-  availability,
-  selectedSlotId,
-  onClick,
-  className,
+const TokenSlotButton = memo(function TokenSlotButton({
+  id,
+  allocated,
+  capacity,
+  selected,
+  onSlotSelect,
+  time,
+  isOngoingSlot,
 }: {
-  slot: Omit<TokenSlot, "availability">;
-  availability: TokenSlot["availability"];
-  selectedSlotId: string | undefined;
-  onClick: () => void;
-  className?: string;
-}) => {
+  id: string;
+  allocated: number;
+  capacity: number;
+  selected: boolean;
+  onSlotSelect: AppointmentSlotListProps["onSlotSelect"];
+  time: string;
+  isOngoingSlot: boolean;
+}) {
   const { t } = useTranslation();
-
-  const percentage = slot.allocated / availability.tokens_per_slot;
-
-  const isOngoingSlot = isWithinInterval(new Date(), {
-    start: slot.start_datetime,
-    end: slot.end_datetime,
-  });
+  const percentage = allocated / capacity;
 
   return (
     <Button
-      key={slot.id}
       size="lg"
       type="button"
-      variant={selectedSlotId === slot.id ? "primary" : "outline"}
-      aria-pressed={selectedSlotId === slot.id}
-      onClick={onClick}
-      disabled={slot.allocated === availability.tokens_per_slot}
-      className={cn(
-        "flex flex-col items-center group gap-0 w- relative",
-        className,
-      )}
+      variant={selected ? "primary" : "outline"}
+      aria-pressed={selected}
+      onClick={() => onSlotSelect(selected ? undefined : id)}
+      disabled={allocated === capacity}
+      className="flex flex-col items-center group gap-0 w- relative"
     >
-      <span className="font-semibold">
-        {format(slot.start_datetime, "HH:mm")}
-      </span>
+      <span className="font-semibold">{time}</span>
       <span
         className={cn(
           "text-xs group-hover:text-inherit",
@@ -355,22 +353,22 @@ export const TokenSlotButton = ({
               : percentage >= 0.6
                 ? "text-yellow-600"
                 : "text-green-600",
-          selectedSlotId === slot.id && "text-white",
+          selected && "text-white",
         )}
       >
         {isOngoingSlot ? (
           <>
             {t("live")} •{" "}
             {t("tokens_left", {
-              count: availability.tokens_per_slot - slot.allocated,
+              count: capacity - allocated,
             })}
           </>
         ) : (
           t("tokens_left", {
-            count: availability.tokens_per_slot - slot.allocated,
+            count: capacity - allocated,
           })
         )}
       </span>
     </Button>
   );
-};
+});

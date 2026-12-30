@@ -33,8 +33,9 @@ function AudioPlayer({ src, className }: AudioPlayerProps) {
   }, []);
 
   const handleLoadedMetadata = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.currentTime = 24 * 60 * 60; // Seek to 24 hours
+    // Some recorded streams need a seek to discover their duration.
+    if (audioRef.current && !Number.isFinite(audioRef.current.duration)) {
+      audioRef.current.currentTime = 24 * 60 * 60;
     }
   }, []);
 
@@ -52,7 +53,7 @@ function AudioPlayer({ src, className }: AudioPlayerProps) {
   }, []);
 
   useEffect(() => {
-    // Create the audio element
+    if (!src) return;
     const audio = new Audio(src);
     audio.preload = "metadata";
 
@@ -65,23 +66,35 @@ function AudioPlayer({ src, className }: AudioPlayerProps) {
     // Set the ref
     audioRef.current = audio;
 
-    // Cleanup
     return () => {
       audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
       audio.removeEventListener("durationchange", handleDurationChange);
       audio.removeEventListener("timeupdate", handleTimeUpdate);
       audio.removeEventListener("ended", handleEnded);
-      audio.remove();
+      // Audio() plays off-DOM. Detaching a node alone does not stop playback.
+      audioRef.current = null;
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src]);
+  }, [
+    src,
+    handleLoadedMetadata,
+    handleDurationChange,
+    handleTimeUpdate,
+    handleEnded,
+  ]);
 
   const togglePlay = useCallback(() => {
     if (audioRef.current) {
       if (isPlaying) {
         audioRef.current.pause();
       } else {
-        audioRef.current.play();
+        const audio = audioRef.current;
+        // load() aborts a pending play() when the dialog closes.
+        void audio.play().catch(() => {
+          if (audioRef.current === audio && audio.paused) setIsPlaying(false);
+        });
       }
       setIsPlaying(!isPlaying);
     }
@@ -101,15 +114,7 @@ function AudioPlayer({ src, className }: AudioPlayerProps) {
     }
   }, []);
 
-  const stopPlayback = () => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-      setIsPlaying(false);
-    }
-  };
-
-  const Player = () => (
+  return (
     <div
       className={cn(
         "flex flex-row items-center p-2 rounded-md bg-secondary-300 border border-secondary-200 m-3",
@@ -146,8 +151,6 @@ function AudioPlayer({ src, className }: AudioPlayerProps) {
       </div>
     </div>
   );
-
-  return { Player, isPlaying, isLoading, stopPlayback };
 }
 
 export default AudioPlayer;
