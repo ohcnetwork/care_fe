@@ -48,11 +48,17 @@ export function useClinicalHistoryTabs({
       visible: !access || access.clinicalData,
       label: t("diagnostic_report_other", { count: 2 }),
       component: (
-        <DiagnosticReportsTab
-          patientId={patientId}
-          facilityId={facilityId}
-          embedded={embedded}
-        />
+        <div
+          className={
+            embedded ? undefined : "md:h-[calc(100svh-11.25rem)] md:min-h-96"
+          }
+        >
+          <DiagnosticReportsTab
+            patientId={patientId}
+            facilityId={facilityId}
+            embedded={embedded}
+          />
+        </div>
       ),
     },
     symptoms: {
