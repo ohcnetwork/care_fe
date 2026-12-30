@@ -9,6 +9,8 @@ import {
 } from "@myriaddreamin/typst.ts/options.init";
 import type { WebAssemblyModuleRef } from "@myriaddreamin/typst.ts/wasm";
 
+import { readPrintSource } from "@/Utils/printBlob";
+
 declare const self: DedicatedWorkerGlobalScope;
 
 /** Every .typ file under src/print, at its path relative to src/print. */
@@ -45,22 +47,27 @@ export type TypstWorkerResponse =
   | { id: number; pdf: Uint8Array }
   | { id: number; error: string; diagnostics: string[] };
 
-async function fetchBytes(url: string) {
+async function fetchAsset(url: string) {
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Failed to load ${url}: HTTP ${response.status}`);
   }
+  return response;
+}
+
+async function fetchBytes(url: string) {
+  const response = await fetchAsset(url);
   return new Uint8Array(await response.arrayBuffer());
 }
 
 async function loadCompilerModule(url: string) {
-  const bytes = await fetchBytes(url);
+  const { source, header } = await readPrintSource(await fetchAsset(url));
   // Production builds ship the compiler gzipped; a CDN may have already
   // decompressed it.
-  const gzipped = bytes[0] === 0x1f && bytes[1] === 0x8b;
+  const gzipped = header[0] === 0x1f && header[1] === 0x8b;
   const body = gzipped
-    ? new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))
-    : bytes;
+    ? source.stream().pipeThrough(new DecompressionStream("gzip"))
+    : source;
   return new Response(body, {
     headers: { "Content-Type": "application/wasm" },
   });
