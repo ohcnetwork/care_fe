@@ -1,5 +1,10 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  departmentCards,
+  departmentTrigger,
+  selectDepartment as selectFormDepartment,
+} from "tests/helper/departmentSelect";
 import { createDepartment } from "tests/helper/facilitySeed";
 import { clearSelectedMultiFilter } from "tests/helper/multiFilter";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
@@ -461,6 +466,164 @@ test.describe("Referral availability settings", () => {
       await expect(
         availabilityRow(page, inactive.availabilityName),
       ).toBeVisible();
+    });
+  });
+
+  test("chooses a facility or department destination from the facility list", async ({
+    page,
+    request,
+  }) => {
+    const facilityId = getFacilityId();
+    const suffix = faker.string.alphanumeric(8);
+    const department = await createDepartment(request, facilityId, {
+      name: `Dermatology ${suffix}`,
+    });
+    const member = await departmentMember(department.id, "Levelteam");
+    const departmentDestination = `Dermatology clinic ${suffix}`;
+    const facilityDestination = `Facility clinic ${suffix}`;
+    const sheet = page.getByRole("dialog", {
+      name: "Add referral availability",
+      exact: true,
+    });
+    const submit = sheet.getByRole("button", {
+      name: "Add referral availability",
+      exact: true,
+    });
+    const careTeam = sheet.getByRole("group", {
+      name: "Default care team",
+      exact: true,
+    });
+    const memberPicker = careTeam.getByRole("combobox", {
+      name: "Select Member",
+      exact: true,
+    });
+    const openAddSheet = () =>
+      page
+        .getByRole("button", { name: "Add referral availability", exact: true })
+        .click();
+    const waitForCreate = () =>
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+            "/api/v1/referral_availability/" &&
+          response.request().method() === "POST",
+      );
+    await page.goto(settingsUrl(facilityId));
+    await openAddSheet();
+
+    await test.step("Changing the destination level clears the care team", async () => {
+      await expect(
+        sheet.getByRole("radio", { name: "Facility", exact: true }),
+      ).toBeChecked();
+      await expect(departmentTrigger(sheet)).toBeHidden();
+      await addCareTeamMember(page, careTeam, {
+        username: member.username,
+        role: PRACTITIONER_ROLES.cardiologist.display,
+      });
+      await expect(careTeamMember(careTeam, member.name)).toHaveCount(1);
+      // A member picked but not yet added is dropped as well.
+      await memberPicker.click();
+      await page
+        .getByRole("combobox", { name: "Search", exact: true })
+        .fill(member.username);
+      await page
+        .getByRole("option")
+        .filter({ has: page.getByText(member.username, { exact: true }) })
+        .click();
+      await expect(memberPicker).toContainText(member.name);
+
+      await sheet
+        .getByRole("radio", { name: "Department", exact: true })
+        .click();
+      await expect(careTeam.getByRole("listitem")).toHaveCount(0);
+      await expect(memberPicker).toHaveText("Select Member");
+      // Department members can be added only once a department is chosen.
+      await expect(memberPicker).toBeDisabled();
+    });
+
+    await test.step("A department destination needs a department", async () => {
+      await sheet
+        .getByRole("textbox", { name: "Name", exact: true })
+        .fill(departmentDestination);
+      await submit.click();
+      await expect(
+        sheet.getByText("Select a department", { exact: true }),
+      ).toBeVisible();
+    });
+
+    await test.step("Save a department destination from the facility list", async () => {
+      await selectFormDepartment(page, sheet, department.name);
+      await expect(departmentCards(sheet)).toContainText(department.name);
+      await expect(
+        sheet.getByText("Select a department", { exact: true }),
+      ).toBeHidden();
+      const created = waitForCreate();
+      await submit.click();
+      const response = await created;
+      expect(response.ok()).toBeTruthy();
+      expect(await response.json()).toMatchObject({
+        name: departmentDestination,
+        entity_type: "internal_organization",
+        facility: facilityId,
+        internal_organization: department.id,
+      });
+      await expect(sheet).toBeHidden();
+      await expectAndDismissToast(page, "Referral availability created");
+    });
+
+    await test.step("Save a facility destination", async () => {
+      await openAddSheet();
+      await sheet
+        .getByRole("textbox", { name: "Name", exact: true })
+        .fill(facilityDestination);
+      await expect(
+        sheet.getByRole("radio", { name: "Facility", exact: true }),
+      ).toBeChecked();
+      const created = waitForCreate();
+      await submit.click();
+      const response = await created;
+      expect(response.ok()).toBeTruthy();
+      expect(await response.json()).toMatchObject({
+        name: facilityDestination,
+        entity_type: "facility",
+        facility: facilityId,
+        internal_organization: null,
+      });
+      await expect(sheet).toBeHidden();
+      await expectAndDismissToast(page, "Referral availability created");
+    });
+
+    await test.step("Editing keeps the level and department fixed", async () => {
+      await openDepartmentSettings(
+        page,
+        facilityId,
+        department.name,
+        departmentDestination,
+      );
+      await page
+        .getByRole("button", {
+          name: `Edit ${departmentDestination}`,
+          exact: true,
+        })
+        .click();
+      const editSheet = page.getByRole("dialog", {
+        name: "Edit referral availability",
+        exact: true,
+      });
+      await expect(
+        editSheet.getByRole("textbox", { name: "Name", exact: true }),
+      ).toHaveValue(departmentDestination);
+      const departmentLevel = editSheet.getByRole("radio", {
+        name: "Department",
+        exact: true,
+      });
+      await expect(departmentLevel).toBeChecked();
+      await expect(departmentLevel).toBeDisabled();
+      await expect(
+        editSheet.getByRole("radio", { name: "Facility", exact: true }),
+      ).toBeDisabled();
+      await expect(departmentCards(editSheet)).toContainText(department.name);
+      await expect(departmentTrigger(editSheet)).toBeDisabled();
     });
   });
 });
