@@ -73,6 +73,7 @@ import {
   dateTimeQueryString,
   formatDateTime,
   formatName,
+  parseLocalDate,
 } from "@/Utils/utils";
 
 function EmptyState() {
@@ -343,12 +344,8 @@ export default function ServiceRequestList({
     created_date:
       qParams.created_date_after || qParams.created_date_before
         ? {
-            from: qParams.created_date_after
-              ? new Date(qParams.created_date_after)
-              : undefined,
-            to: qParams.created_date_before
-              ? new Date(qParams.created_date_before)
-              : undefined,
+            from: parseLocalDate(qParams.created_date_after),
+            to: parseLocalDate(qParams.created_date_before),
           }
         : undefined,
   });
@@ -377,10 +374,10 @@ export default function ServiceRequestList({
         encounter_class: qParams.encounter_class,
         activity_definition: qParams.activity_definition,
         created_date_after: qParams.created_date_after
-          ? dateTimeQueryString(new Date(qParams.created_date_after))
+          ? dateTimeQueryString(qParams.created_date_after)
           : undefined,
         created_date_before: qParams.created_date_before
-          ? dateTimeQueryString(new Date(qParams.created_date_before), true)
+          ? dateTimeQueryString(qParams.created_date_before, true)
           : undefined,
       },
     }),

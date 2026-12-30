@@ -3,7 +3,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import dayjs from "dayjs";
+import { isFuture } from "date-fns";
 import { CalendarClock, CalendarX } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -38,6 +38,7 @@ import {
 } from "@/types/scheduling/schedule";
 import mutate from "@/Utils/request/mutate";
 
+import { formatDateTime } from "@/Utils/utils";
 import { AppointmentTicket } from "./components/AppointmentTicket";
 import { VisitRecords } from "./components/VisitRecords";
 import { RecordFallback, RecordPage } from "./records/RecordPage";
@@ -60,7 +61,7 @@ function CancelAppointmentDialog({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const tokenData = usePatientContext()?.tokenData;
-  const start = dayjs(appointment.token_slot.start_datetime);
+  const start = appointment.token_slot.start_datetime;
   const { mutate: cancelAppointment, isPending } = useMutation({
     mutationKey: cancelMutationKey(appointment.id),
     mutationFn: mutate(PublicAppointmentApi.cancelAppointment, {
@@ -93,10 +94,10 @@ function CancelAppointmentDialog({
         <div className="mx-6 mb-6 flex items-center gap-3 rounded-xl border bg-muted/30 p-3">
           <div className="flex w-12 shrink-0 flex-col items-center justify-center rounded-lg border bg-card py-1.5 shadow-xs">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-              {start.format("MMM")}
+              {formatDateTime(start, "MMM")}
             </span>
             <span className="text-lg font-bold leading-none tabular-nums">
-              {start.format("DD")}
+              {formatDateTime(start, "dd")}
             </span>
           </div>
           <div className="min-w-0 text-sm">
@@ -104,7 +105,7 @@ function CancelAppointmentDialog({
               {formatScheduleResourceName(appointment)}
             </p>
             <p className="text-muted-foreground">
-              {start.format("ddd, D MMM · hh:mm a")}
+              {formatDateTime(start, "EEE, d MMM · hh:mm aaa")}
             </p>
             <p className="truncate text-muted-foreground">
               {appointment.facility.name}
@@ -167,9 +168,9 @@ export default function PatientAppointment({
     );
   }
 
-  const start = dayjs(appointment.token_slot.start_datetime);
+  const start = appointment.token_slot.start_datetime;
   const isFinal = AppointmentFinalStatuses.includes(appointment.status);
-  const canCancel = !isFinal && dayjs().isBefore(start);
+  const canCancel = !isFinal && isFuture(start);
   // Patients book doctors only: the booking flow looks the resource up as a
   // user, so a location or service visit can't be rescheduled here.
   const canReschedule =
@@ -188,7 +189,10 @@ export default function PatientAppointment({
             </Badge>
           </h1>
           <p className="text-sm text-muted-foreground">
-            {[start.format("ddd, D MMM YYYY"), appointment.facility?.name]
+            {[
+              formatDateTime(start, "EEE, d MMM yyyy"),
+              appointment.facility?.name,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </p>

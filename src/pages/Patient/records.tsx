@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import dayjs from "dayjs";
+import { differenceInDays } from "date-fns";
 import {
   ChevronRight,
   Clock,
@@ -9,6 +9,8 @@ import {
   UserRoundPlus,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+
+import { formatDateTime } from "@/Utils/utils";
 
 import { cn } from "@/lib/utils";
 
@@ -367,7 +369,7 @@ function ReportsList({
       ...reportTitle(report, t),
       subtitle: [
         reportCategory(report, t),
-        dayjs(report.created_date).format("DD MMM YYYY"),
+        formatDateTime(report.created_date, "dd MMM yyyy"),
       ]
         .filter(Boolean)
         .join(" · "),
@@ -423,7 +425,7 @@ function ReportsList({
                 }
                 {...describe(report)}
                 isNew={
-                  dayjs().diff(dayjs(report.modified_date), "day") <
+                  differenceInDays(new Date(), report.modified_date) <
                   NEW_REPORT_DAYS
                 }
                 badge={
@@ -522,7 +524,7 @@ function PrescriptionsList({
           </ReportIcon>
         }
         title={prescription.name || t("prescription")}
-        subtitle={dayjs(prescription.created_date).format("DD MMM YYYY")}
+        subtitle={formatDateTime(prescription.created_date, "dd MMM yyyy")}
         badge={
           prescription.status && (
             <Badge

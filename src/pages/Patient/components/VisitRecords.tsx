@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import dayjs from "dayjs";
 import { ChevronRight, FileText, Pill } from "lucide-react";
 import { useTranslation } from "react-i18next";
+
+import { formatDateTime } from "@/Utils/utils";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -72,7 +73,7 @@ export function VisitRecords({ encounterId }: { encounterId?: string }) {
           key={prescription.id}
           icon={<Pill />}
           title={prescription.name || t("prescription")}
-          subtitle={dayjs(prescription.created_date).format("DD MMM YYYY")}
+          subtitle={formatDateTime(prescription.created_date, "dd MMM yyyy")}
         >
           <Link
             to="/patient/records/prescriptions/$prescriptionId"
@@ -91,7 +92,7 @@ export function VisitRecords({ encounterId }: { encounterId?: string }) {
             title={title}
             subtitle={[
               reportCategory(report, t),
-              dayjs(report.created_date).format("DD MMM YYYY"),
+              formatDateTime(report.created_date, "dd MMM yyyy"),
             ]
               .filter(Boolean)
               .join(" · ")}

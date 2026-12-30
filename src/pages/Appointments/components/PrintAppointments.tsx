@@ -111,7 +111,7 @@ export function PrintAppointments({
           ? [
               {
                 label: t("date_range"),
-                value: `${format(new Date(qParams.date_from), "dd MMM yyyy")} - ${format(new Date(qParams.date_to), "dd MMM yyyy")}`,
+                value: `${formatDateTime(qParams.date_from, "dd MMM yyyy")} - ${formatDateTime(qParams.date_to, "dd MMM yyyy")}`,
               },
             ]
           : []),
@@ -166,9 +166,9 @@ export function PrintAppointments({
         [
           formatDateTime(
             appointment.token_slot.start_datetime,
-            "ddd, DD MMM YYYY",
+            "EEE, dd MMM yyyy",
           ),
-          formatDateTime(appointment.token_slot.start_datetime, "hh:mm a"),
+          formatDateTime(appointment.token_slot.start_datetime, "hh:mm aaa"),
         ].join("\n"),
         appointment.token ? renderTokenNumber(appointment.token) : "--",
         t(appointment.status),

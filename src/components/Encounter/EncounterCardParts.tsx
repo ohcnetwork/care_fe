@@ -1,3 +1,10 @@
+import {
+  differenceInMilliseconds,
+  isSameYear,
+  isToday,
+  isTomorrow,
+  isYesterday,
+} from "date-fns";
 import { AnimatePresence, motion } from "motion/react";
 import { ComponentProps, ReactNode, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,7 +29,7 @@ import {
   EncounterRead,
   EncounterStatus,
 } from "@/types/emr/encounter/encounter";
-import dayjs from "@/Utils/dayjs";
+import { formatDateTime, parseDate } from "@/Utils/date";
 
 type Encounter = EncounterListRead | EncounterRead;
 
@@ -136,15 +143,14 @@ export function formatEncounterDuration(ms: number) {
   return `${mins}m`;
 }
 
-function formatWhen(date: dayjs.Dayjs, t: (key: string) => string) {
-  const now = dayjs();
-  const time = date.format("h:mm A");
-  if (date.isSame(now, "day")) return `${t("today")}, ${time}`;
-  if (date.isSame(now.add(1, "day"), "day")) return `${t("tomorrow")}, ${time}`;
-  if (date.isSame(now.subtract(1, "day"), "day"))
-    return `${t("yesterday")}, ${time}`;
-  return date.format(
-    date.isSame(now, "year") ? "ddd D MMM, h:mm A" : "D MMM YYYY, h:mm A",
+function formatWhen(date: Date, t: (key: string) => string) {
+  const time = formatDateTime(date, "h:mm a");
+  if (isToday(date)) return `${t("today")}, ${time}`;
+  if (isTomorrow(date)) return `${t("tomorrow")}, ${time}`;
+  if (isYesterday(date)) return `${t("yesterday")}, ${time}`;
+  return formatDateTime(
+    date,
+    isSameYear(date, new Date()) ? "EEE d MMM, h:mm a" : "d MMM yyyy, h:mm a",
   );
 }
 
@@ -166,9 +172,8 @@ function useEncounterTime(encounter: Encounter): EncounterTimeInfo {
   const { t } = useTranslation();
   useMinuteTick();
   const { status, period } = encounter;
-  const start = period.start ? dayjs(period.start) : null;
-  const end = period.end ? dayjs(period.end) : null;
-  const now = dayjs();
+  const start = period.start ? parseDate(period.start) : null;
+  const end = period.end ? parseDate(period.end) : null;
   const muted = !start;
 
   if (ENDED_STATUSES.includes(status)) {
@@ -176,7 +181,9 @@ function useEncounterTime(encounter: Encounter): EncounterTimeInfo {
       value: end
         ? start
           ? t("encounter_time_lasted", {
-              duration: formatEncounterDuration(end.diff(start)),
+              duration: formatEncounterDuration(
+                differenceInMilliseconds(end, start),
+              ),
             })
           : t(`encounter_status__${status}`)
         : start
@@ -202,7 +209,9 @@ function useEncounterTime(encounter: Encounter): EncounterTimeInfo {
   if (status === EncounterStatus.PLANNED) {
     return {
       value: start
-        ? t("encounter_time_starts", { time: start.format("h:mm A") })
+        ? t("encounter_time_starts", {
+            time: formatDateTime(start, "h:mm a"),
+          })
         : t("not_started"),
       context: start ? formatDay(start, t) : undefined,
       struck: false,
@@ -215,7 +224,7 @@ function useEncounterTime(encounter: Encounter): EncounterTimeInfo {
   ) {
     return {
       value: start
-        ? formatEncounterDuration(now.diff(start))
+        ? formatEncounterDuration(differenceInMilliseconds(new Date(), start))
         : t("not_started"),
       context: start
         ? t("encounter_time_since", { time: formatWhen(start, t) })
@@ -269,12 +278,14 @@ export function EncounterTimeLine({
 }
 
 /** The day of a date: "today", "tomorrow", "yesterday" or "Mon 23 Nov". */
-function formatDay(date: dayjs.Dayjs, t: (key: string) => string) {
-  const now = dayjs();
-  if (date.isSame(now, "day")) return t("today");
-  if (date.isSame(now.add(1, "day"), "day")) return t("tomorrow");
-  if (date.isSame(now.subtract(1, "day"), "day")) return t("yesterday");
-  return date.format(date.isSame(now, "year") ? "ddd D MMM" : "D MMM YYYY");
+function formatDay(date: Date, t: (key: string) => string) {
+  if (isToday(date)) return t("today");
+  if (isTomorrow(date)) return t("tomorrow");
+  if (isYesterday(date)) return t("yesterday");
+  return formatDateTime(
+    date,
+    isSameYear(date, new Date()) ? "EEE d MMM" : "d MMM yyyy",
+  );
 }
 
 /**

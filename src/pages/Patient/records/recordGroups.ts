@@ -1,11 +1,12 @@
-import dayjs from "dayjs";
+import { isToday, isYesterday } from "date-fns";
 import { TFunction } from "i18next";
 
+import { formatDateTime } from "@/Utils/utils";
+
 function dateGroupLabel(date: string, t: TFunction) {
-  const day = dayjs(date);
-  if (day.isSame(dayjs(), "day")) return t("today");
-  if (day.isSame(dayjs().subtract(1, "day"), "day")) return t("yesterday");
-  return day.format("MMMM YYYY");
+  if (isToday(date)) return t("today");
+  if (isYesterday(date)) return t("yesterday");
+  return formatDateTime(date, "MMMM yyyy");
 }
 
 export function uniqueById<T extends { id: string }>(records: T[]) {

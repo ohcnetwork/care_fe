@@ -1,6 +1,7 @@
-import dayjs from "dayjs";
 import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
+
+import { formatDateTime } from "@/Utils/utils";
 
 import { cn } from "@/lib/utils";
 
@@ -166,7 +167,10 @@ export default function PatientPrescriptionDetail({
           </h1>
           <p className="text-sm text-muted-foreground">
             {[
-              dayjs(prescription.created_date).format("DD MMM YYYY, h:mm a"),
+              formatDateTime(
+                prescription.created_date,
+                "dd MMM yyyy, h:mm aaa",
+              ),
               t("medicine_count", {
                 count: medications.length,
               }),

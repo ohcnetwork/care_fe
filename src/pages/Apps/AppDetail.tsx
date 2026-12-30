@@ -356,7 +356,7 @@ function InfoStrip({ app }: { app: AppStorePlugin }) {
     items.push({
       label: t("app_store_updated"),
       value: relativeTime(app.updated_at),
-      detail: formatDateTime(app.updated_at, "D MMM YYYY"),
+      detail: formatDateTime(app.updated_at, "d MMM yyyy"),
     });
   }
   if (app.license) {
@@ -465,7 +465,7 @@ function InformationPanel({
   if (app?.approved_at) {
     rows.push({
       label: t("app_store_listed"),
-      value: formatDateTime(app.approved_at, "D MMM YYYY"),
+      value: formatDateTime(app.approved_at, "d MMM yyyy"),
     });
   }
 

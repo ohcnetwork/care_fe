@@ -70,7 +70,7 @@ export default function ArchivedFileDialog({
             )}
             <span className="whitespace-nowrap">
               {t("archived_at")}:{" "}
-              {formatDateTime(file.archived_datetime, "DD MMM YYYY, hh:mm A")}
+              {formatDateTime(file.archived_datetime, "dd MMM yyyy, hh:mm a")}
             </span>
           </div>
         </div>

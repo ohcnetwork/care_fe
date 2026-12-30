@@ -17,8 +17,7 @@ import {
   type PlotGroup,
   plotGroupCodes,
 } from "@/types/emr/observation/plotConfig";
-import dayjs from "@/Utils/dayjs";
-import { formatName, relativeTime } from "@/Utils/utils";
+import { formatDateTime, formatName, relativeTime } from "@/Utils/utils";
 
 import { type Domain, formatValue, normalRangeText } from "./plotAxis";
 import { type BalanceBucket, buildBalance } from "./plotBalance";
@@ -95,8 +94,8 @@ interface PlotCardProps {
 /** "3 Dec" for a day, "3 Dec, 08:00–16:00" for a shift. */
 function bucketLabel(bucket: BalanceBucket, bucketHours = 24) {
   return bucketHours === 24
-    ? dayjs(bucket.start).format("D MMM")
-    : `${dayjs(bucket.start).format("D MMM, HH:mm")}–${dayjs(bucket.end).format("HH:mm")}`;
+    ? formatDateTime(bucket.start, "d MMM")
+    : `${formatDateTime(bucket.start, "d MMM, HH:mm")}–${formatDateTime(bucket.end, "HH:mm")}`;
 }
 
 /**
@@ -212,7 +211,7 @@ export function PlotCard({
             ? "plot_balance_running_since_incomplete"
             : "plot_balance_running_since",
           {
-            start: dayjs(buckets[0].start).format("D MMM HH:mm"),
+            start: formatDateTime(buckets[0].start, "d MMM HH:mm"),
             value: signed(focusBucket.cumulative, group.precision),
             unit,
           },
@@ -262,7 +261,7 @@ export function PlotCard({
       ? undefined
       : hovered
         ? [
-            dayjs(focusTime).format("D MMM, HH:mm"),
+            formatDateTime(focusTime, "d MMM, HH:mm"),
             enteredBy ? formatName(enteredBy) : undefined,
           ]
             .filter(Boolean)

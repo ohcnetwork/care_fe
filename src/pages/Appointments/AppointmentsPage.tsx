@@ -82,7 +82,12 @@ import {
 import scheduleApis from "@/types/scheduling/scheduleApi";
 import query from "@/Utils/request/query";
 import { useView } from "@/Utils/useView";
-import { dateQueryString, formatDateTime, goBack } from "@/Utils/utils";
+import {
+  dateQueryString,
+  formatDateTime,
+  goBack,
+  parseLocalDate,
+} from "@/Utils/utils";
 
 import { PatientAge } from "@/components/Patient/PatientAge";
 import { ScheduleResourceIcon } from "@/components/Schedule/ScheduleResourceIcon";
@@ -295,10 +300,10 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
               ...query,
               date: undefined,
               date_from: dateRange?.from
-                ? dateQueryString(dateRange?.from as Date)
+                ? dateQueryString(dateRange.from)
                 : undefined,
               date_to: dateRange?.to
-                ? dateQueryString(dateRange?.to as Date)
+                ? dateQueryString(dateRange.to)
                 : undefined,
             };
           }
@@ -320,8 +325,8 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
     date:
       qParams.date_from || qParams.date_to
         ? {
-            from: qParams.date_from ? new Date(qParams.date_from) : undefined,
-            to: qParams.date_to ? new Date(qParams.date_to) : undefined,
+            from: parseLocalDate(qParams.date_from),
+            to: parseLocalDate(qParams.date_to),
           }
         : undefined,
   });
@@ -807,7 +812,7 @@ function AppointmentCard({
       <p className="text-xs text-gray-500 mt-1 mb-2">
         {formatDateTime(
           appointment.token_slot.start_datetime,
-          "ddd, DD MMM YYYY, HH:mm",
+          "EEE, dd MMM yyyy, HH:mm",
         )}
       </p>
       <div className="flex flex-wrap gap-1">

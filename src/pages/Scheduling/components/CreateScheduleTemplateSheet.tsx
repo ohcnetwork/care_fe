@@ -1,7 +1,7 @@
 import careConfig from "@careConfig";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import dayjs from "dayjs";
+import { isBefore, startOfDay } from "date-fns";
 import { useForm } from "react-hook-form";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -48,6 +48,7 @@ import { useQueryParams } from "@/lib/router/queryParams";
 import { scheduleHomeSearch } from "@/lib/router/search/scheduling";
 import { ScheduleEncounterDefaultsFields } from "@/pages/Scheduling/components/ScheduleEncounterDefaultsFields";
 import { ScheduleValidityField } from "@/pages/Scheduling/components/ScheduleValidityField";
+import { isScheduleTimeBefore } from "@/pages/Scheduling/dateValidation";
 import {
   calculateSlotDuration,
   getSlotsPerSession,
@@ -95,7 +96,7 @@ export default function CreateScheduleTemplateSheet({
       name: z.string().trim().min(1, t("field_required")),
       valid_from: z
         .date({ error: t("field_required") })
-        .min(dayjs().startOf("day").toDate(), {
+        .min(startOfDay(new Date()), {
           message: t("schedule_creation_for_past_validation_error"),
         }),
       valid_to: z.date({ error: t("field_required") }),
@@ -170,12 +171,7 @@ export default function CreateScheduleTemplateSheet({
               }),
             ])
             .refine(
-              (data) => {
-                // Validate each availability's time range
-                const startTime = dayjs(data.start_time, "HH:mm");
-                const endTime = dayjs(data.end_time, "HH:mm");
-                return startTime.isBefore(endTime);
-              },
+              (data) => isScheduleTimeBefore(data.start_time, data.end_time),
               {
                 message: t("start_time_must_be_before_end_time"),
                 path: ["start_time"], // This will show error at the start_time field
@@ -204,7 +200,8 @@ export default function CreateScheduleTemplateSheet({
         .min(1, t("schedule_sessions_min_error")),
     })
     .refine(
-      (data) => !dayjs(data.valid_to).isBefore(dayjs(data.valid_from), "day"),
+      (data) =>
+        !isBefore(startOfDay(data.valid_to), startOfDay(data.valid_from)),
       {
         path: ["valid_to"],
         message: t("to_date_equal_or_after_from_date"),
