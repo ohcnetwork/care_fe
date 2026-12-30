@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { deactivateIdentifierConfig } from "tests/helper/patientSeed";
+import { expect, test } from "tests/test";
 
 // Use the authenticated state
 test.use({ storageState: "tests/.auth/user.json" });

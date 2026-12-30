@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { createFacility } from "tests/helper/facilitySeed";
 import {
   createLocation,
@@ -7,6 +6,7 @@ import {
 } from "tests/helper/locations";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test } from "tests/test";
 
 import {
   addSheet,

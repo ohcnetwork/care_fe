@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Page, type Request, test } from "@playwright/test";
 import { setEncounterStatus } from "tests/helper/encounter";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import {
@@ -17,6 +16,7 @@ import {
 } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, type Page, type Request, test } from "tests/test";
 
 /**
  * Filling an encounter form (`flows/clinical/questionnaire-response/fill-a-form`):

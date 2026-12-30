@@ -1,11 +1,12 @@
+import { faker } from "@faker-js/faker";
+import { format, parseISO } from "date-fns";
 import {
   expect,
   test,
   type APIRequestContext,
   type Locator,
   type Page,
-} from "@playwright/test";
-import { format, parseISO } from "date-fns";
+} from "tests/test";
 
 import type { AppointmentStatus } from "@/types/scheduling/schedule";
 import type { TokenRead } from "@/types/tokens/token/token";
@@ -21,7 +22,12 @@ import {
   scheduleInformation,
 } from "tests/helper/appointments";
 import { createTestPatient } from "tests/helper/patient";
-import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
+import { createIdentifierConfig } from "tests/helper/patientSeed";
+import {
+  apiRequest,
+  createRoleUser,
+  newSignedInPage,
+} from "tests/helper/roleUser";
 import {
   bookAppointment,
   createSchedule,
@@ -132,6 +138,12 @@ test("the board and the list place each appointment by its status", async ({
     booked.appointment.id,
     (await ensureTokenCategory(request, "practitioner")).id,
   );
+  const identifier = await createIdentifierConfig();
+  const identifierValue = faker.string.alphanumeric(10);
+  await apiRequest(`/api/v1/patient/${booked.patientId}/update_identifier/`, {
+    body: { config: identifier.id, value: identifierValue },
+  });
+  const officialIdentifier = `${identifier.config.display}:${identifierValue}`;
 
   await page.goto(fixture.boardPath);
 
@@ -151,9 +163,9 @@ test("the board and the list place each appointment by its status", async ({
       // One status per column: no status filter.
       await expect(cards.getByRole("button")).toHaveCount(0);
     }
-    await expect(
-      boardCard(boardColumn(page, "Booked"), booked.name),
-    ).toContainText(`Token${tokenNumber(token)}`);
+    const bookedCard = boardCard(boardColumn(page, "Booked"), booked.name);
+    await expect(bookedCard).toContainText(`Token${tokenNumber(token)}`);
+    await expect(bookedCard).toContainText(officialIdentifier);
     await expect(
       boardCard(boardColumn(page, "Checked-In"), checkedIn.name),
     ).not.toContainText("Token");
@@ -199,7 +211,7 @@ test("the board and the list place each appointment by its status", async ({
     const rows = page.getByRole("rowgroup").last().getByRole("row");
     await expect(rows).toHaveCount(1);
     await expect(rows.getByRole("cell")).toHaveText([
-      new RegExp(`^${booked.name}`),
+      new RegExp(`^${booked.name}.*${officialIdentifier}$`),
       fixture.practitioner.name,
       "Booked",
       tokenNumber(token),
