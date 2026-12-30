@@ -122,7 +122,8 @@ export interface PrescribedOrder {
   prescriptionId: string;
 }
 
-function dosageInstruction(opts: OrderOptions) {
+/** The dosage instruction an order sends, built from its {@link OrderOptions}. */
+export function dosageInstruction(opts: OrderOptions) {
   if (opts.dosageInstruction) return opts.dosageInstruction;
   const code = opts.frequency ?? "QD";
   const { display, ...repeat } = FREQUENCIES[code];
