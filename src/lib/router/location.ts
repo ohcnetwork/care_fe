@@ -1,4 +1,9 @@
-import { type ParsedLocation, useRouterState } from "@tanstack/react-router";
+import {
+  type AnyRouter,
+  type ParsedLocation,
+  type RouterState,
+  useRouterState,
+} from "@tanstack/react-router";
 import { useLayoutEffect, useRef } from "react";
 
 import { isShowingPreviousPage } from "@/lib/router/previousPage";
@@ -25,16 +30,27 @@ export function useCurrentLocation(): ParsedLocation {
   const router = getRouter();
   return useRouterState({
     router,
-    select: (state) =>
-      isShowingPreviousPage(router, state)
-        ? (state.resolvedLocation ?? state.location)
-        : state.location,
+    select: (state) => selectCurrentLocation(router, state),
   });
 }
 
 /** The path name (`/facility/123/overview`) of the page that is on screen. */
 export function usePathname(): string {
-  return useCurrentLocation().pathname || "/";
+  const router = getRouter();
+  // Select the string, so a query or hash change does not render consumers.
+  return useRouterState({
+    router,
+    select: (state) => selectCurrentLocation(router, state).pathname || "/",
+  });
+}
+
+function selectCurrentLocation(
+  router: AnyRouter,
+  state: RouterState<AnyRouter["routeTree"]>,
+): ParsedLocation {
+  return isShowingPreviousPage(router, state)
+    ? (state.resolvedLocation ?? state.location)
+    : state.location;
 }
 
 /**

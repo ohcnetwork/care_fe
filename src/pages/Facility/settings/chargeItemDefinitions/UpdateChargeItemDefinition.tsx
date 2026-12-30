@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Navigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -74,12 +75,13 @@ export function UpdateChargeItemDefinition({
 
   if (!chargeItemDefinition) {
     console.warn("No charge item definition found with ID:", slug);
-    navigate({
-      to: "/facility/$facilityId/settings/charge_item_definitions",
-      params: { facilityId },
-      replace: true,
-    });
-    return null;
+    return (
+      <Navigate
+        to="/facility/$facilityId/settings/charge_item_definitions"
+        params={{ facilityId }}
+        replace
+      />
+    );
   }
 
   const handleSuccess = () => {

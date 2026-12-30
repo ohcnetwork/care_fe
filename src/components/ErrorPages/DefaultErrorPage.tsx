@@ -19,6 +19,9 @@ const snellenLines = [
   "R E T U R N T O C A R E",
 ];
 
+const SPOTLIGHT_MASK =
+  "radial-gradient(circle 180px at var(--mx, 0px) var(--my, 0px), rgba(0,0,0,0) 0%, rgba(0,0,0,1) 70%)";
+
 interface ErrorPageProps {
   forError?: ErrorType;
   title?: string;
@@ -31,30 +34,24 @@ export default function ErrorPage({
   ...props
 }: ErrorPageProps) {
   const { t } = useTranslation();
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
   const [isHovering, setIsHovering] = useState(false);
   const touchTimeoutId = useRef(null);
   const [isUnblurred, setIsUnblurred] = useState(false);
   const [isTouched, setIsTouched] = useState(false);
 
+  // Pointer position goes to CSS variables, not React state, so moving the
+  // mouse doesn't re-render the page.
   useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      const rect = containerRef.current?.getBoundingClientRect();
-      if (rect) {
-        setMousePos({
-          x: e.clientX - rect.left,
-          y: e.clientY - rect.top,
-        });
-      }
-    };
-
     const container = containerRef.current;
-    container?.addEventListener("mousemove", handleMouseMove);
-
-    return () => {
-      container?.removeEventListener("mousemove", handleMouseMove);
+    if (!container) return;
+    const handleMouseMove = (e: MouseEvent) => {
+      const rect = container.getBoundingClientRect();
+      container.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+      container.style.setProperty("--my", `${e.clientY - rect.top}px`);
     };
+    container.addEventListener("mousemove", handleMouseMove);
+    return () => container.removeEventListener("mousemove", handleMouseMove);
   }, []);
 
   const handleTouchStart = () => {
@@ -135,8 +132,8 @@ export default function ErrorPage({
             <div
               className="absolute inset-0 z-20 pointer-events-none"
               style={{
-                WebkitMaskImage: `radial-gradient(circle 180px at ${mousePos.x}px ${mousePos.y}px, rgba(0,0,0,0) 0%, rgba(0,0,0,1) 70%)`,
-                maskImage: `radial-gradient(circle 180px at ${mousePos.x}px ${mousePos.y}px, rgba(0,0,0,0) 0%, rgba(0,0,0,1) 70%)`,
+                WebkitMaskImage: SPOTLIGHT_MASK,
+                maskImage: SPOTLIGHT_MASK,
                 WebkitBackdropFilter: "blur(2px)",
                 backdropFilter: "blur(2px)",
               }}

@@ -79,7 +79,12 @@ import {
   XCircleIcon,
 } from "lucide-react";
 import React, { useEffect, useState } from "react";
-import { useFieldArray, UseFormReturn } from "react-hook-form";
+import {
+  useFieldArray,
+  UseFormReturn,
+  useFormState,
+  useWatch,
+} from "react-hook-form";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -95,7 +100,10 @@ export const BillMedicationsPrescriptionCard = ({
 }) => {
   const { t } = useTranslation();
 
-  const prescription = form.watch(`${name}.prescription`);
+  const prescription = useWatch({
+    control: form.control,
+    name: `${name}.prescription`,
+  });
 
   const { remove, fields } = useFieldArray({
     control: form.control,
@@ -176,7 +184,7 @@ export const BillMedicationsOtherItemsCard = ({
   form: UseFormReturn<z.infer<typeof billMedicationsFormSchema>>;
 }) => {
   const { t } = useTranslation();
-  const items = form.watch("otherItems");
+  const items = useWatch({ control: form.control, name: "otherItems" });
 
   const { remove } = useFieldArray({
     control: form.control,
@@ -276,14 +284,23 @@ const PrescriptionSummary = ({
     },
   });
 
-  const prescription = form.watch(`${name}.prescription`);
+  const prescription = useWatch({
+    control: form.control,
+    name: `${name}.prescription`,
+  });
   const encounter = prescription.encounter;
   const isActive = prescription.status === PrescriptionStatus.active;
 
-  const items = form.watch(`${name}.items`);
+  const items = useWatch({ control: form.control, name: `${name}.items` });
+  // Scoped form state: reading `form.formState` here would subscribe the form
+  // root to every dirty-state change.
+  const markCompleteFormState = useFormState({
+    control: form.control,
+    name: `${name}.markComplete`,
+  });
   const isMarkCompleteDirty = form.getFieldState(
     `${name}.markComplete`,
-    form.formState,
+    markCompleteFormState,
   ).isDirty;
 
   const shouldMarkComplete = items
@@ -446,6 +463,60 @@ const PrescriptionSummary = ({
   );
 };
 
+// Its own component so the hook-scoped watch of this prescription's items
+// re-renders only the checkbox, not the whole bill.
+const HeaderSelectAll = ({
+  form,
+  name,
+}: {
+  form: UseFormReturn<z.infer<typeof billMedicationsFormSchema>>;
+  name: `prescriptions.${number}`;
+}) => {
+  const eligibleItems = useWatch({
+    control: form.control,
+    name: `${name}.items`,
+  })
+    .map((item, index) => ({ item, index }))
+    .filter((entry) => isMedicationDispenseable(entry.item.medication));
+
+  return (
+    <FormField
+      control={form.control}
+      name={`${name}.items`}
+      render={() => (
+        <FormItem>
+          <FormControl>
+            <Checkbox
+              checked={(() => {
+                if (eligibleItems.length === 0) {
+                  return false;
+                }
+                if (eligibleItems.every((entry) => entry.item.isSelected)) {
+                  return true;
+                }
+                if (eligibleItems.every((entry) => !entry.item.isSelected)) {
+                  return false;
+                }
+                return "indeterminate";
+              })()}
+              onCheckedChange={(checked) => {
+                form.setValues(
+                  Object.fromEntries(
+                    eligibleItems.map((entry) => [
+                      `${name}.items.${entry.index}.isSelected`,
+                      !!checked,
+                    ]),
+                  ),
+                );
+              }}
+            />
+          </FormControl>
+        </FormItem>
+      )}
+    />
+  );
+};
+
 const HeaderRow = ({
   form,
   name,
@@ -455,57 +526,10 @@ const HeaderRow = ({
 }) => {
   const { t } = useTranslation();
 
-  const eligibleItems =
-    form && name
-      ? form
-          .watch(`${name}.items`)
-          .map((item, index) => ({ item, index }))
-          .filter((entry) => isMedicationDispenseable(entry.item.medication))
-      : [];
-
   return (
     <>
       <div className="col-start-1 bg-gray-100 py-1 px-3 flex items-center">
-        {form && name && (
-          <FormField
-            control={form.control}
-            name={`${name}.items`}
-            render={() => (
-              <FormItem>
-                <FormControl>
-                  <Checkbox
-                    checked={(() => {
-                      if (eligibleItems.length === 0) {
-                        return false;
-                      }
-                      if (
-                        eligibleItems.every((entry) => entry.item.isSelected)
-                      ) {
-                        return true;
-                      }
-                      if (
-                        eligibleItems.every((entry) => !entry.item.isSelected)
-                      ) {
-                        return false;
-                      }
-                      return "indeterminate";
-                    })()}
-                    onCheckedChange={(checked) => {
-                      form.setValues(
-                        Object.fromEntries(
-                          eligibleItems.map((entry) => [
-                            `${name}.items.${entry.index}.isSelected`,
-                            !!checked,
-                          ]),
-                        ),
-                      );
-                    }}
-                  />
-                </FormControl>
-              </FormItem>
-            )}
-          />
-        )}
+        {form && name && <HeaderSelectAll form={form} name={name} />}
       </div>
       <div className="bg-gray-100 py-1 px-3 flex items-center">
         <span className="text-sm font-medium text-gray-700">
@@ -561,12 +585,27 @@ const MedicineLineItem = ({
     null,
   );
 
-  const isSelected = form.watch(`${name}.isSelected`);
-  const medication = form.watch(`${name}.medication`);
-  const dosageInstructions = form.watch(`${name}.dosageInstructions`);
-  const productKnowledge = form.watch(`${name}.productKnowledge`);
-  const substitution = form.watch(`${name}.substitution`);
-  const lots = form.watch(`${name}.lots`);
+  const isSelected = useWatch({
+    control: form.control,
+    name: `${name}.isSelected`,
+  });
+  const medication = useWatch({
+    control: form.control,
+    name: `${name}.medication`,
+  });
+  const dosageInstructions = useWatch({
+    control: form.control,
+    name: `${name}.dosageInstructions`,
+  });
+  const productKnowledge = useWatch({
+    control: form.control,
+    name: `${name}.productKnowledge`,
+  });
+  const substitution = useWatch({
+    control: form.control,
+    name: `${name}.substitution`,
+  });
+  const lots = useWatch({ control: form.control, name: `${name}.lots` });
 
   const canDispense = isMedicationDispenseable(medication);
 
@@ -917,11 +956,26 @@ const MedicineLineItemMedication = ({
 }) => {
   const { t } = useTranslation();
 
-  const isSelected = form.watch(`${name}.isSelected`);
-  const medication = form.watch(`${name}.medication`);
-  const productKnowledge = form.watch(`${name}.productKnowledge`);
-  const substitution = form.watch(`${name}.substitution`);
-  const dosageInstructions = form.watch(`${name}.dosageInstructions`);
+  const isSelected = useWatch({
+    control: form.control,
+    name: `${name}.isSelected`,
+  });
+  const medication = useWatch({
+    control: form.control,
+    name: `${name}.medication`,
+  });
+  const productKnowledge = useWatch({
+    control: form.control,
+    name: `${name}.productKnowledge`,
+  });
+  const substitution = useWatch({
+    control: form.control,
+    name: `${name}.substitution`,
+  });
+  const dosageInstructions = useWatch({
+    control: form.control,
+    name: `${name}.dosageInstructions`,
+  });
 
   const effectiveProductKnowledge =
     substitution?.substitutedProductKnowledge || productKnowledge;

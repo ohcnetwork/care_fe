@@ -91,7 +91,9 @@ export default function BedAvailabilityDashboard({
     isLoadingError,
     refetch,
   } = useQuery({
-    queryKey: ["facility-locations-all", facilityId, qParams.refresh],
+    // Not keyed on `refresh`: `handleRefresh` refetches this entry, and a new
+    // key per click would fetch every bed twice and keep a copy per click.
+    queryKey: ["facility-locations-all", facilityId],
     queryFn: query.paginated(locationApi.list, {
       pathParams: { facility_id: facilityId },
       // Get all beds. Page in the backend's unique ID order: `sort_index`

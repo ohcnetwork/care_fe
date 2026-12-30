@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { Building, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,9 +6,12 @@ import { OrgSelector } from "@/components/Questionnaire/OrgSelector";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import useAuthUser from "@/hooks/useAuthUser";
+import { useInfiniteList } from "@/hooks/useInfiniteList";
 import organizationApi from "@/types/organization/organizationApi";
 import { WorkspaceOrganizationRead } from "@/types/workspace/workspace";
 import query from "@/Utils/request/query";
+
+const PAGE_SIZE = 50;
 
 interface WorkspaceInstanceOrganizationSelectorProps {
   value: string[];
@@ -27,12 +29,17 @@ export function WorkspaceInstanceOrganizationSelector({
   const { t } = useTranslation();
   const user = useAuthUser();
   const [search, setSearch] = useState("");
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["workspace-organization-options", user.id, search],
-    queryFn: query.paginated(organizationApi.list, {
-      queryParams: { name: search || undefined },
-    }),
-  });
+  // The list can hold every organization of a state, so "Load More" fetches
+  // the next offset. Selected organizations come from `organizations`.
+  const { data, isLoading, isError, refetch, hasNextPage, fetchNextPage } =
+    useInfiniteList({
+      queryKey: ["workspace-organization-options", user.id, search],
+      ...query.infinite(organizationApi.list, {
+        queryParams: { name: search || undefined },
+        pageSize: PAGE_SIZE,
+        debounceInterval: 500,
+      }),
+    });
   const removeOrganization = (id: string) => {
     if (disabled) return;
     onChange(
@@ -49,6 +56,11 @@ export function WorkspaceInstanceOrganizationSelector({
         onSearchChange={setSearch}
         isLoading={isLoading}
         organizations={data}
+        onLoadMore={
+          hasNextPage
+            ? () => fetchNextPage({ cancelRefetch: false })
+            : undefined
+        }
         onToggle={(id) => {
           if (disabled) return;
           if (value.includes(id)) {

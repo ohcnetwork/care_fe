@@ -10,6 +10,9 @@ import type { OverrideContextType, OverrideProviderProps } from "./types";
 
 import { usePathname } from "@/lib/router/location";
 
+// Stable default, so the memos below hold when no context is passed.
+const EMPTY_CONTEXT: Readonly<Partial<OverrideContextType>> = Object.freeze({});
+
 /**
  * OverrideProvider - Provides global context for the override system
  *
@@ -29,7 +32,7 @@ import { usePathname } from "@/lib/router/location";
  */
 export function OverrideProvider({
   children,
-  context: externalContext = {},
+  context: externalContext = EMPTY_CONTEXT,
 }: OverrideProviderProps) {
   // Get current route/page info
   const path = usePathname();

@@ -3,25 +3,36 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
 import { Spinner } from "@/components/ui/spinner";
-import { BillMedicationLineItemSchemaType } from "@/pages/Facility/services/pharmacy/billMedications/formSchema";
+import { billMedicationsFormSchema } from "@/pages/Facility/services/pharmacy/billMedications/formSchema";
 import { calculateTotalPriceWithQuantity } from "@/types/base/monetaryComponent/monetaryComponent";
 import { MAX_DISPENSES_PER_DISPENSE_ORDER } from "@/types/emr/dispenseOrder/dispenseOrder";
 import { add } from "@/Utils/decimal";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { AlertTriangleIcon, ArrowRightIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Control, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { z } from "zod";
 
 interface Props {
   isBillingMedications: boolean;
-  items: BillMedicationLineItemSchemaType[];
+  control: Control<z.infer<typeof billMedicationsFormSchema>>;
 }
 
 export const BillMedicationsFooter = ({
   isBillingMedications,
-  items,
+  control,
 }: Props) => {
   const { t } = useTranslation();
+
+  // Watched here rather than in the form root, so a keystroke re-renders the
+  // footer total instead of the whole bill.
+  const prescriptions = useWatch({ control, name: "prescriptions" });
+  const otherItems = useWatch({ control, name: "otherItems" });
+  const items = [
+    ...prescriptions.flatMap((prescription) => prescription.items),
+    ...otherItems,
+  ];
 
   const selectedItems = items.filter((item) => item.isSelected);
 

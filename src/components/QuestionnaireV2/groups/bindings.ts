@@ -14,6 +14,17 @@ import type { Question } from "@/types/questionnaire/question";
 import type { GroupField, RegisteredGroupDefinition } from "./registry";
 import { compatibleGroupFields } from "./schema";
 
+// buildLinkIndex walks the whole questionnaire (plus a cycle check); the
+// questionnaire's question list is immutable, so index it once per list
+// instead of once per group row per render.
+const linkIndexCache = new WeakMap<Question[], Record<string, string>>();
+function cachedLinkIndex(questions: Question[]) {
+  let index = linkIndexCache.get(questions);
+  if (!index)
+    linkIndexCache.set(questions, (index = buildLinkIndex(questions)));
+  return index;
+}
+
 export function groupBindings(
   group: Question,
   definition: RegisteredGroupDefinition,
@@ -22,7 +33,7 @@ export function groupBindings(
   errors: readonly QuestionValidationError[],
   disabled: boolean,
 ): Record<string, GroupField | null> {
-  const index = buildLinkIndex(questions);
+  const index = cachedLinkIndex(questions);
   const states = new Map<
     string,
     { disabled: boolean; hidden: boolean; readOnly: boolean }

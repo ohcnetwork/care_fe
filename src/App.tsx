@@ -19,7 +19,8 @@ import { Suspense, useEffect } from "react";
 
 const ScrollToTop = () => {
   useLocationChange(() => {
-    window.scrollTo(0, 0);
+    // `html` has `scroll-smooth`: jump, do not animate.
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   });
 
   return null;

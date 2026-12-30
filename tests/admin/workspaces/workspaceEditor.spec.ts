@@ -282,7 +282,11 @@ async function mockWorkspaceApi(
           organization.name.toLowerCase().includes(name),
         );
         const offset = Number(url.searchParams.get("offset") ?? 0);
-        const limit = Number(url.searchParams.get("limit") ?? 14);
+        // CARE's CareLimitOffsetPagination caps a page at 200.
+        const limit = Math.min(
+          Number(url.searchParams.get("limit") ?? 14),
+          200,
+        );
         await route.fulfill({
           json: {
             count: matching.length,
@@ -1353,6 +1357,46 @@ test("instance organization access searches, replaces, and clears grants while p
       page.getByRole("textbox", { name: "Name", exact: true }),
     ).toHaveValue(record.data.name);
   });
+});
+
+test("instance organization search loads every page of matches", async ({
+  page,
+}) => {
+  const record = workspace("instance");
+  const api = await mockWorkspaceApi(page, { records: [record] });
+  const sharedName = `Shared ${faker.string.alphanumeric(8)}`;
+  // More than the API's 200-per-request cap.
+  const matches = Array.from({ length: 201 }, (_, index) => ({
+    ...api.roleOrganizations[0],
+    id: faker.string.uuid(),
+    name: `${sharedName} ${String(index + 1).padStart(3, "0")}`,
+  }));
+  api.roleOrganizations.push(...matches);
+  const last = matches[matches.length - 1];
+  const access = page.getByRole("region", {
+    name: "Organizations with access",
+    exact: true,
+  });
+  const matchOptions = page.getByRole("option", { name: sharedName });
+  const loadMore = page.getByRole("option", { name: "Load More", exact: true });
+
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+  await openGeneralSettings(page);
+  await access.getByRole("button", { name: /^Search Organizations$/i }).click();
+  await page
+    .getByPlaceholder("Search Organizations", { exact: true })
+    .fill(sharedName);
+  for (const shown of [50, 100, 150, 200]) {
+    await expect(matchOptions).toHaveCount(shown);
+    await loadMore.click();
+  }
+  await expect(matchOptions).toHaveCount(201);
+  await expect(loadMore).toHaveCount(0);
+  await page.getByRole("option", { name: last.name, exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(
+    access.getByRole("button", { name: `Remove ${last.name}`, exact: true }),
+  ).toBeVisible();
 });
 
 test("facility configuration stays scoped and saves department access separately", async ({

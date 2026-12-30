@@ -5,6 +5,7 @@ import careConfig from "@careConfig";
 
 import {
   AppVersionInfo,
+  claimAutoUpdate,
   fetchBuildMeta,
   getStoredVersionInfo,
   performAppUpdate,
@@ -30,7 +31,7 @@ interface UseAppVersionReturn {
  * On initial mount:
  * - If no stored version (first visit): stores current version without reload
  * - If stored version differs from server and user is on the root route (`/`):
- *   auto-updates (clears caches + reloads)
+ *   auto-updates (clears caches + reloads), at most once per version per session
  * - If stored version differs but user is on a non-root route:
  *   sets pendingUpdate state (user must confirm via toast)
  *
@@ -78,8 +79,13 @@ export function useAppVersion(): UseAppVersionReturn {
     }
 
     // Version differs
-    if (isInitial && window.location.pathname === "/") {
-      // Initial check on root route: auto-update
+    if (
+      isInitial &&
+      window.location.pathname === "/" &&
+      claimAutoUpdate(data.version)
+    ) {
+      // Initial check on root route: auto-update (once per version per
+      // session; the claim also stops other mounted instances reloading too)
       performAppUpdate(data.version);
     } else {
       // Non-root initial check or polling check: notify user, wait for confirmation

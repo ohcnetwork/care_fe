@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import actionsJson from "@/config/keyboardShortcuts.json";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -42,6 +49,27 @@ interface ShortcutContextType {
    * Get the display string for a shortcut action ID based on current context
    */
   getShortcutDisplay: (actionId: string) => string | undefined;
+  /**
+   * Push a sub-context override (used by `useShortcutSubContext`). The latest
+   * pushed one applies; returns a function that removes it again.
+   */
+  pushSubContext: (subContext: string) => () => void;
+  /** Like `pushSubContext`, for `ignoreInputFields`. */
+  pushIgnoreInputFields: (ignore: boolean) => () => void;
+}
+
+/**
+ * A stack of overrides: the latest pushed value applies, and removing it
+ * restores the one below (e.g. a sheet's context over its page's).
+ */
+function useOverrideStack<T>() {
+  const [stack, setStack] = useState<{ value: T }[]>([]);
+  const push = useCallback((value: T) => {
+    const entry = { value };
+    setStack((previous) => [...previous, entry]);
+    return () => setStack((previous) => previous.filter((e) => e !== entry));
+  }, []);
+  return [stack.at(-1), push] as const;
 }
 
 const ShortcutContext = createContext<ShortcutContextType | null>(null);
@@ -60,10 +88,19 @@ export function ShortcutProvider({
   ignoreInputFields: defaultIgnoreInputFields = false,
 }: ShortcutProviderProps) {
   const [commandDialogOpen, setCommandDialogOpen] = useState(false);
-  const [subContext, setSubContext] = useState<string | undefined>();
-  const [ignoreInputFields, setIgnoreInputFields] = useState(
+  const [baseSubContext, setSubContext] = useState<string | undefined>();
+  const [baseIgnoreInputFields, setIgnoreInputFields] = useState(
     defaultIgnoreInputFields,
   );
+  const [subContextOverride, pushSubContext] = useOverrideStack<string>();
+  const [ignoreInputFieldsOverride, pushIgnoreInputFields] =
+    useOverrideStack<boolean>();
+  const subContext = subContextOverride
+    ? subContextOverride.value
+    : baseSubContext;
+  const ignoreInputFields = ignoreInputFieldsOverride
+    ? ignoreInputFieldsOverride.value
+    : baseIgnoreInputFields;
   const isMobile = useIsMobile();
 
   // Facility shortcuts logic (moved from useShortcutSubContext)
@@ -146,8 +183,17 @@ export function ShortcutProvider({
       ignoreInputFields,
       setIgnoreInputFields,
       getShortcutDisplay,
+      pushSubContext,
+      pushIgnoreInputFields,
     }),
-    [commandDialogOpen, subContext, ignoreInputFields, getShortcutDisplay],
+    [
+      commandDialogOpen,
+      subContext,
+      ignoreInputFields,
+      getShortcutDisplay,
+      pushSubContext,
+      pushIgnoreInputFields,
+    ],
   );
 
   return (
@@ -230,21 +276,19 @@ export function useShortcutSubContext(
   },
 ) {
   const shortcuts = useShortcuts();
+  const { pushSubContext, pushIgnoreInputFields } = shortcuts;
 
-  // Set sub-context if provided
+  // Depend on the stable push functions only: depending on the context value
+  // would re-run these effects in every user on any shortcut state change.
   useEffect(() => {
-    if (subContext) {
-      shortcuts.setSubContext(subContext);
-      return () => shortcuts.setSubContext(undefined);
-    }
-  }, [subContext, shortcuts]);
+    if (subContext) return pushSubContext(subContext);
+  }, [subContext, pushSubContext]);
 
+  const ignoreInputFields = options?.ignoreInputFields;
   useEffect(() => {
-    if (options?.ignoreInputFields !== undefined) {
-      shortcuts.setIgnoreInputFields(options.ignoreInputFields);
-      return () => shortcuts.setIgnoreInputFields(false);
-    }
-  }, [options?.ignoreInputFields, shortcuts]);
+    if (ignoreInputFields !== undefined)
+      return pushIgnoreInputFields(ignoreInputFields);
+  }, [ignoreInputFields, pushIgnoreInputFields]);
 
   return shortcuts;
 }
