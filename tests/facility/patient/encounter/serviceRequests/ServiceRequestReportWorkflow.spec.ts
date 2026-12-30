@@ -1,4 +1,5 @@
 import { faker } from "@faker-js/faker";
+import { mockTestPlugin } from "tests/helper/testPlugin";
 import {
   expectEscapeRestoresFocus,
   openOverlayFromMenu,
@@ -13,6 +14,8 @@ import { reportTypeCombobox } from "./serviceRequest";
 test.use({ storageState: "tests/.auth/user.json" });
 
 interface ReportWorkflowOptions {
+  orderStatus?: "active" | "completed";
+  category?: "imaging" | "laboratory";
   hasReportCode?: boolean;
   hasExistingReport?: boolean;
   reportStatus?: "preliminary" | "final";
@@ -23,6 +26,8 @@ interface ReportWorkflowOptions {
 async function mockReportWorkflow(
   page: Page,
   {
+    orderStatus = "active",
+    category = "laboratory",
     hasReportCode = false,
     hasExistingReport = false,
     reportStatus = "preliminary",
@@ -110,7 +115,11 @@ async function mockReportWorkflow(
     id: faker.string.uuid(),
     status: reportStatus,
     code,
-    category: { system: "test", code: "lab", display: "Laboratory" },
+    category: {
+      system: "http://terminology.hl7.org/CodeSystem/v2-0074",
+      code: category === "imaging" ? "RAD" : "LAB",
+      display: category === "imaging" ? "Radiology" : "Laboratory",
+    },
     conclusion: faker.lorem.sentence(),
     note: "",
     observations: [],
@@ -137,8 +146,8 @@ async function mockReportWorkflow(
       json: {
         id: serviceRequestId,
         title: activity.title,
-        category: "laboratory",
-        status: "active",
+        category,
+        status: orderStatus,
         intent: "order",
         priority: "routine",
         activity_definition: activity,
@@ -167,6 +176,7 @@ async function mockReportWorkflow(
   return {
     url: `/facility/${facilityId}/service_requests/${serviceRequestId}`,
     serviceRequestUrl,
+    serviceRequestId,
     activity,
     report,
     reportCollectionUrl,
@@ -178,6 +188,33 @@ async function mockReportWorkflow(
 }
 
 test.describe("Service request report workflow", () => {
+  for (const orderStatus of ["active", "completed"] as const) {
+    test(`exposes the order action before a report exists for a request with status ${orderStatus}`, async ({
+      page,
+    }) => {
+      const fixture =
+        await test.step("Open the order before a report exists", async () => {
+          await mockTestPlugin(page);
+          const fixture = await mockReportWorkflow(page, { orderStatus });
+          await page.goto(fixture.url);
+          return fixture;
+        });
+
+      await test.step("Verify patient context and edit permissions for the order action", async () => {
+        const action = page.getByRole("button", {
+          name: "Order action " + fixture.serviceRequestId,
+          exact: true,
+        });
+        await expect(action).toHaveAttribute("data-patient", getPatientId());
+        if (orderStatus === "completed") await expect(action).toBeDisabled();
+        else await expect(action).toBeEnabled();
+        await expect(
+          page.locator("#service-request-section-review"),
+        ).toHaveCount(0);
+      });
+    });
+  }
+
   test("does not copy a fractional template quantity into the draft", async ({
     page,
   }) => {
@@ -304,33 +341,47 @@ test.describe("Service request report workflow", () => {
     ).toHaveCount(0);
   });
 
-  test("allows report creation for a code-only template", async ({ page }) => {
-    const fixture = await mockReportWorkflow(page, { hasReportCode: true });
-    await page.goto(fixture.url);
-    await expect(
-      page.getByRole("button", { name: "Test Results Entry", exact: true }),
-    ).toBeVisible();
-    await reportTypeCombobox(page).click();
-    await page
-      .getByRole("option", {
-        name: `${fixture.report.code.display} (${fixture.report.code.code})`,
-        exact: true,
-      })
-      .click();
+  for (const category of ["laboratory", "imaging"] as const) {
+    test(`uses the ${category} order category for a code-only report`, async ({
+      page,
+    }) => {
+      // An explicit order category can override the activity's laboratory default.
+      const fixture = await mockReportWorkflow(page, {
+        category,
+        hasReportCode: true,
+      });
 
-    const created = page.waitForRequest(fixture.reportCollectionUrl);
-    await page
-      .getByRole("button", { name: "Create Report", exact: true })
-      .click();
-    expect((await created).postDataJSON()).toMatchObject({
-      code: fixture.report.code,
-      service_request: fixture.report.service_request.id,
-      status: "preliminary",
+      await test.step("Choose a report type from the order", async () => {
+        await page.goto(fixture.url);
+        await expect(
+          page.getByRole("button", { name: "Test Results Entry", exact: true }),
+        ).toBeVisible();
+        await reportTypeCombobox(page).click();
+        await page
+          .getByRole("option", {
+            name: `${fixture.report.code.display} (${fixture.report.code.code})`,
+            exact: true,
+          })
+          .click();
+      });
+
+      await test.step("Check the diagnostic service section sent to CARE", async () => {
+        const created = page.waitForRequest(fixture.reportCollectionUrl);
+        await page
+          .getByRole("button", { name: "Create Report", exact: true })
+          .click();
+        expect((await created).postDataJSON()).toMatchObject({
+          code: fixture.report.code,
+          category: fixture.report.category,
+          service_request: fixture.report.service_request.id,
+          status: "preliminary",
+        });
+        await expect(
+          page.getByRole("button", { name: "Save Results", exact: true }),
+        ).toBeVisible();
+      });
     });
-    await expect(
-      page.getByRole("button", { name: "Save Results", exact: true }),
-    ).toBeVisible();
-  });
+  }
 
   test("keeps an existing report editable after its template requirements are removed", async ({
     page,

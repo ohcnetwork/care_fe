@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import { PLUGIN_Component } from "@/PluginEngine";
 import query from "@/Utils/request/query";
 import BackButton from "@/components/Common/BackButton";
 import { PatientHeader } from "@/components/Patient/PatientHeader";
@@ -271,6 +272,13 @@ export default function ServiceRequestShow({
                 pendingReports={pendingReports}
                 locationId={locationId}
                 disableEdit={disableEdit}
+              />
+              <PLUGIN_Component
+                __name="ServiceRequestActions"
+                serviceRequestId={serviceRequestId}
+                facilityId={facilityId}
+                patientId={request.encounter.patient.id}
+                readOnly={disableEdit}
               />
             </div>
 

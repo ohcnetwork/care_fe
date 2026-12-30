@@ -3,7 +3,10 @@ import { Interpretation } from "@/types/base/qualifiedRange/qualifiedRange";
 import { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
 import { ObservationStatus } from "@/types/emr/observation/observation";
 import { ObservationDefinitionRead } from "@/types/emr/observationDefinition/observationDefinition";
-import { Status as ServiceRequestStatus } from "@/types/emr/serviceRequest/serviceRequest";
+import {
+  ServiceRequestReadSpec,
+  Status as ServiceRequestStatus,
+} from "@/types/emr/serviceRequest/serviceRequest";
 import { SpecimenRead } from "@/types/emr/specimen/specimen";
 import { SpecimenDefinitionRead } from "@/types/emr/specimenDefinition/specimenDefinition";
 
@@ -22,6 +25,7 @@ export interface DiagnosticReportFormProps {
   specimens: SpecimenRead[];
   disableEdit: boolean;
   serviceRequestStatus: ServiceRequestStatus;
+  serviceRequestCategory: ServiceRequestReadSpec["category"];
   onReportSaved: (report: SavedReportSignal) => void;
 }
 
