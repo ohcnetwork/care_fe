@@ -1,34 +1,50 @@
-import { createInstrumenter } from "istanbul-lib-instrument";
+import { type NodePath, transformSync, types } from "@babel/core";
+import type { FileCoverageData } from "istanbul-lib-coverage";
+import { programVisitor } from "istanbul-lib-instrument";
 import path from "node:path";
-import type { Plugin, Rollup } from "vite";
-
-/** The build writes the coverage data of each instrumented file here. */
-const COVERAGE_MAP_FILE = "coverage-map.json";
+import type { Plugin } from "vite";
 
 const SRC_DIR = path.resolve(import.meta.dirname, "../src") + path.sep;
 
+// Istanbul asks Babel to turn the initial coverage object into a literal.
+// Leave the static maps out of that literal only. Istanbul still computes
+// its hash over the complete file and returns all maps to the reporter.
+const coverageTypes = {
+  ...types,
+  valueToNode(value: unknown) {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      !("statementMap" in value && "fnMap" in value && "branchMap" in value)
+    ) {
+      return types.valueToNode(value);
+    }
+    const {
+      statementMap: _statements,
+      fnMap: _functions,
+      branchMap: _branches,
+      ...runtime
+    } = value;
+    return types.valueToNode(runtime);
+  },
+};
+
+// @types/istanbul-lib-instrument describes Babel 6 and types the Program
+// path as a string. Version 6 of the instrumenter uses Babel 7.
+const createVisitor = programVisitor as unknown as (
+  builders: typeof coverageTypes,
+  filename: string,
+  options: { coverageGlobalScope: string; coverageGlobalScopeFunc: boolean },
+) => {
+  enter(program: NodePath<types.Program>): void;
+  exit(program: NodePath<types.Program>): { fileCoverage: FileCoverageData };
+};
+
 /**
- * Instruments `src/` with Istanbul so the Playwright tests can report code
- * coverage (see tests/test.ts and docs/testing.md, Code coverage).
- *
- * Istanbul puts all of a file's coverage data in its instrumented code: the
- * statement, function and branch maps, and the source map to the TypeScript
- * file. The source maps alone made the main chunk 40 MB larger, which every
- * page parsed and every test's service worker precached, and the tests read
- * them back from every page. Here the instrumented code has no source maps.
- * The build writes the coverage data of each file, with its source map, to
- * COVERAGE_MAP_FILE, and the tests read only the counters from the pages.
+ * Instrument src/ for Playwright. Pages only need the counters. Each worker
+ * joins them to the static maps and TypeScript source maps in tests/test.ts.
  */
 export function istanbulCoverage(): Plugin {
-  const instrumenter = createInstrumenter({
-    // `globalThis`, not `new Function("return this")()`, which a CSP can block.
-    coverageGlobalScope: "globalThis",
-    coverageGlobalScopeFunc: false,
-    esModules: true,
-    autoWrap: true,
-    preserveComments: true,
-    produceSourceMap: true,
-  });
   const coverageMap: Record<string, object> = {};
 
   return {
@@ -39,18 +55,40 @@ export function istanbulCoverage(): Plugin {
       if (!id.startsWith(SRC_DIR) || !/\.tsx?$/.test(id)) return;
       const { sourcesContent: _, ...inputSourceMap } =
         this.getCombinedSourcemap();
-      const instrumented = instrumenter.instrumentSync(code, id);
-      coverageMap[id] = { ...instrumenter.lastFileCoverage(), inputSourceMap };
-      return {
-        code: instrumented,
-        // Typed with source-map 0.6, whose `version` is a string.
-        map: instrumenter.lastSourceMap() as unknown as Rollup.SourceMapInput,
-      };
+      const visitor = createVisitor(coverageTypes, id, {
+        // Avoid new Function("return this")(), which a CSP can block.
+        coverageGlobalScope: "globalThis",
+        coverageGlobalScopeFunc: false,
+      });
+      const result = transformSync(code, {
+        filename: id,
+        configFile: false,
+        babelrc: false,
+        sourceMaps: true,
+        compact: true,
+        comments: true,
+        parserOpts: { allowReturnOutsideFunction: true, sourceType: "module" },
+        plugins: [
+          {
+            visitor: {
+              Program: {
+                enter: visitor.enter,
+                exit(program) {
+                  const { fileCoverage } = visitor.exit(program);
+                  coverageMap[id] = { ...fileCoverage, inputSourceMap };
+                },
+              },
+            },
+          },
+        ],
+      });
+      if (result?.code == null) throw new Error(`Failed to instrument ${id}`);
+      return { code: result.code, map: result.map };
     },
     generateBundle() {
       this.emitFile({
         type: "asset",
-        fileName: COVERAGE_MAP_FILE,
+        fileName: "coverage-map.json",
         source: JSON.stringify(coverageMap),
       });
     },

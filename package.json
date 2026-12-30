@@ -134,6 +134,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@babel/core": "^7.29.13",
     "@eslint/js": "^9.18.0",
     "@faker-js/faker": "^10.4.0",
     "@playwright/test": "^1.60.0",
@@ -141,6 +142,7 @@
     "@tailwindcss/forms": "^0.5.11",
     "@tailwindcss/typography": "^0.5.19",
     "@tanstack/react-router-devtools": "1.167.4",
+    "@types/babel__core": "^7.20.5",
     "@types/istanbul-lib-coverage": "^2.0.6",
     "@types/istanbul-lib-instrument": "^1.7.8",
     "@types/jsdom": "^30.0.0",
