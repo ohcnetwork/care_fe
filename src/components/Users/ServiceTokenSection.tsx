@@ -64,10 +64,17 @@ export default function ServiceTokenSection({
     generateToken({});
   };
 
-  const handleCopyToken = () => {
-    if (generatedToken) {
-      navigator.clipboard.writeText(generatedToken);
+  const handleCopyToken = async () => {
+    if (!generatedToken) return;
+    if (!navigator.clipboard?.writeText) {
+      toast.error(t("token_copy_failed"));
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(generatedToken);
       toast.success(t("token_copied_to_clipboard"));
+    } catch {
+      toast.error(t("token_copy_failed"));
     }
   };
 

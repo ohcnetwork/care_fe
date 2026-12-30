@@ -166,6 +166,49 @@ test.describe("Service account tokens", () => {
     });
   });
 
+  test("shows an error toast and keeps the token visible when copying fails", async ({
+    page,
+  }) => {
+    const account = await newAccount();
+    await openProfile(page, account);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: () =>
+            Promise.reject(
+              new DOMException("Clipboard denied", "NotAllowedError"),
+            ),
+        },
+      });
+    });
+
+    const token = await generateToken(page);
+    await expectAndDismissToast(page, "Token generated successfully");
+
+    const dialog = page.getByRole("dialog", {
+      name: "Token generated successfully",
+    });
+    // The copy button has no accessible name; it is the only button next to the token.
+    await dialog.locator("code").locator("..").getByRole("button").click();
+
+    await expect(
+      page
+        .locator('li[data-sonner-toast][data-type="error"]')
+        .filter({ hasText: "Couldn't copy the token" }),
+    ).toHaveCount(1);
+    await expect(
+      page
+        .locator("li[data-sonner-toast]")
+        .filter({ hasText: "Token copied to clipboard" }),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('li[data-sonner-toast][data-type="success"]'),
+    ).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("code")).toHaveText(token);
+  });
+
   test("revoking a token cuts off API access at once", async ({
     page,
     request,

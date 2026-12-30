@@ -28,10 +28,17 @@ export function BackupCodesDialog({
 }: BackupCodesDialogProps) {
   const { t } = useTranslation();
 
-  const handleCopyBackupCodes = () => {
-    if (backupCodes.length > 0) {
-      navigator.clipboard.writeText(backupCodes.join("\n"));
+  const handleCopyBackupCodes = async () => {
+    if (backupCodes.length === 0) return;
+    if (!navigator.clipboard?.writeText) {
+      toast.error(t("backup_codes_copy_failed"));
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(backupCodes.join("\n"));
       toast.success(t("backup_codes_copied"));
+    } catch {
+      toast.error(t("backup_codes_copy_failed"));
     }
   };
 
@@ -53,6 +60,7 @@ export function BackupCodesDialog({
     if (backupCodes.length > 0) {
       const printWindow = window.open("", "", "height=600,width=800");
       if (printWindow) {
+        // eslint-disable-next-line @typescript-eslint/no-deprecated
         printWindow.document.write(`
           <html>
             <head>

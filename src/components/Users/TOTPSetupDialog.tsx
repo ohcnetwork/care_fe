@@ -50,10 +50,17 @@ export function TOTPSetupDialog({
     }
   }, [open]);
 
-  const handleCopyKey = () => {
-    if (setupData?.secret_key) {
-      navigator.clipboard.writeText(setupData.secret_key);
+  const handleCopyKey = async () => {
+    if (!setupData?.secret_key) return;
+    if (!navigator.clipboard?.writeText) {
+      toast.error(t("secret_key_copy_failed"));
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(setupData.secret_key);
       toast.success(t("secret_key_copied"));
+    } catch {
+      toast.error(t("secret_key_copy_failed"));
     }
   };
 
