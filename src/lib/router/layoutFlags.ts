@@ -69,6 +69,7 @@ function trimTrailingSlash(path: string) {
 export function useLayoutFlags(): LayoutFlags {
   const router = useRouter();
   return useRouterState({
+    structuralSharing: true,
     select: (state) => {
       const committedPath = state.matches.at(-1)?.pathname;
       if (
