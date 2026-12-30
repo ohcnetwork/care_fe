@@ -10,6 +10,7 @@ import {
   FACILITY_TIME_ZONE,
   type Practitioner,
 } from "tests/helper/appointments";
+import { createLocation } from "tests/helper/locations";
 import {
   expectTokenLabel,
   queueColumn,
@@ -172,6 +173,58 @@ test("generates a token with the default category, in the practitioner's Primary
       page.getByRole("row").filter({ hasText: patientName }),
     ).toContainText(tokenNumber(token));
   });
+});
+
+test("a location's appointment doesn't take over the practitioners' token category", async ({
+  page,
+  request,
+}) => {
+  const category = await ensureTokenCategory(request, "practitioner", {
+    default: true,
+  });
+  const visit = await createTestAppointment(request, {
+    resourceId: practitioner.id,
+    patientNamePrefix: "Token category",
+    name: `Token category ${faker.string.alphanumeric(8)}`,
+  });
+  const location = await createLocation(request, visit.facilityId);
+  const locationVisit = await createTestAppointment(request, {
+    resourceType: "location",
+    resourceId: location.id,
+    patientId: visit.patientId,
+    name: `Token category ${faker.string.alphanumeric(8)}`,
+  });
+  // Other tests can add location categories to the facility, so answer for a
+  // facility that has none.
+  await page.route(
+    (url) =>
+      url.pathname.endsWith("/token/category/") &&
+      url.searchParams.get("resource_type") === "location",
+    (route) => route.fulfill({ json: { count: 0, results: [] } }),
+  );
+
+  const sheet = page.getByRole("dialog", { name: "Generate Token" });
+  const selected = sheet.getByRole("combobox").first();
+  const generateButton = page.getByRole("button", { name: /^Generate Token/ });
+
+  await page.goto(visit.path);
+  await generateButton.click();
+  await expect(selected).toContainText("(Default)");
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(sheet).toBeHidden();
+
+  // Go to the other appointment without a page load, which keeps the cache.
+  await page.evaluate((path) => {
+    history.pushState({}, "", path);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, locationVisit.path);
+  await expect(page.getByText(location.name).first()).toBeVisible();
+  await generateButton.click();
+  await expect(selected).toHaveText("Select token category");
+  await expect(selected).not.toContainText(category.name);
+  await expect(
+    sheet.getByRole("button", { name: /^Generate Token/ }),
+  ).toBeDisabled();
 });
 
 test("an appointment in a final status offers no Generate Token", async ({

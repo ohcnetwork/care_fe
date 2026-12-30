@@ -256,6 +256,41 @@ test.describe("Definition categories", () => {
     expect(matches).toEqual([]);
   });
 
+  test("one settings page doesn't show the categories of the page before it", async ({
+    page,
+  }) => {
+    const category = await createResourceCategory(facilityId, {
+      title: `E2E PK category ${faker.string.alphanumeric(8)}`,
+      resourceType: "product_knowledge",
+    });
+    await page.goto(settingsUrl("product_knowledge"));
+    await expect(categoryCard(page, category.title)).toBeVisible();
+
+    // Hold the next page's list, to look at the page before it arrives.
+    let sendList = () => {};
+    const held = new Promise<void>((resolve) => (sendList = resolve));
+    await page.route(
+      (url) =>
+        url.pathname.endsWith("/resource_category/") &&
+        url.searchParams.get("resource_type") === "charge_item_definition",
+      async (route) => {
+        await held;
+        await route.continue();
+      },
+    );
+    await page
+      .getByRole("link", { name: "Charge Item Definitions", exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", {
+        name: "Charge Item Definitions",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(categoryCard(page, category.title)).toHaveCount(0);
+    sendList();
+  });
+
   test.describe("as a nurse", () => {
     test.use({ storageState: "tests/.auth/nurse.json" });
 

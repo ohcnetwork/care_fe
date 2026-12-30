@@ -57,7 +57,7 @@ export function TokenGenerationSheet({
 
   // Fetch token categories
   const { data: tokenCategories, isLoading: isLoadingCategories } = useQuery({
-    queryKey: ["token_categories", facilityId],
+    queryKey: ["token_categories", facilityId, resourceType],
     queryFn: query(tokenCategoryApis.list, {
       pathParams: { facility_id: facilityId },
       queryParams: {
