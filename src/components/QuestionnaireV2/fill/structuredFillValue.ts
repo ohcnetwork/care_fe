@@ -64,6 +64,86 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+const isBlank = (value: unknown) => value == null || value === "";
+
+function isEmptyQuantity(quantity: unknown): boolean {
+  return (
+    quantity == null ||
+    (isRecord(quantity) && Object.values(quantity).every(isBlank))
+  );
+}
+
+function isEmptyDoseRange(range: unknown): boolean {
+  return (
+    range == null ||
+    (isRecord(range) && Object.values(range).every(isEmptyQuantity))
+  );
+}
+
+/** An empty dose object counts as no dose; the medication card cannot render one. */
+function omitEmptyDose(row: unknown): unknown {
+  if (!isRecord(row) || !Array.isArray(row.dosage_instruction)) return row;
+  return {
+    ...row,
+    dosage_instruction: row.dosage_instruction.map((instruction) => {
+      if (!isRecord(instruction) || !isRecord(instruction.dose_and_rate)) {
+        return instruction;
+      }
+      const doseAndRate = { ...instruction.dose_and_rate };
+      if (isEmptyQuantity(doseAndRate.dose_quantity)) {
+        delete doseAndRate.dose_quantity;
+      }
+      if (isEmptyDoseRange(doseAndRate.dose_range)) {
+        delete doseAndRate.dose_range;
+      }
+      // Unknown keys stay, so a misplaced dose fails instead of vanishing.
+      const isEmpty = Object.keys(doseAndRate).every((key) => key === "type");
+      return {
+        ...instruction,
+        dose_and_rate: isEmpty ? undefined : doseAndRate,
+      };
+    }),
+  };
+}
+
+function isInvalidQuantity(quantity: unknown): boolean {
+  return (
+    !isRecord(quantity) ||
+    !(
+      typeof quantity.value === "string" || typeof quantity.value === "number"
+    ) ||
+    isBlank(quantity.value) ||
+    !isRecord(quantity.unit)
+  );
+}
+
+/** A supplied dose must render and be unambiguous, whatever the row's status. */
+function doseShapeError(row: unknown): string | null {
+  if (!isRecord(row) || !Array.isArray(row.dosage_instruction)) return null;
+  for (const instruction of row.dosage_instruction) {
+    if (!isRecord(instruction) || instruction.dose_and_rate == null) continue;
+    const doseAndRate = instruction.dose_and_rate;
+    if (!isRecord(doseAndRate)) return "dose_and_rate must be an object";
+    const quantity = doseAndRate.dose_quantity;
+    const range = doseAndRate.dose_range;
+    if (quantity !== undefined && range !== undefined) {
+      return "provide either dose_quantity or dose_range, not both";
+    }
+    if (quantity !== undefined && isInvalidQuantity(quantity)) {
+      return "dose_quantity needs a value and a unit";
+    }
+    if (
+      range !== undefined &&
+      (!isRecord(range) ||
+        isInvalidQuantity(range.low) ||
+        isInvalidQuantity(range.high))
+    ) {
+      return "dose_range needs a low and a high, each with a value and a unit";
+    }
+  }
+  return null;
+}
+
 /** These clinical lists accept complete changed rows, preserving every row
  *  omitted by the caller. Other structured inputs keep replacement semantics. */
 function mergeClinicalRows(
@@ -242,6 +322,12 @@ export function coerceStructuredFillValue(
         type === "procedure"
       )
         row.dirty = true;
+      if (type === "medication_request") {
+        const instructions = row.dosage_instruction ?? [];
+        // A name is enough to fill; the prescriber completes the blank dosage.
+        if (Array.isArray(instructions) && !instructions.length)
+          row.dosage_instruction = [{ as_needed_boolean: false }];
+      }
       return row;
     });
   }
@@ -275,11 +361,37 @@ export function coerceStructuredFillValue(
     data = parsed.data;
   }
 
+  if (type === "medication_request") {
+    data = data.map(omitEmptyDose);
+    const doseError = data.map(doseShapeError).find(Boolean);
+    if (doseError) return fail(`Invalid ${type} record: ${doseError}`);
+  }
+
   try {
-    const errors =
+    const validationErrors =
       mergeRows && data.length === 0
         ? []
         : (definition.validate?.(data, question.id, !!question.required) ?? []);
+    // A prescription may omit dose and frequency; a supplied but invalid dose
+    // still fails, and submit requires both.
+    const isOmitted = (error: (typeof validationErrors)[number]) => {
+      const match = /^dosage_instruction\[(\d+)\]\.(dose|frequency)$/.exec(
+        error.field_key ?? "",
+      );
+      if (!match) return false;
+      if (match[2] === "frequency") return true;
+      if (error.index === undefined) return false;
+      const row = data[error.index];
+      const instruction =
+        isRecord(row) && Array.isArray(row.dosage_instruction)
+          ? row.dosage_instruction[Number(match[1])]
+          : undefined;
+      return !isRecord(instruction) || !instruction.dose_and_rate;
+    };
+    const errors =
+      type === "medication_request"
+        ? validationErrors.filter((error) => !isOmitted(error))
+        : validationErrors;
     if (errors.length) {
       return fail(
         errors
