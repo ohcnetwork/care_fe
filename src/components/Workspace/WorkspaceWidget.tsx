@@ -199,7 +199,7 @@ function WorkspaceWidgetContent({
       <RecentEncountersWidget
         patientId={patientId}
         facilityId={facilityId}
-        selectedEncounterId={selectedEncounterId}
+        selectedEncounter={selectedEncounter}
         title={title}
         showEmpty={showEmpty}
         config={config}

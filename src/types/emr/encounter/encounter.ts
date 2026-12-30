@@ -243,6 +243,17 @@ export const inactiveEncounterStatus = [
   ...completedEncounterStatus,
 ] as const;
 
+// Closed encounters no longer grant patient access, so list them through the facility.
+export function getEncounterHistoryScope(
+  patientId: string,
+  facilityId: string | undefined,
+  status: string | undefined,
+) {
+  return facilityId && inactiveEncounterStatus.includes(status ?? "")
+    ? { patient_filter: patientId, facility: facilityId }
+    : { patient: patientId };
+}
+
 export const ENCOUNTER_STATUS_FILTER_COLORS = {
   planned: "bg-blue-100 text-blue-900 border-blue-300",
   in_progress: "bg-yellow-100/80 text-yellow-900 border-yellow-300",
