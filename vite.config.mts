@@ -21,6 +21,7 @@ import { autoRegisterComponents } from "./plugins/autoRegisterComponents.ts";
 import { careConsoleArt } from "./plugins/careConsoleArt.ts";
 import { dedupeSharedImports } from "./plugins/dedupeSharedImports.ts";
 import { fixSonnerPackageJson } from "./plugins/fixSonnerPackageJson.ts";
+import { istanbulCoverage } from "./plugins/istanbulCoverage.ts";
 import { treeShakeCareIcons } from "./plugins/treeShakeCareIcons.ts";
 import { typstCompilerWasm } from "./plugins/typstCompilerWasm.ts";
 import validateEnv from "./scripts/validate-env.ts";
@@ -425,6 +426,10 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
 
   await validateEnv(env);
 
+  // `COVERAGE=true npm run build` instruments src/ with Istanbul so the
+  // Playwright runs can collect code coverage (see tests/test.ts).
+  const coverage = env.COVERAGE === "true";
+
   const cdnUrls =
     env.REACT_CDN_URLS ||
     [
@@ -474,6 +479,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         iconWhitelist: ["default"],
       }),
       typstCompilerWasm(),
+      coverage && istanbulCoverage(),
       VitePWA({
         strategies: "injectManifest",
         srcDir: "src",
@@ -484,7 +490,8 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
           type: "module",
         },
         injectManifest: {
-          maximumFileSizeToCacheInBytes: 8000000,
+          // Instrumented for coverage, the main chunk is about 18 MB.
+          maximumFileSizeToCacheInBytes: coverage ? 100_000_000 : 8000000,
           // Replaced per deployment, so it must always come from the network.
           globIgnores: ["**/node_modules/**/*", "runtime-env.js"],
         },
@@ -556,7 +563,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     build: {
       target: "es2022",
       outDir: "build",
-      sourcemap: mode !== "production",
+      sourcemap: coverage || mode !== "production",
     },
     server: {
       port: Number(process.env.PORT) || 4000,

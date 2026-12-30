@@ -25,7 +25,6 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
-import { Kbd } from "@/components/ui/kbd";
 import {
   Select,
   SelectContent,
@@ -36,6 +35,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { CareUIPageTitle } from "@/components/ui/typography";
 
+import { useShortcutSubContext } from "@/context/ShortcutContext";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { appStoreSearch } from "@/lib/router/search/admin";
 import { cn } from "@/lib/utils";
@@ -57,6 +57,7 @@ import {
   AppStoreTag,
 } from "@/types/appStore/appStore";
 import { getAppTags, isFeaturedApp } from "@/Utils/appStore";
+import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 
 /** An app on the page: a store listing, an install, or both. */
 interface CatalogueEntry {
@@ -85,6 +86,7 @@ export function AppStoreHome() {
     useQueryParams(appStoreSearch);
   const [search, setSearch] = useState(q ?? "");
   const searchRef = useRef<HTMLInputElement>(null);
+  useShortcutSubContext("admin:apps");
 
   // Follow the URL when it changes from outside the search box (back,
   // forward, a link), but not when it only catches up with the typing.
@@ -119,23 +121,6 @@ export function AppStoreHome() {
     }, 300);
     return () => clearTimeout(timeout);
   }, [search, q, setQueryParams]);
-
-  // "/" focuses the search, as in most stores and docs sites.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) {
-        return;
-      }
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable]")) {
-        return;
-      }
-      event.preventDefault();
-      searchRef.current?.focus();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
 
   const entries = useMemo<CatalogueEntry[]>(() => {
     const installedBySlug = new Map(installed.map((app) => [app.slug, app]));
@@ -327,8 +312,8 @@ export function AppStoreHome() {
           autoComplete="off"
           className="h-12 rounded-xl bg-card pr-12 pl-12 text-base shadow-sm md:h-12"
         />
-        <div className="absolute top-1/2 right-3 -translate-y-1/2">
-          {search ? (
+        <div className="absolute top-1/2 right-3 flex -translate-y-1/2 items-center">
+          {search && (
             <Button
               variant="ghost"
               size="icon"
@@ -341,9 +326,19 @@ export function AppStoreHome() {
             >
               <X />
             </Button>
-          ) : (
-            <Kbd className="hidden sm:inline-flex">/</Kbd>
           )}
+          {/* The "/" shortcut finds the search box through this badge, so the
+              badge stays mounted, hidden, while the clear button shows. */}
+          <div
+            data-shortcut-target
+            onClick={() => searchRef.current?.focus()}
+            className="pointer-events-none flex"
+          >
+            <ShortcutBadge
+              actionId="search-input-shortcut"
+              className={search ? "hidden" : undefined}
+            />
+          </div>
         </div>
       </div>
 

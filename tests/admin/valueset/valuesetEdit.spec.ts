@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
+import { expect, Page, test } from "tests/test";
 import {
   LOINC_CODE_NAME,
   SNOMED_CODE_NAME,
@@ -61,7 +61,13 @@ test.describe("ValueSet Edit", () => {
     page,
   }) => {
     await page.getByRole("textbox", { name: "Search ValueSets" }).fill(name);
-    await page.getByRole("link", { name: /edit/i }).first().click();
+    // Another value set can share the generated name, and the unfiltered list
+    // shows other specs' newest ones first: open the row with this slug.
+    await page
+      .getByRole("row")
+      .filter({ hasText: slug })
+      .getByRole("link", { name: /edit/i })
+      .click();
     await expect(
       page.getByRole("heading", { name: /edit valueset/i }),
     ).toBeVisible();

@@ -146,7 +146,7 @@ export default function ResourceResponseFilters({
                 placeholder={t("search_forms")}
                 value={formSearch}
                 onValueChange={setFormSearch}
-                className="text-base text-neutral-950 placeholder:text-neutral-500 md:text-sm"
+                className="text-base text-neutral-950 placeholder:text-placeholder-foreground md:text-sm"
               />
               <CommandList>
                 <CommandGroup>

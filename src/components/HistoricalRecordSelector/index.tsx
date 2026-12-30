@@ -60,6 +60,9 @@ interface HistoricalRecordSelectorProps<T extends BaseRecord> {
   title?: string;
   disableAPI?: boolean;
   disabled?: boolean;
+  /** Labels the button "History", for a narrow row; `buttonLabel` stays its
+   *  accessible name. */
+  compact?: boolean;
 }
 
 interface DateGroupedRecords<T extends BaseRecord> {
@@ -166,6 +169,7 @@ export function HistoricalRecordSelector<T extends BaseRecord>({
   title,
   disableAPI = false,
   disabled = false,
+  compact = false,
 }: HistoricalRecordSelectorProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeType, setActiveType] = useState<string>(
@@ -363,13 +367,12 @@ export function HistoricalRecordSelector<T extends BaseRecord>({
       <SheetTrigger asChild>
         <Button
           variant="outline"
-          className="h-8 rounded-md px-3 text-xs gap-2"
           disabled={disabled}
+          aria-label={compact ? buttonLabel || t("view_history") : undefined}
+          className="shrink-0"
         >
-          <Clock className="size-4" />
-          <span className="font-semibold">
-            {buttonLabel || t("view_history")}
-          </span>
+          <Clock aria-hidden="true" data-icon="inline-start" />
+          {compact ? t("history") : buttonLabel || t("view_history")}
         </Button>
       </SheetTrigger>
       <SheetContent size="xl" className="overflow-hidden">

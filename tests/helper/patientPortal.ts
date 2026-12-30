@@ -1,9 +1,194 @@
 import { faker } from "@faker-js/faker";
-import { APIRequestContext, Page, expect } from "@playwright/test";
 import { addDays, format } from "date-fns";
 import { setTimeout as delay } from "node:timers/promises";
+import {
+  expect,
+  type APIRequestContext,
+  type APIResponse,
+  type Page,
+} from "tests/test";
 
+import type { PublicAppointment } from "@/types/scheduling/schedule";
+import { retryOnCreateLock } from "tests/helper/createLock";
+import { createFacility, type SeededFacility } from "tests/helper/facilitySeed";
+import { leafGovtOrganizationId } from "tests/helper/patientSeed";
+import { apiBaseUrl } from "tests/helper/questionnaireV2";
+import { apiRequest } from "tests/helper/roleUser";
+import { PATIENT_TEST_OTP } from "tests/helper/scheduling";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+
+async function json<T>(response: APIResponse): Promise<T> {
+  expect(
+    response.ok(),
+    `${response.url()}: ${response.status()} ${await response.text()}`,
+  ).toBe(true);
+  return (await response.json()) as T;
+}
+
+/** A new public facility (listed in the portal) with the admin as its member. */
+export function createPortalFacility(
+  request: APIRequestContext,
+  options: { name?: string; geoOrganizationId?: string } = {},
+): Promise<SeededFacility> {
+  return createFacility(request, {
+    name: options.name ?? `Portal Facility ${faker.string.alphanumeric(8)}`,
+    geoOrganizationId: options.geoOrganizationId,
+    isPublic: true,
+  });
+}
+
+export interface GovtOrganization {
+  id: string;
+  name: string;
+}
+
+export interface PortalPatient {
+  id: string;
+  name: string;
+  phoneNumber: string;
+  gender: "male" | "female" | "transgender" | "non_binary";
+  dateOfBirth: string;
+}
+
+/**
+ * Registers a patient through the staff API with a sign-in phone number, so
+ * the portal lists it for that number. The area defaults to Ernakulam.
+ */
+export async function createPortalPatient({
+  phoneNumber,
+  name = `Portal Patient ${faker.string.alpha(8)}`,
+  gender = "female",
+  dateOfBirth = "1990-01-15",
+  geoOrganizationId,
+}: {
+  phoneNumber: string;
+  name?: string;
+  gender?: PortalPatient["gender"];
+  dateOfBirth?: string;
+  geoOrganizationId?: string;
+}): Promise<PortalPatient> {
+  const body = {
+    name,
+    gender,
+    phone_number: phoneNumber,
+    emergency_phone_number: phoneNumber,
+    date_of_birth: dateOfBirth,
+    address: faker.location.streetAddress({ useFullAddress: true }),
+    pincode: Number(`6${faker.string.numeric(5)}`),
+    geo_organization: geoOrganizationId ?? (await leafGovtOrganizationId()),
+    identifiers: [],
+  };
+  // The backend creates one patient at a time.
+  const { id } = await retryOnCreateLock(() =>
+    apiRequest<{ id: string }>("/api/v1/patient/", { body }),
+  );
+  return { id, name, phoneNumber, gender, dateOfBirth };
+}
+
+/** A patient token for the phone number, from the test OTP. */
+export async function patientToken(
+  request: APIRequestContext,
+  phoneNumber: string,
+): Promise<string> {
+  const api = apiBaseUrl();
+  await json(
+    await request.post(`${api}/api/v1/otp/send/`, {
+      data: { phone_number: phoneNumber },
+    }),
+  );
+  const { access } = await json<{ access: string }>(
+    await request.post(`${api}/api/v1/otp/login/`, {
+      data: { phone_number: phoneNumber, otp: PATIENT_TEST_OTP },
+    }),
+  );
+  return access;
+}
+
+/** A 5-digit code other than the test OTP. */
+export function wrongOtp(): string {
+  let code = PATIENT_TEST_OTP;
+  while (code === PATIENT_TEST_OTP) code = faker.string.numeric(5);
+  return code;
+}
+
+/**
+ * Records `count` wrong codes for the phone number through the API, asking
+ * for a new code whenever the current one stops working (after 3 wrong
+ * tries).
+ */
+export async function failOtpAttempts(
+  request: APIRequestContext,
+  phoneNumber: string,
+  count: number,
+) {
+  const api = apiBaseUrl();
+  for (let failed = 0; failed < count; failed++) {
+    if (failed % 3 === 0) {
+      await json(
+        await request.post(`${api}/api/v1/otp/send/`, {
+          data: { phone_number: phoneNumber },
+        }),
+      );
+    }
+    const response = await request.post(`${api}/api/v1/otp/login/`, {
+      data: { phone_number: phoneNumber, otp: wrongOtp() },
+    });
+    expect(response.status(), await response.text()).toBe(400);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The portal's appointment API, as the patient
+// ---------------------------------------------------------------------------
+
+const patientHeaders = (token: string) => ({
+  Authorization: `Bearer ${token}`,
+});
+
+/** Books a public slot for a patient of the token's phone, as the patient. */
+export async function bookAsPatient(
+  request: APIRequestContext,
+  token: string,
+  slotId: string,
+  patientId: string,
+  note = "",
+): Promise<PublicAppointment> {
+  return json<PublicAppointment>(
+    await request.post(
+      `${apiBaseUrl()}/api/v1/otp/slots/${slotId}/create_appointment/`,
+      {
+        headers: patientHeaders(token),
+        data: { patient: patientId, note },
+      },
+    ),
+  );
+}
+
+/** Cancels an appointment of a patient of the token's phone, as the patient. */
+export async function cancelAsPatient(
+  request: APIRequestContext,
+  token: string,
+  appointment: { id: string; patient: { id: string } },
+): Promise<PublicAppointment> {
+  return json<PublicAppointment>(
+    await request.post(`${apiBaseUrl()}/api/v1/otp/slots/cancel_appointment/`, {
+      headers: patientHeaders(token),
+      data: { appointment: appointment.id, patient: appointment.patient.id },
+    }),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Portal pages
+// ---------------------------------------------------------------------------
+
+/** The phone number field of the patient sign-in. */
+export const phoneField = (page: Page) =>
+  page.getByRole("textbox", { name: "Phone Number" });
+
+/** The code field of the patient sign-in. */
+export const otpField = (page: Page) =>
+  page.getByRole("textbox", { name: `${PATIENT_TEST_OTP.length}-digit code` });
 
 /** Development backends accept this OTP (see `send_otp` in care). */
 const DEV_OTP = "45612";

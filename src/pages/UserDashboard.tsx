@@ -6,7 +6,7 @@ import {
   SquarePen,
   User2Icon,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
@@ -24,10 +24,13 @@ import { TooltipComponent } from "@/components/ui/tooltip";
 
 import { Avatar } from "@/components/Common/Avatar";
 
+import { useShortcutSubContext } from "@/context/ShortcutContext";
+
 import { useAccessibleRoleOrganizationsList } from "@/hooks/useAccessibleRoleOrganizationsList";
 import useAuthUser, { useAuthContext } from "@/hooks/useAuthUser";
 import useBreakpoints from "@/hooks/useBreakpoints";
 
+import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { formatName } from "@/Utils/utils";
 import { ButtonLink } from "@/components/Common/ButtonLink";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -54,6 +57,7 @@ export default function UserDashboard() {
   const { signOut } = useAuthContext();
   const facilities = user.facilities || [];
   const { t } = useTranslation();
+  useShortcutSubContext("dashboard");
 
   const organizations = user.organizations || [];
   const governance = organizations.filter((org) => org.org_type === "govt");
@@ -375,6 +379,8 @@ const TabContent = ({
 }: TabContentProps) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+
   const filteredItems = useMemo(() => {
     if (tabItems.length <= 1) return tabItems;
     const query = search.trim().toLowerCase();
@@ -393,12 +399,25 @@ const TabContent = ({
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-gray-400" />
           <Input
+            ref={searchRef}
             placeholder={t("search")}
             aria-label={t("search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="bg-card pl-9"
+            className="bg-card pl-9 md:pr-10"
           />
+          {/* The "/" shortcut finds the search box through this badge, so the
+              badge stays mounted, hidden, while the box has text. */}
+          <div
+            data-shortcut-target
+            onClick={() => searchRef.current?.focus()}
+            className="pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2"
+          >
+            <ShortcutBadge
+              actionId="search-input-shortcut"
+              className={search ? "hidden" : undefined}
+            />
+          </div>
         </div>
       )}
 

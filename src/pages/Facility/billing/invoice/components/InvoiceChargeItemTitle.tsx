@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { ExternalLinkIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { Skeleton } from "@/components/ui/skeleton";
 
+import { HrefLink } from "@/lib/router/HrefLink";
 import { getChargeItemTitle } from "@/pages/Facility/billing/invoice/invoicePrintData";
 import {
   ChargeItemRead,
@@ -18,22 +20,22 @@ interface InvoiceChargeItemTitleProps {
   item: ChargeItemRead;
   dispenseMap: Record<string, MedicationDispenseRead | undefined>;
   isLoading: boolean;
+  href: string;
 }
 
 export function InvoiceChargeItemTitle({
   item,
   dispenseMap,
   isLoading,
+  href,
 }: InvoiceChargeItemTitleProps) {
   const { t } = useTranslation();
 
-  // If not a medication dispense, show original title
-  if (item.service_resource !== ChargeItemServiceResource.medication_dispense) {
-    return <span>{item.title}</span>;
-  }
-
-  // If loading, show skeleton
-  if (isLoading) {
+  // Only a dispense's title waits for more data
+  if (
+    isLoading &&
+    item.service_resource === ChargeItemServiceResource.medication_dispense
+  ) {
     return (
       <div className="space-y-1">
         <Skeleton className="h-4 w-32" />
@@ -44,14 +46,17 @@ export function InvoiceChargeItemTitle({
 
   const { title, subtitle } = getChargeItemTitle(item, dispenseMap, t);
 
-  if (!subtitle) {
-    return <span>{title}</span>;
-  }
-
   return (
-    <div className="flex flex-col">
-      <span>{title}</span>
-      <span className="text-xs text-gray-500">{subtitle}</span>
+    <div className="flex flex-col items-start">
+      {href ? (
+        <HrefLink href={href} className="underline">
+          {title}
+          <ExternalLinkIcon className="ml-0.5 inline size-3" />
+        </HrefLink>
+      ) : (
+        <span>{title}</span>
+      )}
+      {subtitle && <span className="text-xs text-gray-500">{subtitle}</span>}
     </div>
   );
 }

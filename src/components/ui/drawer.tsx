@@ -285,6 +285,123 @@ function DrawerSwipeHandle({
   );
 }
 
+/** Text entry: where the on-screen keyboard opens. */
+function isTextField(element: Element) {
+  if (element instanceof HTMLTextAreaElement) return true;
+  if (element instanceof HTMLInputElement) {
+    return !/^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/.test(
+      element.type,
+    );
+  }
+  return element instanceof HTMLElement && element.isContentEditable;
+}
+
+/**
+ * The caret's line in editable text (a rich-text editor), which is what the
+ * user types into: revealing the top of a long note instead would scroll away
+ * from it, and the editor would scroll back. Undefined for other fields.
+ */
+function caretBox(field: Element) {
+  if (!(field instanceof HTMLElement) || !field.isContentEditable) return;
+  const selection = field.ownerDocument.getSelection();
+  if (!selection?.rangeCount || !field.contains(selection.anchorNode)) return;
+  const box = selection.getRangeAt(0).getBoundingClientRect();
+  if (box.height > 0) return box;
+  // A caret on an empty line has no box: use its line's.
+  const anchor = selection.anchorNode;
+  const line = anchor instanceof Element ? anchor : anchor?.parentElement;
+  return line && field.contains(line)
+    ? line.getBoundingClientRect()
+    : undefined;
+}
+
+// Room kept between a revealed field and the edge of its scroll area.
+const REVEAL_MARGIN = 12;
+// How long the page and the drawer stay still before a field is revealed.
+const REVEAL_SETTLE_MS = 120;
+// How long after the page resizes the drawer's own resizing still follows it.
+const KEYBOARD_RESIZE_MS = 1000;
+
+/**
+ * Keeps the focused field in view when the browser resizes the page for the
+ * on-screen keyboard (Android Chrome with `interactive-widget=resizes-content`,
+ * newer Chrome on iOS). Base UI's keyboard provider handles a keyboard that
+ * overlays the page; when the page shrinks instead it sees no overlap, and the
+ * shrunken drawer can leave the field below its scroll area. This scrolls only
+ * that scroll area, never the locked page.
+ */
+function useRevealFocusedField(popup: HTMLElement | null, enabled: boolean) {
+  React.useEffect(() => {
+    const win = popup?.ownerDocument.defaultView;
+    if (!popup || !enabled || !win) return;
+    const viewport = win.visualViewport;
+    let timer = 0;
+    let pageResizedAt = -Infinity;
+    // Once, after the keyboard and the drawer have settled: Android opens the
+    // keyboard in steps and the drawer's height follows over a few frames,
+    // and scrolling at each would shake the field up and down.
+    const reveal = () => {
+      win.clearTimeout(timer);
+      timer = win.setTimeout(() => {
+        const field = popup.ownerDocument.activeElement;
+        if (!field || !popup.contains(field) || !isTextField(field)) return;
+        // A keyboard overlaying the page is the keyboard provider's.
+        if (viewport && win.innerHeight - viewport.height > 64) return;
+        let scroller = field.parentElement;
+        while (
+          scroller &&
+          popup.contains(scroller) &&
+          !(
+            /(auto|scroll)/.test(getComputedStyle(scroller).overflowY) &&
+            scroller.scrollHeight > scroller.clientHeight
+          )
+        ) {
+          scroller = scroller.parentElement;
+        }
+        if (!scroller || !popup.contains(scroller)) return;
+        const area = scroller.getBoundingClientRect();
+        const top = Math.max(area.top, viewport?.offsetTop ?? 0);
+        const bottom = Math.min(
+          area.bottom,
+          viewport ? viewport.offsetTop + viewport.height : win.innerHeight,
+        );
+        const box = caretBox(field) ?? field.getBoundingClientRect();
+        if (box.bottom > bottom) {
+          // A field taller than the room shows its top.
+          scroller.scrollTop += Math.min(
+            box.bottom - bottom + REVEAL_MARGIN,
+            box.top - top - REVEAL_MARGIN,
+          );
+        } else if (box.top < top) {
+          scroller.scrollTop -= top - box.top + REVEAL_MARGIN;
+        }
+      }, REVEAL_SETTLE_MS);
+    };
+    const onPageResize = () => {
+      pageResizedAt = win.performance.now();
+      reveal();
+    };
+    viewport?.addEventListener("resize", onPageResize);
+    win.addEventListener("resize", onPageResize);
+    // The drawer settles to the smaller page after the resize (its height
+    // follows the viewport), moving the field again: wait for that too, or
+    // the field ends under the footer. Only then: a drawer resizing for its
+    // own content leaves the scroll where the user put it.
+    const observer = new ResizeObserver(() => {
+      if (win.performance.now() - pageResizedAt < KEYBOARD_RESIZE_MS) {
+        reveal();
+      }
+    });
+    observer.observe(popup);
+    return () => {
+      win.clearTimeout(timer);
+      observer.disconnect();
+      viewport?.removeEventListener("resize", onPageResize);
+      win.removeEventListener("resize", onPageResize);
+    };
+  }, [popup, enabled]);
+}
+
 // ---------------------------------------------------------------------------
 // DrawerContent — upstream Viewport + Popup + Content structure
 // Local additions: size prop, showSwipeHandle from context
@@ -317,8 +434,13 @@ function DrawerContent({
     repositionInputs,
   } = useDrawer();
   const insideDrawer = React.useContext(InsideDrawerContext);
+  const [popupElement, setPopupElement] = React.useState<HTMLDivElement | null>(
+    null,
+  );
+  useRevealFocusedField(popupElement, repositionInputs);
   const setPopupRef = React.useCallback(
     (popup: HTMLDivElement | null) => {
+      setPopupElement(popup);
       focusDrawerSearchInput(popup);
       if (typeof ref === "function") return ref(popup);
       if (ref) ref.current = popup;
@@ -373,13 +495,14 @@ function DrawerContent({
               "data-[swipe-direction=right]:rounded-l-[min(var(--radius-xl),24px)] data-[swipe-direction=right]:rounded-r-none",
               "text-popover-foreground text-sm shadow-xl outline-none select-none",
               "transition-[transform,height,opacity,filter] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
-              "[--drawer-bleed-background:transparent] [--drawer-inset:0px]",
+              "[--drawer-inset:0px]",
               "[--drawer-stacked-shadow:0_-20px_25px_-5px_rgb(0_0_0/0.1),0_-8px_10px_-6px_rgb(0_0_0/0.1)]",
               "[interpolate-size:allow-keywords]",
               "dark:border-border data-[swipe-direction=down]:data-nested-drawer-open:shadow-(--drawer-stacked-shadow)",
               // Nested
               "data-nested-drawer-open:overflow-hidden data-nested-drawer-open:brightness-95",
-              // Bleed
+              // Bleed: the popup's background continues past its edge, so
+              // Safari's bottom bar and overscroll show the drawer, not the page.
               "after:pointer-events-none after:absolute after:bg-(--drawer-bleed-background,var(--color-popover))",
               "data-[swipe-axis=x]:after:inset-y-0 data-[swipe-axis=x]:after:w-(--bleed)",
               "data-[swipe-axis=y]:after:inset-x-0 data-[swipe-axis=y]:after:h-(--bleed)",
@@ -391,7 +514,8 @@ function DrawerContent({
               "data-[swipe-axis=y]:data-snap-points:[--drawer-content-height:100dvh]",
               "data-[swipe-axis=x]:sm:[--drawer-content-width:24rem]",
               // Stack
-              "[--bleed:3rem] [--peek:1rem]",
+              // --bleed matches the backdrop's iOS overshoot (-inset-y-24).
+              "[--bleed:6rem] [--peek:1rem]",
               "[--stack-height:var(--drawer-frontmost-height,var(--drawer-height,0px))]",
               "[--stack-peek-offset:max(0px,calc((var(--nested-drawers)-var(--stack-progress))*var(--peek)))]",
               "[--stack-progress:clamp(0,var(--drawer-swipe-progress),1)]",
@@ -446,8 +570,10 @@ function DrawerContent({
                     // Callers override the popup's max-height, so the room left
                     // above the keyboard is enforced on the content instead.
                     "group-data-[swipe-axis=y]/drawer-popup:max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-env(safe-area-inset-top,0px)-3rem)]",
-                    // max-height follows the keyboard inset on the spacer's curve.
-                    "[transition:opacity_300ms_cubic-bezier(0.45,1.005,0,1.005),max-height_450ms_cubic-bezier(0.22,1,0.36,1)] select-text motion-reduce:transition-opacity",
+                    // Max-height follows the keyboard inset without a transition:
+                    // Base UI measures right after setting the inset, and a
+                    // half-grown layout reads as overlap it pads for.
+                    "transition-opacity duration-300 ease-[cubic-bezier(0.45,1.005,0,1.005)] select-text",
                     "group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100",
                     "group-data-swiping/drawer-popup:select-none",
                   )}
@@ -457,12 +583,12 @@ function DrawerContent({
               </DrawerContentSizeContext.Provider>
             </InsideDrawerContext.Provider>
             {swipeDirection === "down" && (
-              // Base UI sets the inset as the keyboard starts to rise, so the
-              // spacer grows on the popup's own curve instead of at once.
+              // Reserves the keyboard inset inside the panel, so its edge
+              // stays put. Not animated, for the same reason as max-height.
               <div
                 aria-hidden="true"
                 data-slot="drawer-keyboard-spacer"
-                className="h-(--drawer-keyboard-inset,0px) shrink-0 transition-[height] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                className="h-(--drawer-keyboard-inset,0px) shrink-0"
               />
             )}
           </DrawerPrimitive.Popup>
