@@ -74,7 +74,10 @@ import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { invoiceShowSearch } from "@/lib/router/search/billing";
 import { cn } from "@/lib/utils";
-import { isAccountActiveAndBillable } from "@/pages/Facility/billing/account/utils";
+import {
+  getChargeItemResourceUrl,
+  isAccountActiveAndBillable,
+} from "@/pages/Facility/billing/account/utils";
 import {
   InvoiceChargeItemTitle,
   useMedicationDispenseData,
@@ -886,6 +889,11 @@ function InvoiceShow({
                                 item={item}
                                 dispenseMap={dispenseMap}
                                 isLoading={isLoadingDispenses}
+                                href={getChargeItemResourceUrl(
+                                  item,
+                                  facilityId,
+                                  invoice.account.patient.id,
+                                )}
                               />
                             </TableCell>
                             <TableCell

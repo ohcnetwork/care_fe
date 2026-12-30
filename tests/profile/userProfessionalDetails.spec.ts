@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
+import { expect, test } from "tests/test";
 
 import { Code } from "@/types/base/code/code";
 import { UserRead } from "@/types/user/user";
@@ -114,6 +114,10 @@ test("saves professional details, preserves credential metadata and clears remov
     ).toBeVisible();
     await page.getByPlaceholder("Search languages").fill("English");
     await page.getByRole("option", { name: "English", exact: true }).click();
+    // Let the list finish closing before it is opened again: when its close
+    // completes, the list clears its search box, even if it was reopened and
+    // typed into in the meantime (the full list then stays on screen).
+    await expect(page.getByPlaceholder("Search languages")).toBeHidden();
     await dialog
       .getByRole("button", { name: "Update User", exact: true })
       .click();

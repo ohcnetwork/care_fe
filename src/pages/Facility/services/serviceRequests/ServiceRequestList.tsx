@@ -52,9 +52,12 @@ import {
 } from "@/pages/Facility/services/serviceRequests/components/useServiceRequestSelection";
 import activityDefinitionApi from "@/types/emr/activityDefinition/activityDefinitionApi";
 import {
+  ENCOUNTER_CLASS_ICONS,
+  ENCOUNTER_CLASSES_COLORS,
+} from "@/types/emr/encounter/encounter";
+import {
   Priority,
   SERVICE_REQUEST_PRIORITY_COLORS,
-  SERVICE_REQUEST_STATUS_COLORS,
   type ServiceRequestReadSpec,
   Status,
 } from "@/types/emr/serviceRequest/serviceRequest";
@@ -62,11 +65,14 @@ import serviceRequestApi from "@/types/emr/serviceRequest/serviceRequestApi";
 import { TagConfig, TagResource } from "@/types/emr/tagConfig/tagConfig";
 import useTagConfigs from "@/types/emr/tagConfig/useTagConfig";
 import locationApi from "@/types/location/locationApi";
+import { getLocationPath } from "@/types/location/utils";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import query from "@/Utils/request/query";
 import {
   dateQueryString,
   dateTimeQueryString,
+  formatDateTime,
+  formatName,
   parseLocalDate,
 } from "@/Utils/utils";
 
@@ -100,6 +106,7 @@ function ServiceRequestCard({
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const ClassIcon = ENCOUNTER_CLASS_ICONS[request.encounter.encounter_class];
 
   return (
     <Card>
@@ -121,21 +128,38 @@ function ServiceRequestCard({
                 <div className="font-semibold text-gray-900">
                   {request.encounter.patient.name}
                 </div>
-                <div className="text-xs text-gray-500">
-                  {request.encounter.patient.id}
+                <div className="text-sm font-medium text-gray-700">
+                  {[
+                    request.requester && formatName(request.requester),
+                    formatDateTime(request.created_date),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </div>
               </div>
             </div>
-            <div className="mb-2 flex items-center gap-2">
-              <Badge variant={SERVICE_REQUEST_STATUS_COLORS[request.status]}>
-                {t(request.status)}
+            <div className="mb-2 flex items-center gap-1">
+              <Badge
+                size="sm"
+                variant={
+                  ENCOUNTER_CLASSES_COLORS[request.encounter.encounter_class]
+                }
+              >
+                <ClassIcon className="size-3" />
+                {t(`encounter_class__${request.encounter.encounter_class}`)}
               </Badge>
               <Badge
+                size="sm"
                 variant={SERVICE_REQUEST_PRIORITY_COLORS[request.priority]}
               >
                 {t(request.priority)}
               </Badge>
             </div>
+            {request.encounter.current_location && (
+              <div className="mb-2 bg-gray-100 py-1 px-3 text-sm text-gray-800">
+                {getLocationPath(request.encounter.current_location)}
+              </div>
+            )}
             <div>
               <div className="text-lg">{request.title || "-"}</div>
               {request.code?.display && (
