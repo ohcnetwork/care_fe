@@ -57,12 +57,15 @@ export const useMediaStream = ({
   const startStream = useCallback(async () => {
     stopStream();
     const id = requestId.current;
+    const isCurrent = () => id === requestId.current;
     try {
       setcameraPermission("loading");
-      const { hasPermission, mediaStream } =
-        await requestPermission(constraints);
+      const { hasPermission, mediaStream } = await requestPermission(
+        constraints,
+        isCurrent,
+      );
 
-      if (id !== requestId.current) {
+      if (!isCurrent()) {
         mediaStream?.getTracks().forEach((track) => track.stop());
         return;
       }
@@ -75,14 +78,14 @@ export const useMediaStream = ({
 
       streamRef.current = mediaStream;
       const list = await getCameraDevices();
-      if (id !== requestId.current) return;
+      if (!isCurrent()) return;
 
       setDevices(list);
       setcameraPermission("accepted");
 
       return mediaStream;
     } catch (err) {
-      if (id !== requestId.current) return;
+      if (!isCurrent()) return;
       stopStream();
       console.error("Error starting stream:", err);
     }
