@@ -182,6 +182,42 @@ test.describe("Passkeys", () => {
         );
       });
 
+      await test.step("Cancel stops a revoke that waits for the passkey", async () => {
+        const revokes: string[] = [];
+        page.on("request", (request) => {
+          if (request.url().endsWith("/revoke/")) revokes.push(request.url());
+        });
+        let answerOptions = () => {};
+        const cancelled = new Promise<void>((resolve) => {
+          answerOptions = resolve;
+        });
+        const optionsUrl = "**/api/v1/auth/passkey/reauthenticate/options/";
+        await page.route(optionsUrl, async (route) => {
+          await cancelled;
+          await route.continue();
+        });
+
+        await chooseRowAction(page, "Clinic laptop", "Revoke");
+        const dialog = page.getByRole("dialog");
+        await dialog
+          .getByRole("button", { name: "Revoke passkey", exact: true })
+          .click();
+        await dialog
+          .getByRole("button", { name: "Cancel", exact: true })
+          .click();
+        await expect(dialog).toBeHidden();
+        const options = page.waitForResponse(optionsUrl);
+        answerOptions();
+        await options;
+        await page.unroute(optionsUrl);
+
+        await openSecurityTab(page, user);
+        await expect(passkeySection(page).getByRole("listitem")).toContainText(
+          "Clinic laptop",
+        );
+        expect(revokes).toHaveLength(0);
+      });
+
       await test.step("Revoking the passkey of this session signs out", async () => {
         await chooseRowAction(page, "Clinic laptop", "Revoke");
         const dialog = page.getByRole("dialog", {
@@ -229,10 +265,29 @@ test.describe("Passkeys", () => {
         const card = twoFactorCard(page);
         // The user has no authenticator app, so there is no other method.
         await expect(card.getByRole("button")).toHaveCount(1);
-        await card
-          .getByRole("button", { name: "Continue with a passkey", exact: true })
-          .click();
+        const continueButton = card.getByRole("button", {
+          name: "Continue with a passkey",
+          exact: true,
+        });
+
+        // A refused passkey is explained once, in the card.
+        const error = "Invalid or expired passkey response";
+        await page.route(
+          "**/api/v1/mfa/login/",
+          (route) =>
+            route.fulfill({
+              status: 400,
+              json: { errors: [{ type: "validation_error", msg: error }] },
+            }),
+          { times: 1 },
+        );
+        await continueButton.click();
+        await expect(card.getByRole("alert")).toHaveText(error);
+
+        await continueButton.click();
         await expect(homeGreeting(page)).toBeVisible();
+        // A toast would still be up. The timeout ends before it could close.
+        await expect(page.getByText(error)).toHaveCount(0, { timeout: 1_000 });
       });
 
       await test.step("Turn on passwordless sign-in and use it", async () => {
@@ -352,19 +407,77 @@ test.describe("Without passkeys", () => {
     ["passkeys turned off", { json: { enabled: false } }],
   ] as const) {
     test(`hides passkey sign-in with ${name}`, async ({ page }) => {
-      await page.route(STATUS_URL, (route) => route.fulfill(response));
-      const status = page.waitForResponse(STATUS_URL);
-      await page.goto("/login");
-      await status;
       const card = staffSignInCard(page);
+      const passkeyButton = card.getByRole("button", { name: PASSKEY_SIGN_IN });
+
+      // The browser remembers a "yes" from an earlier visit.
+      await page.route(STATUS_URL, (route) =>
+        route.fulfill({ json: { enabled: true } }),
+      );
+      await page.goto("/login");
+      await expect(passkeyButton).toBeVisible();
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            localStorage.getItem("REACT_QUERY_OFFLINE_CACHE"),
+          ),
+        )
+        .toContain("passkey-status");
+
+      await page.route(STATUS_URL, (route) => route.fulfill(response));
+      await page.reload();
       await expect(
         card.getByRole("button", { name: "Sign in", exact: true }),
       ).toBeVisible();
-      await expect(
-        card.getByRole("button", { name: PASSKEY_SIGN_IN }),
-      ).toHaveCount(0);
+      await expect(passkeyButton).toHaveCount(0);
     });
   }
+
+  test("explains on the second step that this browser can't use passkeys", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "PublicKeyCredential", {
+        value: undefined,
+      });
+    });
+    await page.route("**/api/v1/auth/login/", (route) =>
+      route.fulfill({ json: { temp_token: "token", methods: ["passkey"] } }),
+    );
+    await page.route("**/api/v1/mfa/passkey/options/", (route) =>
+      route.fulfill({ json: { challenge_id: "challenge", options: {} } }),
+    );
+    await submitSignIn(page, { username: "staff", password: "password" });
+    const card = twoFactorCard(page);
+    await card
+      .getByRole("button", { name: "Continue with a passkey", exact: true })
+      .click();
+    await expect(card.getByRole("alert")).toHaveText(
+      "This device or browser can't use passkeys. Set up a screen lock, or try another device or browser.",
+    );
+  });
+
+  test("opens the session expired page when the password step has expired", async ({
+    page,
+  }) => {
+    await page.route("**/api/v1/auth/login/", (route) =>
+      route.fulfill({ json: { temp_token: "token", methods: ["passkey"] } }),
+    );
+    await page.route("**/api/v1/mfa/passkey/options/", (route) =>
+      route.fulfill({
+        status: 403,
+        json: {
+          detail: "Temp token is invalid or expired",
+          code: "token_not_valid",
+        },
+      }),
+    );
+    await submitSignIn(page, { username: "staff", password: "password" });
+    await twoFactorCard(page)
+      .getByRole("button", { name: "Continue with a passkey", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/session-expired\?redirect=/);
+  });
 
   test("explains a refused passkey sign-in next to the button", async ({
     page,

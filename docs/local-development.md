@@ -55,10 +55,10 @@ REACT_CARE_API_URL=http://127.0.0.1:9000
 
 ## Passkeys
 
-Passkey sign-in and the Passkeys settings (Security tab of your own profile) only show when the backend reports them as on at `GET /api/v1/auth/passkey/status/`. To turn them on, start the backend with:
+Passkey sign-in and the Passkeys settings (Security tab of your own profile) only show when the backend reports them as on at `GET /api/v1/auth/passkey/status/`. To turn them on, stop the backend and start it again with `WEBAUTHN_ENABLED=true`:
 
 ```bash
-WEBAUTHN_ENABLED=true
+WEBAUTHN_ENABLED=true DJANGO_SETTINGS_MODULE=config.settings.local DJANGO_READ_DOT_ENV_FILE=true .venv/bin/python manage.py runserver 0.0.0.0:9000
 ```
 
 A passkey belongs to one domain, so the browser and the backend must agree on it. The backend defaults (`WEBAUTHN_RP_ID=localhost`, `WEBAUTHN_ALLOWED_ORIGINS=["http://localhost:4000"]`) work when you open the app at `http://localhost:4000` (`npm run dev`). `http://127.0.0.1:4000` does not work. For another port, set `WEBAUTHN_ALLOWED_ORIGINS`. For a `portless` URL, set both: the RP ID is the hostname, and the origin is the full `https://` URL.

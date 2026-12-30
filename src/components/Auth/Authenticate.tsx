@@ -33,6 +33,7 @@ import { useAuthContext } from "@/hooks/useAuthUser";
 
 import { readMfaChallenge } from "@/Utils/mfaChallenge";
 import { getPasskeyAssertion, passkeyErrorMessage } from "@/Utils/passkey";
+import { silentUnlessSignedOut } from "@/Utils/patientToken";
 import mutate from "@/Utils/request/mutate";
 import { navigate } from "@/lib/router/navigate";
 import { MfaMethod, MfaOption } from "@/types/auth/auth";
@@ -58,9 +59,8 @@ export const Authenticate = () => {
   const [isPromptOpen, setIsPromptOpen] = useState(false);
   const { verifyMFA, isVerifyingMFA } = useAuthContext();
   const { mutateAsync: getPasskeyOptions } = useMutation({
-    // An expired sign-in (401) goes to the global handler; the card shows the rest.
     mutationFn: mutate(passkeyApi.mfaOptions, {
-      silent: (res) => res.status !== 401,
+      silent: silentUnlessSignedOut,
     }),
   });
 

@@ -32,7 +32,10 @@ import { getRouter } from "@/lib/router/routerRef";
 
 import { clearMfaChallenge, storeMfaChallenge } from "@/Utils/mfaChallenge";
 import { getPasskeyAssertion } from "@/Utils/passkey";
-import { isPatientTokenActive } from "@/Utils/patientToken";
+import {
+  isPatientTokenActive,
+  silentUnlessSignedOut,
+} from "@/Utils/patientToken";
 import mutate from "@/Utils/request/mutate";
 import query, { callApi } from "@/Utils/request/query";
 import { userAtom } from "@/atoms/user-atom";
@@ -40,6 +43,7 @@ import {
   JwtTokenObtainPair,
   LoginResponse,
   MfaAuthenticationToken,
+  MfaLoginRequest,
 } from "@/types/auth/auth";
 import authApi from "@/types/auth/authApi";
 import passkeyApi from "@/types/auth/passkeyApi";
@@ -279,7 +283,11 @@ export default function AuthUserProvider({ children }: Props) {
   });
 
   const { mutateAsync: verifyMFA, isPending: isVerifyingMFA } = useMutation({
-    mutationFn: mutate(authApi.mfa.login),
+    mutationFn: (request: MfaLoginRequest) =>
+      mutate(authApi.mfa.login, {
+        // The passkey card shows its own errors.
+        silent: request.method === "passkey" && silentUnlessSignedOut,
+      })(request),
     onSuccess: async (data: JwtTokenObtainPair) => {
       clearMfaChallenge();
       await startSession(data);

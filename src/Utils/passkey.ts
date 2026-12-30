@@ -1,6 +1,8 @@
 import {
+  browserSupportsWebAuthn,
   startAuthentication,
   startRegistration,
+  WebAuthnAbortService,
 } from "@simplewebauthn/browser";
 import { t } from "i18next";
 
@@ -16,39 +18,63 @@ import {
 import passkeyApi from "@/types/auth/passkeyApi";
 
 /**
- * The screen that opened the browser's passkey prompt shows its errors (see
- * `passkeyErrorMessage`), so the global error handler must not toast them.
+ * Opens the browser's passkey prompt. When `signal` aborts, the prompt closes
+ * and its answer is dropped. The screen that opened the prompt shows its
+ * errors (see `passkeyErrorMessage`), so the global error handler must not
+ * toast them.
  */
-function silencePromptErrors(error: Error): never {
-  throw Object.assign(error, { silent: true });
+async function openPrompt<T>(
+  prompt: () => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  const closePrompt = () => WebAuthnAbortService.cancelCeremony();
+  signal?.addEventListener("abort", closePrompt);
+  try {
+    signal?.throwIfAborted();
+    if (!browserSupportsWebAuthn()) {
+      throw new DOMException("No WebAuthn support", "NotSupportedError");
+    }
+    const answer = await prompt();
+    signal?.throwIfAborted();
+    return answer;
+  } catch (error) {
+    throw Object.assign(error as Error, { silent: true });
+  } finally {
+    signal?.removeEventListener("abort", closePrompt);
+  }
 }
 
 /** Asks the user for one of their passkeys. Call it from a click handler. */
-export async function getPasskeyAssertion({
-  challenge_id,
-  options,
-}: PasskeyRequestOptions): Promise<PasskeyAssertion> {
-  const credential = await startAuthentication({ optionsJSON: options }).catch(
-    silencePromptErrors,
+export async function getPasskeyAssertion(
+  { challenge_id, options }: PasskeyRequestOptions,
+  signal?: AbortSignal,
+): Promise<PasskeyAssertion> {
+  const credential = await openPrompt(
+    () => startAuthentication({ optionsJSON: options }),
+    signal,
   );
   return { challenge_id, credential };
 }
 
 /** Asks the device to create a passkey. Call it from a click handler. */
-export async function createPasskey({
-  challenge_id,
-  options,
-}: PasskeyCreationOptions) {
-  const credential = await startRegistration({ optionsJSON: options }).catch(
-    silencePromptErrors,
+export async function createPasskey(
+  { challenge_id, options }: PasskeyCreationOptions,
+  signal?: AbortSignal,
+) {
+  const credential = await openPrompt(
+    () => startRegistration({ optionsJSON: options }),
+    signal,
   );
   return { challenge_id, credential };
 }
 
 /** Proves that the signed-in user is present, with one of their passkeys. */
-export async function reauthenticateWithPasskey(): Promise<PasskeyAssertion> {
+export async function reauthenticateWithPasskey(
+  signal?: AbortSignal,
+): Promise<PasskeyAssertion> {
   return getPasskeyAssertion(
     await mutate(passkeyApi.reauthenticateOptions, { silent: true })(),
+    signal,
   );
 }
 

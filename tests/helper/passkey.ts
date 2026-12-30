@@ -4,7 +4,10 @@ import { type CDPSession, type Page } from "tests/test";
 /** Whether the backend under test has passkeys (`WEBAUTHN_ENABLED`). */
 export async function backendHasPasskeys(): Promise<boolean> {
   const response = await fetch(`${apiBaseUrl()}/api/v1/auth/passkey/status/`);
-  if (!response.ok) return false;
+  if (response.status === 404) return false;
+  if (!response.ok) {
+    throw new Error(`Passkey status check failed: ${response.status}`);
+  }
   const { enabled } = (await response.json()) as { enabled: boolean };
   return enabled;
 }

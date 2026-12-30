@@ -26,6 +26,7 @@ import { Switch } from "@/components/ui/switch";
 import { PasskeyReauthForm } from "@/components/Users/PasskeyReauthForm";
 
 import useAuthUser from "@/hooks/useAuthUser";
+import { useUnmountSignal } from "@/hooks/useUnmountSignal";
 
 import { createPasskey, passkeyErrorMessage } from "@/Utils/passkey";
 import mutate from "@/Utils/request/mutate";
@@ -126,6 +127,7 @@ function CreatePasskeyForm({
 }: CreatePasskeyFormProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const unmountSignal = useUnmountSignal();
   const isFirstPasskey = !useAuthUser().passkey_enabled;
   const [name, setName] = useState(suggestPasskeyName);
   const [allowPasswordless, setAllowPasswordless] = useState(true);
@@ -139,7 +141,7 @@ function CreatePasskeyForm({
   } = useMutation({
     mutationFn: async () =>
       mutate(passkeyApi.registerVerify)({
-        ...(await createPasskey(options)),
+        ...(await createPasskey(options, unmountSignal.current)),
         name: name.trim(),
         // Later passkeys keep the setting that the Security tab shows.
         allow_passwordless: isFirstPasskey ? allowPasswordless : undefined,

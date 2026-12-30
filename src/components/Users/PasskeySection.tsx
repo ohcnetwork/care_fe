@@ -78,7 +78,7 @@ export function PasskeySection() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { signOut } = useAuthContext();
-  const { totp_enabled, allow_passwordless } = useAuthUser();
+  const { id: userId, totp_enabled, allow_passwordless } = useAuthUser();
   const passkeysAvailable = usePasskeysAvailable();
   const [isAdding, setIsAdding] = useState(false);
   const [toRename, setToRename] = useState<PasskeyRead>();
@@ -86,7 +86,7 @@ export function PasskeySection() {
   const [isChangingPasswordless, setIsChangingPasswordless] = useState(false);
 
   const { data, isError, refetch } = useQuery({
-    queryKey: ["passkeys"],
+    queryKey: ["passkeys", userId],
     queryFn: query(passkeyApi.list, {
       queryParams: { limit: 100 },
       silent: true,

@@ -16,6 +16,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Muted } from "@/components/ui/typography";
 
 import useAuthUser from "@/hooks/useAuthUser";
+import { useUnmountSignal } from "@/hooks/useUnmountSignal";
 
 import {
   passkeyErrorMessage,
@@ -47,7 +48,9 @@ export function PasskeyReauthForm({
 }: PasskeyReauthFormProps) {
   const { t } = useTranslation();
   const { passkey_enabled: hasPasskey, totp_enabled: hasTotp } = useAuthUser();
-  const [usePasskey, setUsePasskey] = useState(!!hasPasskey);
+  const unmountSignal = useUnmountSignal();
+  const [prefersPassword, setPrefersPassword] = useState(false);
+  const usePasskey = !!hasPasskey && !prefersPassword;
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [showMissing, setShowMissing] = useState(false);
@@ -60,7 +63,9 @@ export function PasskeyReauthForm({
   } = useMutation({
     mutationFn: async () =>
       onConfirm(
-        usePasskey ? await reauthenticateWithPasskey() : { password, code },
+        usePasskey
+          ? await reauthenticateWithPasskey(unmountSignal.current)
+          : { password, code },
       ),
   });
 
@@ -135,7 +140,7 @@ export function PasskeyReauthForm({
           disabled={isPending}
           onClick={() => {
             reset();
-            setUsePasskey(!usePasskey);
+            setPrefersPassword(usePasskey);
           }}
         >
           {usePasskey ? t("use_password_and_code_instead") : t("use_passkey")}

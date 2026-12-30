@@ -3969,7 +3969,7 @@
   "passkey_error_already_registered": "This device already has a passkey for your account.",
   "passkey_error_cancelled": "The passkey prompt was closed or timed out. Try again when you're ready.",
   "passkey_error_too_many_attempts": "Too many passkey attempts. Wait a few minutes and try again.",
-  "passkey_error_unsupported_device": "This device can't use passkeys. Set up a screen lock, or use another device.",
+  "passkey_error_unsupported_device": "This device or browser can't use passkeys. Set up a screen lock, or try another device or browser.",
   "passkey_error_wrong_address": "Passkeys aren't set up for this web address. Contact your administrator.",
   "passkey_name_hint": "Use a name that tells you which device or password manager it's on.",
   "passkey_no_backup": "Add a second way to sign in",

@@ -8,8 +8,9 @@ export function isPatientTokenActive(tokenData: TokenData | null | undefined) {
 }
 
 /**
- * Patient pages show their own errors, but an expired sign-in (401 or 403)
- * still goes to the global handler, which opens the session expired page.
+ * For pages that show their own errors, such as the patient pages. An expired
+ * sign-in (401 or 403) still goes to the global handler, which opens the
+ * session expired page.
  */
 export const silentUnlessSignedOut = (res: Response) =>
   res.status !== 401 && res.status !== 403;
