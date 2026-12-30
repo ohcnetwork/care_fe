@@ -1,11 +1,11 @@
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
-import { persistQueryClient } from "@tanstack/react-query-persist-client";
 
 import { collectActionOutcomes } from "@/Utils/actions/actionOutcomes";
 import { toastActionOutcomes } from "@/Utils/actions/toastActionOutcomes";
 import { handleHttpError } from "@/Utils/request/errorHandler";
 import { HTTPError } from "@/Utils/request/types";
+import { persistQueryCache } from "./queryPersistence";
 
 interface QueryMeta extends Record<string, unknown> {
   persist?: boolean;
@@ -47,12 +47,9 @@ const localStoragePersister = createAsyncStoragePersister({
   storage: window.localStorage,
 });
 
-persistQueryClient({
+persistQueryCache({
   queryClient,
   persister: localStoragePersister,
-  dehydrateOptions: {
-    shouldDehydrateQuery: ({ meta }) => meta?.persist === true,
-  },
   buster: localStorage.getItem("app-version") ?? "0.0.0",
 });
 
