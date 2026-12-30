@@ -51,6 +51,7 @@ import {
   DIAGNOSTIC_REPORT_STATUS_COLORS,
   DiagnosticReportRead,
 } from "@/types/emr/diagnosticReport/diagnosticReport";
+import diagnosticReportApi from "@/types/emr/diagnosticReport/diagnosticReportApi";
 import query from "@/Utils/request/query";
 import { formatDateTime, relativeTime } from "@/Utils/utils";
 
@@ -555,12 +556,34 @@ export const DiagnosticReportsTab = ({
   // A repeated test opens on its results side by side
   const isRepeated = !!testCode && (reports.length > 1 || list.isFilling);
   const showTrend = isRepeated && !reportId;
-  const selectedReport = showTrend
-    ? undefined
-    : // A link may name an earlier report of a repeated test
-      (showTests ? testsQuery.recentReports : reports).find(
-        ({ id }) => id === reportId,
-      ) || shownReports[0];
+  // A link may name an earlier report of a repeated test
+  const listedReport = (showTests ? testsQuery.recentReports : reports).find(
+    ({ id }) => id === reportId,
+  );
+  // Or one that is not loaded yet. Same key as the report's own card.
+  const linkedQuery = useQuery({
+    queryKey: ["diagnosticReport", reportId],
+    queryFn: query(diagnosticReportApi.retrieveDiagnosticReport, {
+      pathParams: {
+        patient_external_id: patientId,
+        external_id: reportId ?? "",
+      },
+      silent: true,
+    }),
+    enabled: !!reportId && !isLoading && !listedReport,
+  });
+  // The link outlives a switch to another encounter, whose report it is not
+  const linkedReport =
+    reportId &&
+    linkedQuery.data?.id === reportId &&
+    (!encounterId || linkedQuery.data.encounter.id === encounterId)
+      ? linkedQuery.data
+      : undefined;
+  const isLinkLoading = !listedReport && linkedQuery.isLoading;
+  const selectedReport =
+    showTrend || isLinkLoading
+      ? undefined
+      : (listedReport ?? linkedReport ?? shownReports[0]);
 
   const selectedTest = testCode
     ? tests.find(({ key }) => key === testToken(testCode))
@@ -656,7 +679,12 @@ export const DiagnosticReportsTab = ({
   };
 
   const handleActivityDefinitionChange = (title: string | undefined) => {
-    const { activityDefinition: _activityDefinition, ...rest } = qParams;
+    // The report that was open may not match the filter
+    const {
+      activityDefinition: _activityDefinition,
+      reportId: _reportId,
+      ...rest
+    } = qParams;
     setQueryParams(title ? { ...rest, activityDefinition: title } : rest);
   };
 
@@ -763,7 +791,7 @@ export const DiagnosticReportsTab = ({
       <div className="flex-1 h-full overflow-y-auto">
         <ScrollArea className="h-full">
           <div className="space-y-4 p-3">
-            {isLoading ? (
+            {isLoading || isLinkLoading ? (
               <CardListSkeleton count={1} />
             ) : showTrend ? (
               <section aria-labelledby={trendHeadingId} className="space-y-3">
@@ -802,6 +830,13 @@ export const DiagnosticReportsTab = ({
             ) : (
               selectedReport && (
                 <>
+                  {/* The list may be missing reports, and not say so */}
+                  {!showTests && list.isLoadMoreError && (
+                    <ClinicalListError
+                      isFetching={list.isFetching}
+                      onRetry={list.retry}
+                    />
+                  )}
                   {isRepeated && (
                     <Button
                       variant="ghost"

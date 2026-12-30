@@ -33,7 +33,10 @@ import {
   unitOf,
   valueOf,
 } from "@/pages/Encounters/diagnosticReportTrend";
-import { renderReferenceRange } from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportResultsTable";
+import {
+  interpretationLabel,
+  renderReferenceRange,
+} from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportResultsTable";
 import {
   DIAGNOSTIC_REPORT_STATUS_COLORS,
   DiagnosticReportRead,
@@ -130,6 +133,13 @@ export function DiagnosticReportTrendTable({
       ...interpretationSeverity(cell.interpretation),
       interpretation: cell.interpretation,
     };
+    // Facilities may name an interpretation without a code or a highlight, so
+    // "High" can come unflagged: only a coded normal is safe to leave out
+    const label =
+      flag.severity === "normal" &&
+      cell.interpretation?.code?.code?.trim().toUpperCase() !== "N"
+        ? interpretationLabel(cell.interpretation)
+        : undefined;
     const unit = sharedUnit(row) ? undefined : unitOf(cell.value);
     const range = sharedRange(row)
       ? undefined
@@ -150,6 +160,9 @@ export function DiagnosticReportTrendTable({
           )}
         </span>
         <PlotFlagChip flag={flag} />
+        {label && (
+          <span className="text-xs text-muted-foreground">{label}</span>
+        )}
         {range && <div className="text-xs text-muted-foreground">{range}</div>}
       </div>
     );

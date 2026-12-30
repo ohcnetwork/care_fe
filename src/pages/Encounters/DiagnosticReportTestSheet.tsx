@@ -145,6 +145,10 @@ function TestRuns({
 
   return (
     <div className="space-y-4">
+      {/* The only report found so far may not be the only one there is */}
+      {list.isLoadMoreError && (
+        <ClinicalListError isFetching={list.isFetching} onRetry={list.retry} />
+      )}
       {reports.length > 1 && (
         <div className="space-y-2">
           <Button

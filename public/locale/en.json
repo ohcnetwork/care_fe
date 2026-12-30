@@ -1807,6 +1807,7 @@
   "diagnostic_report_load_error": "This report could not be loaded",
   "diagnostic_report_not_found": "Diagnostic Report Not Found",
   "diagnostic_report_older_uncoded_hint": "Older reports without a test code are only in All reports.",
+  "diagnostic_report_older_uncoded_tab_hint": "Older reports without a test code are only in the Diagnostic Reports tab.",
   "diagnostic_report_one": "Diagnostic Report",
   "diagnostic_report_other": "Diagnostic Reports",
   "diagnostic_report_print_failed_attachments": "Couldn't load: {{files}}. Printing is disabled until every attachment loads.",

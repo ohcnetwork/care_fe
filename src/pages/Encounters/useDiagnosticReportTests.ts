@@ -7,6 +7,7 @@ import {
 } from "@/types/emr/diagnosticReport/diagnosticReport";
 import diagnosticReportApi from "@/types/emr/diagnosticReport/diagnosticReportApi";
 import query from "@/Utils/request/query";
+import { PaginatedResponse } from "@/Utils/request/types";
 
 /** The code of a test, as the unique codes endpoint returns it. */
 export type TestCode = Pick<Code, "code"> & Partial<Pick<Code, "system">>;
@@ -82,6 +83,36 @@ export function testLabel({
  * unique codes endpoint leaves out.
  */
 const RECENT_REPORTS = 50;
+const OLDER_REPORTS_PAGE = 100;
+
+/**
+ * The latest report of each of the tests, read page by page from the reports
+ * before the recent ones, until every test has one. For a server without the
+ * code filters, which cannot be asked for one test's latest report.
+ */
+async function findLatestReports(
+  codes: TestCode[],
+  fetchPage: (
+    limit: number,
+    offset: number,
+  ) => Promise<PaginatedResponse<DiagnosticReportRead>>,
+) {
+  const found: DiagnosticReportRead[] = [];
+  let missing = codes;
+  let offset = RECENT_REPORTS;
+  while (missing.length) {
+    const { results, count } = await fetchPage(OLDER_REPORTS_PAGE, offset);
+    for (const report of results) {
+      const code = missing.find((code) => isReportOfTest(report, code));
+      if (!code) continue;
+      found.push(report);
+      missing = missing.filter((other) => other !== code);
+    }
+    offset += results.length;
+    if (!results.length || offset >= count) break;
+  }
+  return found;
+}
 
 interface UseDiagnosticReportTestsOptions {
   patientId: string;
@@ -172,14 +203,46 @@ export function useDiagnosticReportTests({
         silent: true,
       }),
       select: (page: { results: DiagnosticReportRead[] }) =>
-        page.results.find((report) => isReportOfTest(report, code)) ?? null,
+        page.results[0] ?? null,
       enabled,
     })),
   });
-  unseen.forEach((code, index) => {
-    const latest = older[index]?.data;
-    if (latest) latestByTest.set(testToken(code), latest);
+  const olderReports = older.flatMap(({ data }) => (data ? [data] : []));
+
+  // Another test's report is the answer of a server without the code filters
+  const unanswered = unseen.filter((code, index) => {
+    const report = older[index]?.data;
+    return !!report && !isReportOfTest(report, code);
   });
+  const isOlderLoading = older.some((result) => result.isLoading);
+  const searched = useQuery({
+    queryKey: [
+      "diagnosticReports",
+      patientId,
+      filters,
+      "latest",
+      unanswered.map(testToken),
+    ],
+    queryFn: ({ signal }) =>
+      findLatestReports(unanswered, (limit, offset) =>
+        query(diagnosticReportApi.listDiagnosticReports, {
+          pathParams,
+          queryParams: {
+            ...filters,
+            ordering: "-created_date",
+            limit,
+            offset,
+          },
+          silent: true,
+        })({ signal }),
+      ),
+    enabled: enabled && !isOlderLoading && unanswered.length > 0,
+  });
+
+  for (const report of [...olderReports, ...(searched.data ?? [])]) {
+    const code = unseen.find((code) => isReportOfTest(report, code));
+    if (code) latestByTest.set(testToken(code), report);
+  }
 
   const coded: DiagnosticReportTest[] = (codes.data ?? []).map((code) => ({
     key: testToken(code),
@@ -196,9 +259,7 @@ export function useDiagnosticReportTests({
   });
 
   const isLoading =
-    codes.isLoading ||
-    recent.isLoading ||
-    older.some((result) => result.isLoading);
+    codes.isLoading || recent.isLoading || isOlderLoading || searched.isLoading;
 
   return {
     tests,

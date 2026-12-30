@@ -51,7 +51,7 @@ export function DiagnosticReportsWidget({
   const { status, limit = DEFAULT_LIMIT } = parsedConfig.data ?? {};
   const [openTest, setOpenTest] = useState<DiagnosticReportTest>();
   const [showAll, setShowAll] = useState(false);
-  const { tests, isLoading, isError, isFetching, refetch } =
+  const { tests, mayMissUncoded, isLoading, isError, isFetching, refetch } =
     useDiagnosticReportTests({
       patientId,
       encounterId,
@@ -174,6 +174,12 @@ export function DiagnosticReportsWidget({
                       count: tests.length,
                     })}
               </Button>
+            )}
+            {/* Once the list ends, say what it leaves out */}
+            {mayMissUncoded && (showAll || tests.length <= limit) && (
+              <p className="mt-1 text-xs text-soft-foreground">
+                {t("diagnostic_report_older_uncoded_tab_hint")}
+              </p>
             )}
           </>
         )}

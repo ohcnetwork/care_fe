@@ -37,7 +37,7 @@ function hemoglobin(value: string, flag?: string, title = HEMOGLOBIN.display) {
     value: { value, unit: { code: "g/dL", display: "g/dL" } },
     interpretation: flag
       ? { display: flag, highlight: true }
-      : { display: "Normal", highlight: false },
+      : { code: { code: "N", display: "Normal" }, highlight: false },
     reference_range: [{ min: 12, max: 17.5 }],
     component: [],
     observation_definition: { title },
@@ -493,6 +493,111 @@ test.describe("Diagnostic reports grouped by test", () => {
     const list = page.getByRole("list", { name: "All reports", exact: true });
     await expect(list.getByRole("listitem")).toHaveCount(1);
     await expect(page.getByText(scan.conclusion)).toBeVisible();
+  });
+
+  test("names an interpretation that has neither a code nor a highlight", async ({
+    page,
+  }) => {
+    await mockReports(page, [
+      createReport(CBC, hoursAgo(1), "final", [
+        {
+          ...hemoglobin("18.9"),
+          interpretation: { display: "High", highlight: false },
+        },
+      ]),
+      createReport(CBC, hoursAgo(25), "final", [hemoglobin("13.1")]),
+    ]);
+
+    await page.goto(
+      `${tabUrl()}?${new URLSearchParams({ test: `${CBC.system}|${CBC.code}` })}`,
+    );
+
+    await expect(
+      page
+        .getByRole("table", { name: "Results over time" })
+        .getByRole("row")
+        .filter({ has: page.getByRole("rowheader", { name: /Hemoglobin/ }) })
+        .getByRole("cell"),
+    ).toHaveText(["18.9High", "13.1"]);
+  });
+
+  test("says when a test's earlier results could not be loaded", async ({
+    page,
+  }) => {
+    const cbcRuns = [1, 90].map((hours) => createReport(CBC, hoursAgo(hours)));
+    const lipids = Array.from({ length: 20 }, (_, index) =>
+      createReport(LIPID, hoursAgo(index + 2)),
+    );
+    await mockReports(page, [...cbcRuns, ...lipids], { codeFilter: false });
+    let isDown = true;
+    await page.route(
+      (url) =>
+        url.pathname ===
+          `/api/v1/patient/${getPatientId()}/diagnostic_report/` &&
+        Number(url.searchParams.get("offset")) > 0,
+      (route) =>
+        isDown ? route.fulfill({ status: 500, json: {} }) : route.fallback(),
+    );
+
+    await page.goto(
+      `${tabUrl()}?${new URLSearchParams({ test: `${CBC.system}|${CBC.code}` })}`,
+    );
+
+    // The one report found is shown, but not as if it were the only one
+    await expect(page.getByText(cbcRuns[0].conclusion)).toBeVisible();
+    const retry = page.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+
+    isDown = false;
+    await retry.click();
+    await expect(
+      page
+        .getByRole("table", { name: "Results over time" })
+        .getByRole("columnheader"),
+    ).toHaveCount(3);
+  });
+
+  test("dates a test that last ran before the recent reports when the server ignores the code filter", async ({
+    page,
+  }) => {
+    const lipids = Array.from({ length: 160 }, (_, index) =>
+      createReport(LIPID, hoursAgo(index + 1)),
+    );
+    const cbc = createReport(CBC, hoursAgo(24 * 30), "preliminary");
+    await mockReports(page, [...lipids, cbc], { codeFilter: false });
+
+    await page.goto(tabUrl());
+
+    const entry = page
+      .getByRole("list", { name: "2 tests", exact: true })
+      .getByRole("button", { name: new RegExp(CBC.display) });
+    await expect(entry).toContainText("Preliminary");
+    await expect(entry).toContainText("Latest a month ago");
+  });
+
+  test("opens a linked report that is not loaded yet, but not another encounter's", async ({
+    page,
+  }) => {
+    const lipids = Array.from({ length: 20 }, (_, index) =>
+      createReport(LIPID, hoursAgo(index + 1)),
+    );
+    const linked = createReport(CBC, hoursAgo(90));
+    const elsewhere = createReport(CBC, hoursAgo(91));
+    elsewhere.encounter = { ...elsewhere.encounter, id: faker.string.uuid() };
+    await mockReports(page, [...lipids, linked]);
+    await page.route(
+      (url) => url.pathname.endsWith(`/diagnostic_report/${elsewhere.id}/`),
+      (route) => route.fulfill({ json: elsewhere }),
+    );
+    const link = (reportId: string) =>
+      `${tabUrl()}?${new URLSearchParams({ test: "all", reportId })}`;
+
+    await page.goto(link(linked.id));
+    await expect(page.getByText(linked.conclusion)).toBeVisible();
+
+    await page.goto(link(elsewhere.id));
+    await expect(page.getByText(lipids[0].conclusion)).toBeVisible();
+    await expect(page.getByText(elsewhere.conclusion)).toHaveCount(0);
   });
 
   test("lists the reports directly when none has a test code", async ({

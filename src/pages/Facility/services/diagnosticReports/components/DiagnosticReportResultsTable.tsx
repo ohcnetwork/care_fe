@@ -107,7 +107,7 @@ export function renderReferenceRange(
   );
 }
 
-function interpretationLabel(interpretation?: Interpretation) {
+export function interpretationLabel(interpretation?: Interpretation) {
   return interpretation?.code?.display || interpretation?.display;
 }
 

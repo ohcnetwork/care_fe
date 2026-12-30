@@ -5200,6 +5200,53 @@ test("the test results widget shows a repeated test once with its results side b
   ).toBeVisible();
 });
 
+test("the test results widget says when older reports are left out", async ({
+  page,
+}) => {
+  const fixture = await mockEncounterWorkspaceApi(page);
+  fixture.workspace.template = {
+    schema_version: 2,
+    surface: "encounter",
+    pages: [
+      {
+        kind: "custom",
+        key: "labs",
+        title: "Labs",
+        columns: [{ span: 12, widgets: [{ type: "diagnostic_reports" }] }],
+      },
+    ],
+  };
+  const report = {
+    id: faker.string.uuid(),
+    status: "final",
+    code: null,
+    service_request: { id: faker.string.uuid(), title: "Chest X-ray" },
+    created_date: "2026-10-01T12:00:00Z",
+  };
+  const reportsPath = `/api/v1/patient/${fixture.patient.id}/diagnostic_report/`;
+  await page.route(
+    (url) => url.pathname === `${reportsPath}get_unique_reports/`,
+    (route) => route.fulfill({ json: [] }),
+  );
+  // More reports than the recent ones that the widget reads
+  await page.route(
+    (url) => url.pathname === reportsPath,
+    (route) => route.fulfill({ json: { count: 80, results: [report] } }),
+  );
+
+  await page.goto(`${fixture.basePath}/labs`);
+
+  const widget = page.getByRole("region", { name: "Test results" });
+  await expect(
+    widget.getByRole("button", { name: /Chest X-ray/ }),
+  ).toBeVisible();
+  await expect(
+    widget.getByText(
+      "Older reports without a test code are only in the Diagnostic Reports tab.",
+    ),
+  ).toBeVisible();
+});
+
 test("studio summary widgets show latest vitals, outstanding orders, current medication, and care-team encounters", async ({
   page,
 }) => {
