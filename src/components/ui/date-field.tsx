@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Input } from "@/components/ui/input";
@@ -30,123 +30,72 @@ export default function DateField({
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
 
+  // Set when our own incomplete input made the value undefined, so the effect
+  // below keeps what the user typed.
+  const keepInput = useRef(false);
+
   useEffect(() => {
     if (date) {
       setDay(date.getDate().toString().padStart(2, "0"));
       setMonth((date.getMonth() + 1).toString().padStart(2, "0"));
       setYear(date.getFullYear().toString());
-    } else {
+    } else if (!keepInput.current) {
       setDay("");
       setMonth("");
       setYear("");
     }
+    keepInput.current = false;
   }, [date]);
 
-  const handleDayChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newDay = e.target.value;
-    setDay(newDay);
-
-    // Check if change is from spinner (stepUp/stepDown) vs keyboard input
-    const isFromSpinner =
-      e.nativeEvent instanceof InputEvent &&
-      (e.nativeEvent as InputEvent).inputType === "insertReplacementText";
-
-    if (
-      (isFromSpinner || newDay.length === 2) &&
-      parseInt(newDay) >= 1 &&
-      parseInt(newDay) <= 31
-    ) {
-      const modifiedDay = isFromSpinner ? newDay.padStart(2, "0") : newDay;
-      if (isValidDate(year, month, modifiedDay) && onChange) {
-        const updatedDate = new Date(
-          parseInt(year),
-          parseInt(month) - 1,
-          parseInt(modifiedDay),
-        );
-        onChange(updatedDate);
-      }
+  const updateDate = (year: string, month: string, day: string) => {
+    if (parseInt(year) >= 1900 && isValidDate(year, month, day)) {
+      onChange?.(new Date(parseInt(year), parseInt(month) - 1, parseInt(day)));
+    } else {
+      keepInput.current = !!date;
+      onChange?.(undefined);
     }
   };
 
+  // Spinner clicks (stepUp/stepDown) give unpadded values
+  const padIfSpinner = (e: React.ChangeEvent<HTMLInputElement>) =>
+    e.nativeEvent instanceof InputEvent &&
+    e.nativeEvent.inputType === "insertReplacementText"
+      ? e.target.value.padStart(2, "0")
+      : e.target.value;
+
+  const handleDayChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newDay = padIfSpinner(e);
+    setDay(newDay);
+    updateDate(year, month, newDay);
+  };
+
   const handleMonthChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newMonth = e.target.value;
+    const newMonth = padIfSpinner(e);
     setMonth(newMonth);
-
-    // Check if change is from spinner (stepUp/stepDown) vs keyboard input
-    const isFromSpinner =
-      e.nativeEvent instanceof InputEvent &&
-      (e.nativeEvent as InputEvent).inputType === "insertReplacementText";
-
-    if (
-      (isFromSpinner || newMonth.length === 2) &&
-      parseInt(newMonth) >= 1 &&
-      parseInt(newMonth) <= 12
-    ) {
-      const modifiedMonth = isFromSpinner
-        ? newMonth.padStart(2, "0")
-        : newMonth;
-      if (isValidDate(year, modifiedMonth, day) && onChange) {
-        const updatedDate = new Date(
-          parseInt(year),
-          parseInt(modifiedMonth) - 1,
-          parseInt(day),
-        );
-        onChange(updatedDate);
-      } else {
-        onChange?.(undefined);
-      }
-    }
+    updateDate(year, newMonth, day);
   };
 
   const handleYearChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newYear = e.target.value;
     setYear(newYear);
-
-    if (newYear.length === 4 && parseInt(newYear) >= 1900) {
-      if (isValidDate(newYear, month, day) && onChange) {
-        const updatedDate = new Date(
-          parseInt(newYear),
-          parseInt(month) - 1,
-          parseInt(day),
-        );
-        onChange(updatedDate);
-      } else {
-        onChange?.(undefined);
-      }
-    }
+    updateDate(newYear, month, day);
   };
 
   // Handle day blur to pad single digit values
   const handleDayBlur = () => {
-    if (day.length === 1 && parseInt(day) >= 1 && parseInt(day) <= 9) {
+    if (/^[1-9]$/.test(day)) {
       const paddedDay = day.padStart(2, "0");
       setDay(paddedDay);
-      if (isValidDate(year, month, paddedDay) && onChange) {
-        const updatedDate = new Date(
-          parseInt(year),
-          parseInt(month) - 1,
-          parseInt(paddedDay),
-        );
-        onChange(updatedDate);
-      } else {
-        onChange?.(undefined);
-      }
+      updateDate(year, month, paddedDay);
     }
   };
 
   // Handle month blur to pad single digit values
   const handleMonthBlur = () => {
-    if (month.length === 1 && parseInt(month) >= 1) {
+    if (/^[1-9]$/.test(month)) {
       const paddedMonth = month.padStart(2, "0");
       setMonth(paddedMonth);
-      if (isValidDate(year, paddedMonth, day) && onChange) {
-        const updatedDate = new Date(
-          parseInt(year),
-          parseInt(paddedMonth) - 1,
-          parseInt(day),
-        );
-        onChange(updatedDate);
-      }
+      updateDate(year, paddedMonth, day);
     }
   };
 

@@ -643,7 +643,7 @@ const PatientBasicsContent = ({
                               field.value ? new Date(field.value) : undefined
                             }
                             onChange={(date) =>
-                              field.onChange(dateQueryString(date))
+                              field.onChange(dateQueryString(date) || null)
                             }
                             hideLabels
                           />
