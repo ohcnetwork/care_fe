@@ -1,4 +1,5 @@
 import { CircleAlert } from "lucide-react";
+import { useImperativeHandle } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
@@ -18,7 +19,10 @@ import {
 } from "./useReportWorkspaceForm";
 import { useReportWorkspaceSave } from "./useReportWorkspaceSave";
 
-export function ReportWorkspaceEditor(props: ReportWorkspaceEditorProps) {
+export function ReportWorkspaceEditor({
+  ref,
+  ...props
+}: ReportWorkspaceEditorProps) {
   const { t } = useTranslation();
   const {
     summary,
@@ -26,15 +30,11 @@ export function ReportWorkspaceEditor(props: ReportWorkspaceEditorProps) {
     patientId,
     facilityId,
     serviceRequestId,
-    controls,
   } = props;
   const reportId = summary.id;
   const form = useReportWorkspaceForm(props);
   const { report, isError, refetch, readOnly, draft, files, text } = form;
-  const actions = reportWorkspaceActions(
-    form,
-    controls.incoming?.reportId === reportId,
-  );
+  const actions = reportWorkspaceActions(form);
   const save = useReportWorkspaceSave({
     report,
     reportId,
@@ -45,6 +45,7 @@ export function ReportWorkspaceEditor(props: ReportWorkspaceEditorProps) {
     serviceRequestId,
     enabled: actions.canSaveText,
   });
+  useImperativeHandle(ref, () => save.flush);
   function edit(value: string) {
     if (readOnly || form.savingResults || !report) return;
     // Retry a failed autosave on a fresh edit, never in a loop.
@@ -82,10 +83,6 @@ export function ReportWorkspaceEditor(props: ReportWorkspaceEditorProps) {
         <Skeleton className="h-40 w-full" />
       </div>
     );
-  const sourceProps = {
-    sourceIds: controls.sourceIds,
-    openSource: controls.openSource,
-  };
   return (
     <>
       <ReportWorkspaceHeader
@@ -107,11 +104,7 @@ export function ReportWorkspaceEditor(props: ReportWorkspaceEditorProps) {
           observationDefinitions={observationDefinitions}
         />
         {readOnly ? (
-          <ReportConclusion
-            reportId={reportId}
-            content={text}
-            sources={sourceProps}
-          />
+          <ReportConclusion reportId={reportId} content={text} />
         ) : (
           <>
             <RichTextEditor
@@ -123,9 +116,6 @@ export function ReportWorkspaceEditor(props: ReportWorkspaceEditorProps) {
               reportImages={{
                 reportId,
                 files: files?.results ?? [],
-                ...sourceProps,
-                incoming: controls.incoming,
-                acknowledge: controls.acknowledge,
               }}
             />
             {files?.results.length === 0 && (

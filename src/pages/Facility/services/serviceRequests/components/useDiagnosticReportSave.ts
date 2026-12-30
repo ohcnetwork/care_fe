@@ -143,6 +143,7 @@ export function useDiagnosticReportSave({
   });
   const { mutate: saveReport } = useBatchRequest({
     mutationKey: [...mutationKey, "results"],
+    scope: { id: `report-save-${report.id}` },
     // Capture the comparison against the submitted observations here. A
     // subsequent render can replace the hook's onSuccess callback.
     onMutate: () => draft.resetObservations,

@@ -108,6 +108,12 @@ export const get = (name) => {
             renderReport,
           }) {
             const [reportId, selectReport] = React.useState();
+            if (
+              renderReport &&
+              new URLSearchParams(location.search).has("inlineReport")
+            ) {
+              return renderReport({ reportId, selectReport });
+            }
             const action = React.createElement(
               "button",
               {

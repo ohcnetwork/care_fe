@@ -7,6 +7,7 @@ import { inspectReportImages } from "@/Utils/reportImage";
 import query from "@/Utils/request/query";
 
 import type { ReportWorkspaceEditorProps } from "./diagnosticReportFormTypes";
+import { getReportValidationError } from "./diagnosticReportObservationUtils";
 import { useDiagnosticReportAttachments } from "./useDiagnosticReportAttachments";
 import { useDiagnosticReportDraft } from "./useDiagnosticReportDraft";
 import { useDiagnosticReportSave } from "./useDiagnosticReportSave";
@@ -19,7 +20,7 @@ export function useReportWorkspaceForm({
   facilityId,
   serviceRequestId,
   disableEdit,
-}: ReportWorkspaceEditorProps) {
+}: Omit<ReportWorkspaceEditorProps, "ref">) {
   const reportId = summary.id;
   const {
     data: report,
@@ -79,7 +80,17 @@ export function useReportWorkspaceForm({
     !retryFiles &&
     inspectReportImages(text, reportId, files.results).missing;
 
+  const validationError =
+    !readOnly && (dirty || resultsDirty)
+      ? getReportValidationError(
+          draft.observations,
+          text,
+          observationDefinitions.length > 0,
+        )
+      : undefined;
+
   return {
+    validationError,
     report,
     isError,
     refetch,
@@ -100,13 +111,10 @@ export function useReportWorkspaceForm({
 
 export type ReportWorkspaceForm = ReturnType<typeof useReportWorkspaceForm>;
 
-// An incoming file must be inserted before a save or preview can proceed.
-export function reportWorkspaceActions(
-  form: ReportWorkspaceForm,
-  incoming: boolean,
-) {
+export function reportWorkspaceActions(form: ReportWorkspaceForm) {
   const { dirty, resultsDirty, missing, resultSave } = form;
-  const blocked = form.filesLoading || !!form.retryFiles || missing || incoming;
+  const blocked =
+    form.filesLoading || !!form.retryFiles || missing || !!form.validationError;
   const hasChanges = dirty || resultsDirty;
   return {
     hasChanges,

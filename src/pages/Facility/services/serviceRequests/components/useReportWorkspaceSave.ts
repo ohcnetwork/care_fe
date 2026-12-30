@@ -8,7 +8,6 @@ import { useEffect, useEffectEvent } from "react";
 import {
   DiagnosticReportStatus,
   type DiagnosticReportRead,
-  type DiagnosticReportUpdate,
 } from "@/types/emr/diagnosticReport/diagnosticReport";
 import diagnosticReportApi from "@/types/emr/diagnosticReport/diagnosticReportApi";
 import mutate from "@/Utils/request/mutate";
@@ -43,113 +42,83 @@ export function useReportWorkspaceSave({
   const updateReport = mutate(diagnosticReportApi.updateDiagnosticReport, {
     pathParams: { patient_external_id: patientId, external_id: reportId },
   });
-  function acknowledge(saved: DiagnosticReportRead) {
-    draft.saved(saved);
-    void client.invalidateQueries({
-      queryKey: ["serviceRequest", facilityId, serviceRequestId],
-    });
-  }
+  const queryKey = ["diagnosticReport", reportId];
   const save = useMutation({
     mutationKey,
-    mutationFn: async (payload: DiagnosticReportUpdate) => {
-      const queue = draft.startTextSave();
-      try {
-        // Serialize pending edits even when the user switches reports.
-        let request = payload;
-        while (true) {
-          const saved = await updateReport(request);
-          const next = queue.take();
-          if (
-            next === undefined ||
-            next === request.conclusion ||
-            next === (saved.conclusion ?? "") ||
-            saved.status !== DiagnosticReportStatus.preliminary
-          )
-            return saved;
-          acknowledge(saved);
-          request = {
-            ...request,
-            category: saved.category,
-            code: saved.code,
-            note: saved.note,
-            conclusion: next,
-          };
-        }
-      } finally {
-        queue.finish();
+    scope: { id: `report-save-${reportId}` },
+    mutationFn: async (text: string) => {
+      // A previous save can finish or the user can revise the draft while
+      // this mutation waits. Never send a superseded or discarded edit.
+      const current = client.getQueryData<DiagnosticReportRead>(queryKey);
+      if (
+        current?.status !== DiagnosticReportStatus.preliminary ||
+        draft.getDraft()?.text !== text
+      )
+        return;
+      if (text === (current.conclusion ?? "")) {
+        draft.clearMatchingText(reportId, text);
+        return;
       }
+      return updateReport({
+        id: reportId,
+        status: DiagnosticReportStatus.preliminary,
+        category: current.category,
+        code: current.code,
+        note: current.note,
+        conclusion: text,
+      });
     },
     retry: false,
-    onSuccess: acknowledge,
-    onError: () => {
-      // Refetch even if the panel has closed. Only a successful refresh can
-      // confirm that an undo made during the failed write is already saved.
-      const queryKey = ["diagnosticReport", reportId];
-      void client
-        .invalidateQueries({ queryKey, exact: true, refetchType: "all" })
-        .then(() => {
-          const state = client.getQueryState<DiagnosticReportRead>(queryKey);
-          if (
-            state?.data &&
-            state.status === "success" &&
-            !state.isInvalidated &&
-            state.fetchStatus === "idle" &&
-            !client.isMutating({ mutationKey })
-          ) {
-            draft.clearMatchingText(reportId, state.data.conclusion ?? "");
-          }
-        });
+    onSuccess: (saved) => {
+      if (!saved) return;
+      draft.saved(saved);
+      void client.invalidateQueries({
+        queryKey: ["serviceRequest", facilityId, serviceRequestId],
+      });
+    },
+    onError: async () => {
+      // Only a successful refresh can confirm an undo during a failed write.
+      await client.invalidateQueries({
+        queryKey,
+        exact: true,
+        refetchType: "all",
+      });
+      const state = client.getQueryState<DiagnosticReportRead>(queryKey);
+      if (
+        state?.status === "success" &&
+        !state.isInvalidated &&
+        state.fetchStatus === "idle"
+      ) {
+        draft.clearMatchingText(reportId, state.data.conclusion ?? "");
+      }
     },
   });
-  const { mutate: submit, isPending, reset } = save;
-  // A newer edit may have arrived while the failed PUT was pending.
-  const saveFailed = save.isError && save.variables.conclusion === text;
+  const saveFailed = save.isError && save.variables === text;
   const canSave =
-    !!report &&
-    enabled &&
-    text !== (report.conclusion ?? "") &&
-    !saving &&
-    !isPending;
-  const saveDraft = () => {
-    if (!canSave || client.isMutating({ mutationKey })) return;
-    // A timer or unmount can run before React renders a fresh final status.
-    const current = client.getQueryData<DiagnosticReportRead>([
-      "diagnosticReport",
-      reportId,
-    ]);
-    if (current?.status !== DiagnosticReportStatus.preliminary) return;
-    submit({
-      id: reportId,
-      status: DiagnosticReportStatus.preliminary,
-      category: current.category,
-      code: current.code,
-      note: current.note,
-      conclusion: text,
-    });
-  };
-  const autosave = canSave && draft.editedInWorkspace && !saveFailed;
-  const flushText = useEffectEvent((leaving = false) => {
+    !!report && enabled && text !== (report.conclusion ?? "") && !saving;
+  function saveDraft() {
+    if (canSave && !client.isMutating({ mutationKey })) save.mutate(text);
+  }
+  function flush() {
+    // Closing and switching are explicit save actions, unlike leaving the
+    // order. An undo may match the old server text until the first PUT lands.
     if (
-      leaving &&
-      (saving || isPending) &&
       enabled &&
-      draft.editedInWorkspace
-    ) {
-      draft.queueText(text);
-    } else if (autosave) saveDraft();
-  });
+      draft.editedInWorkspace &&
+      !saveFailed &&
+      !(save.isPending && save.variables === text)
+    )
+      save.mutate(text);
+  }
+  const autosave = canSave && draft.editedInWorkspace && !saveFailed;
+  const onTimeout = useEffectEvent(saveDraft);
   useEffect(() => {
     if (!autosave) return;
-    const timer = window.setTimeout(() => flushText(), 1700);
+    const timer = window.setTimeout(() => onTimeout(), 1700);
     return () => window.clearTimeout(timer);
   }, [autosave, text]);
-  // Closing the panel or switching reports unmounts the keyed editor.
-  // Check the latest eligibility here so results always require Save Results.
-  useEffect(() => {
-    return () => flushText(true);
-  }, []);
 
-  return { saveDraft, canSave, saving: saving || isPending, saveFailed, reset };
+  return { saveDraft, flush, canSave, saving, saveFailed, reset: save.reset };
 }
 
 export type ReportWorkspaceSave = ReturnType<typeof useReportWorkspaceSave>;

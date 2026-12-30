@@ -90,7 +90,7 @@ function DiagnosticReportReviewItem({
     isReportError,
     refetchReport,
     files,
-    isUpdatingReport,
+    readOnly,
     conclusion,
     onConclusionChange,
     observations,
@@ -146,7 +146,7 @@ function DiagnosticReportReviewItem({
                 patientId={patientId}
                 conclusion={conclusion}
                 onConclusionChange={onConclusionChange}
-                disableEdit={disableEdit || isUpdatingReport}
+                disableEdit={readOnly}
                 canApprove={canApprove}
                 unsavedResults={unsavedResults}
                 missingImages={missingImages}

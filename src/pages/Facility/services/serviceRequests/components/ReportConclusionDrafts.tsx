@@ -2,13 +2,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   useContext,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 
-import type { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
+import {
+  DiagnosticReportStatus,
+  type DiagnosticReportRead,
+} from "@/types/emr/diagnosticReport/diagnosticReport";
 import type { ObservationDefinitionRead } from "@/types/emr/observationDefinition/observationDefinition";
 
 import type { ObservationsByDefinition } from "./diagnosticReportFormTypes";
@@ -26,18 +30,12 @@ interface Draft {
 }
 type Drafts = Record<string, Draft | undefined>;
 
-/** A text save in flight: the newest text queued behind it, then release. */
-interface PendingTextSave {
-  take: () => string | undefined;
-  finish: () => void;
-}
-
 interface DraftContextValue {
   drafts: Drafts;
   results: ResultDrafts;
   editResults: (id: string, update: UpdateResults) => void;
-  startTextSave: (id: string) => PendingTextSave;
-  queueText: (id: string, text?: string) => void;
+  getDraft: (id: string) => Draft | undefined;
+  discard: (id: string) => void;
   clearMatchingText: (id: string, text: string) => void;
   write: (id: string, value?: Draft) => void;
 }
@@ -55,33 +53,29 @@ export function ReportConclusionDrafts({
 }: ReportConclusionDraftsProps) {
   const [drafts, setDrafts] = useState<Drafts>({});
   const [results, setResults] = useState<ResultDrafts>({});
-  // A pending text save can outlive the panel that started it. All editors
-  // on this order invalidate its queued snapshot when a newer edit replaces it.
-  const textSaves = useRef(new Map<string, { queued?: string }>());
+  // A scoped mutation may start after its editor closes. Read the current
+  // order's draft at execution time and drop deferred writes on navigation.
+  const latest = useRef(drafts);
+  useLayoutEffect(() => {
+    latest.current = drafts;
+    return () => {
+      latest.current = {};
+    };
+  }, [drafts]);
+
   const value = useMemo(() => {
-    function startTextSave(id: string): PendingTextSave {
-      const pending: { queued?: string } = {};
-      textSaves.current.set(id, pending);
-      return {
-        take() {
-          const text = pending.queued;
-          pending.queued = undefined;
-          return text;
-        },
-        finish() {
-          textSaves.current.delete(id);
-        },
-      };
-    }
-    function queueText(id: string, text?: string) {
-      const pending = textSaves.current.get(id);
-      if (pending) pending.queued = text;
+    function discard(id: string) {
+      setDrafts((current) =>
+        current[id] ? { ...current, [id]: undefined } : current,
+      );
+      setResults((current) =>
+        current[id] ? { ...current, [id]: undefined } : current,
+      );
     }
     function editResults(id: string, update: UpdateResults) {
       setResults((previous) => ({ ...previous, [id]: update(previous[id]) }));
     }
     function write(id: string, value?: Draft) {
-      queueText(id);
       setDrafts((current) => ({ ...current, [id]: value }));
     }
     function clearMatchingText(id: string, text: string) {
@@ -97,8 +91,8 @@ export function ReportConclusionDrafts({
       clearMatchingText,
       results,
       editResults,
-      startTextSave,
-      queueText,
+      getDraft: (id: string) => latest.current[id],
+      discard,
     };
   }, [drafts, results]);
   return (
@@ -118,14 +112,22 @@ export function useConclusionDraft(id: string, source: Draft["source"]) {
     resultDraft,
     editResults: (update: UpdateResults) => context.editResults(id, update),
     saved: (report: DiagnosticReportRead) => {
-      // A detail request started before this write may still contain the old text.
+      // Cancel reads that started before this save, but keep any newer
+      // result already fetched while the response was in flight.
       const queryKey = ["diagnosticReport", id];
-      void client.cancelQueries({ queryKey, exact: true });
-      client.setQueryData(queryKey, report);
+      const current = client.getQueryData<DiagnosticReportRead>(queryKey);
+      const superseded =
+        current &&
+        (current.status === DiagnosticReportStatus.final ||
+          Date.parse(current.modified_date) > Date.parse(report.modified_date));
+      if (!superseded) {
+        void client.cancelQueries({ queryKey, exact: true });
+        client.setQueryData(queryKey, report);
+      }
       context.clearMatchingText(id, report.conclusion ?? "");
     },
-    startTextSave: () => context.startTextSave(id),
-    queueText: (text: string) => context.queueText(id, text),
+    getDraft: () => context.getDraft(id),
+    discard: context.discard,
     clearMatchingText: context.clearMatchingText,
     setConclusion: (text: string, persisted: string) => {
       // Keep an undo during a save until the server confirms which text won.

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import { EmptyState } from "@/components/ui/empty-state";
@@ -16,8 +16,39 @@ import { formatDateTime } from "@/Utils/utils";
 import { DiagnosticReportForm } from "./DiagnosticReportForm";
 import type { ReportWorkspaceProps } from "./diagnosticReportFormTypes";
 import { ReportWorkspaceEditor } from "./ReportWorkspaceEditor";
+import { ReportWorkspaceSheet } from "./ReportWorkspaceSheet";
 
-export function ReportWorkspace(props: ReportWorkspaceProps) {
+interface WorkspaceProps extends ReportWorkspaceProps {
+  patientName: string;
+  title: string;
+}
+
+interface WorkspaceContentProps extends ReportWorkspaceProps {
+  flush: RefObject<(() => void) | null>;
+}
+
+export function ReportWorkspace({
+  patientName,
+  title,
+  ...props
+}: WorkspaceProps) {
+  const flush = useRef<(() => void) | null>(null);
+  const content = <WorkspaceContent {...props} flush={flush} />;
+  const trigger = props.controls.sheetTrigger;
+  if (!trigger) return content;
+  return (
+    <ReportWorkspaceSheet
+      patientName={patientName}
+      title={title}
+      trigger={trigger}
+      onClose={() => flush.current?.()}
+    >
+      {content}
+    </ReportWorkspaceSheet>
+  );
+}
+
+function WorkspaceContent({ flush, ...props }: WorkspaceContentProps) {
   const { controls, diagnosticReports, disableEdit } = props;
   const { t } = useTranslation();
   const active = diagnosticReports.filter(
@@ -54,7 +85,15 @@ export function ReportWorkspace(props: ReportWorkspaceProps) {
     <div className="flex h-full min-h-0 flex-col">
       {(diagnosticReports.length > 1 || !selected) && (
         <div className="p-3">
-          <Select value={selected?.id ?? ""} onValueChange={selectReport}>
+          <Select
+            value={selected?.id ?? ""}
+            onValueChange={(id) => {
+              if (id && id !== selected?.id) {
+                flush.current?.();
+                selectReport(id);
+              }
+            }}
+          >
             <SelectTrigger
               aria-label={t("report_panel_select_report")}
               className="w-full"
@@ -78,6 +117,7 @@ export function ReportWorkspace(props: ReportWorkspaceProps) {
       {selected && (
         <ReportWorkspaceEditor
           key={selected.id}
+          ref={flush}
           {...props}
           summary={selected}
         />

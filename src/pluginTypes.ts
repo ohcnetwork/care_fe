@@ -1,4 +1,3 @@
-import type { ReportImageInsertion } from "@/components/Common/reportImageContext";
 import { FilesTabsProps } from "@/components/Files/FilesTab";
 import type { RegisteredGroupDefinition } from "@/components/QuestionnaireV2/groups/registry";
 import { NavigationLink } from "@/components/ui/sidebar/nav-main";
@@ -121,10 +120,6 @@ export type ServiceRequestComponentType = React.FC<{
 export interface ReportPanelControls {
   reportId?: string;
   selectReport: (id: string) => void;
-  sourceIds?: string[];
-  openSource?: (id: string) => void;
-  incoming?: ReportImageInsertion;
-  acknowledge?: () => void;
   /** Supply an existing plugin action to open the report in a sheet. Omit to embed it inline. */
   sheetTrigger?: React.ReactElement;
 }

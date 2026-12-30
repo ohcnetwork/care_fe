@@ -61,6 +61,12 @@ export function ReportWorkspaceActions({
             </AlertAction>
           </Alert>
         )}
+        {form.validationError && (
+          <Alert variant="destructive">
+            <CircleAlert />
+            <AlertTitle>{t(form.validationError)}</AlertTitle>
+          </Alert>
+        )}
         {(showSaveError || missing) && (
           <Alert variant="destructive">
             <CircleAlert />

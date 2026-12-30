@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -154,10 +155,8 @@ export function useDiagnosticReportReview({
 }: UseDiagnosticReportReviewProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { draft, resultDraft, setConclusion, saved } = useConclusionDraft(
-    report.id,
-    "review",
-  );
+  const { draft, resultDraft, setConclusion, saved, discard } =
+    useConclusionDraft(report.id, "review");
   const {
     data: fullReport,
     isPending: isLoadingReport,
@@ -175,10 +174,20 @@ export function useDiagnosticReportReview({
     enabled: isExpanded,
   });
 
+  // Review observes every report, even when its editor is closed.
+  const locked =
+    report.status === DiagnosticReportStatus.final ||
+    (!!fullReport && fullReport.status !== DiagnosticReportStatus.preliminary);
+  useEffect(() => {
+    if (locked && (draft || resultDraft)) discard(report.id);
+  }, [locked, draft, resultDraft, discard, report.id]);
+
   const mutationKey = ["report-save", report.id];
   const isUpdatingReport = useIsMutating({ mutationKey }) > 0;
+  const readOnly = locked || disableEdit || isUpdatingReport;
   const { mutate: updateDiagnosticReport } = useMutation({
     mutationKey: [...mutationKey, "approve"],
+    scope: { id: `report-save-${report.id}` },
     mutationFn: mutate(diagnosticReportApi.updateDiagnosticReport, {
       pathParams: {
         patient_external_id: patientId,
@@ -225,12 +234,10 @@ export function useDiagnosticReportReview({
     fullReport?.observations ?? [],
   );
   const canApprove =
-    report.status !== DiagnosticReportStatus.final &&
-    fullReport?.status === DiagnosticReportStatus.preliminary &&
+    !!fullReport &&
+    !readOnly &&
     !isReportError &&
     !isFetchingReport &&
-    !disableEdit &&
-    !isUpdatingReport &&
     !unsavedResults &&
     verified &&
     hasContent;
@@ -256,7 +263,7 @@ export function useDiagnosticReportReview({
     refetchReport,
     files,
     isFilesFetched,
-    isUpdatingReport,
+    readOnly,
     conclusion,
     onConclusionChange: (text: string) => {
       if (fullReport) setConclusion(text, fullReport.conclusion ?? "");

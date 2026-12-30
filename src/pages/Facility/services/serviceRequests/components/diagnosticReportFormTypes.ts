@@ -10,6 +10,7 @@ import {
 } from "@/types/emr/serviceRequest/serviceRequest";
 import { SpecimenRead } from "@/types/emr/specimen/specimen";
 import { SpecimenDefinitionRead } from "@/types/emr/specimenDefinition/specimenDefinition";
+import type { Ref } from "react";
 
 export interface DiagnosticReportFormProps {
   patientId: string;
@@ -73,4 +74,5 @@ export interface ReportWorkspaceProps extends DiagnosticReportFormProps {
 /** One report open in the panel, keyed by its id. */
 export interface ReportWorkspaceEditorProps extends ReportWorkspaceProps {
   summary: DiagnosticReportRead;
+  ref: Ref<() => void>;
 }

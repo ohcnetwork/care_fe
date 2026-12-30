@@ -13,6 +13,7 @@ interface ReportWorkspaceSheetProps {
   patientName: string;
   title: string;
   trigger: ReactElement;
+  onClose: () => void;
   children: ReactNode;
 }
 
@@ -20,10 +21,15 @@ export function ReportWorkspaceSheet({
   patientName,
   title,
   trigger,
+  onClose,
   children,
 }: ReportWorkspaceSheetProps) {
   return (
-    <Sheet>
+    <Sheet
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
       <SheetTrigger render={trigger} />
       <SheetContent size="lg" className="overflow-hidden">
         <SheetHeader>

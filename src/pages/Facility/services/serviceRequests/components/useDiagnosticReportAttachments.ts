@@ -50,7 +50,7 @@ export function useDiagnosticReportAttachments(
     !disableEdit && fileUpload.files.length > 0 && !fileUpload.previewing;
   return {
     files,
-    filesLoading: isPending || isFetching,
+    filesLoading: isPending,
     retryFiles: isError && !isFetching ? refetch : undefined,
     fileUpload,
     inputId,
