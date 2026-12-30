@@ -37,17 +37,12 @@ export default function AudioPlayerDialog({
     }),
     enabled: !!file?.id,
   });
-  const { Player, stopPlayback } = AudioPlayer({
-    src: fileData?.read_signed_url || "",
-  });
+  const src = fileData?.read_signed_url || "";
 
   return (
     <Dialog
       open={open}
-      onOpenChange={() => {
-        stopPlayback();
-        onOpenChange(false);
-      }}
+      onOpenChange={() => onOpenChange(false)}
       aria-labelledby="audio-player-dialog"
     >
       <DialogContent
@@ -57,7 +52,7 @@ export default function AudioPlayerDialog({
         <DialogHeader>
           <DialogTitle>{t("play_audio")}</DialogTitle>
         </DialogHeader>
-        <Player />
+        {open && <AudioPlayer key={src} src={src} />}
       </DialogContent>
     </Dialog>
   );
