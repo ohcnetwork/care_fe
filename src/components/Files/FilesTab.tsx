@@ -7,7 +7,11 @@ import { FilesPage } from "@/components/Files/FileSubTab";
 import { getPermissions } from "@/common/Permissions";
 
 import { usePermissions } from "@/context/PermissionContext";
-import { useCareAppTabKey, useCareAppTabs } from "@/hooks/useCareApps";
+import {
+  CareAppTab,
+  useCareAppTabKey,
+  useCareAppTabs,
+} from "@/hooks/useCareApps";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { fileListSearch } from "@/lib/router/search/patient";
 import {
@@ -120,15 +124,13 @@ export const FilesTab = ({
           />
         </TabsContent>
 
-        {Object.entries(pluginTabs).map(([pluginName, Component]) => {
+        {Object.entries(pluginTabs).map(([pluginName, tab]) => {
           return (
             <TabsContent key={pluginName} value={pluginName}>
-              <Component
+              <CareAppTab
                 key={pluginTabKey}
-                type={type}
-                patient={patient}
-                encounter={encounter}
-                readOnly={readOnly}
+                tab={tab}
+                tabProps={{ type, patient, encounter, readOnly }}
               />
             </TabsContent>
           );

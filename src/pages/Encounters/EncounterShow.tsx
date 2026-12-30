@@ -32,7 +32,11 @@ import { ReferralEncounterContext } from "@/components/Referral/ReferralEncounte
 import { appendReferralNativeContext } from "@/components/Referral/referralNativeNavigation";
 import { Card } from "@/components/ui/card";
 import { useShortcutSubContext } from "@/context/ShortcutContext";
-import { useCareAppTabKey, useCareAppTabs } from "@/hooks/useCareApps";
+import {
+  CareAppTab,
+  useCareAppTabKey,
+  useCareAppTabs,
+} from "@/hooks/useCareApps";
 import { cn } from "@/lib/utils";
 import { ClinicalHistoryLink } from "@/pages/Encounters/ClinicalHistoryLink";
 import EncounterDetailsHeader from "@/pages/Encounters/EncounterDetailsHeader";
@@ -275,16 +279,16 @@ export const EncounterShow = (props: Props) => {
     },
 
     ...Object.fromEntries(
-      entriesOf(pluginTabs).map(([key, Component]) => [
+      entriesOf(pluginTabs).map(([key, tab]) => [
         key,
         {
           label: t(`ENCOUNTER_TAB__${key}`),
           icon: Blocks,
           component: (
-            <Component
+            <CareAppTab
               key={pluginTabKey}
-              encounter={selectedEncounter!}
-              patient={patient!}
+              tab={tab}
+              tabProps={{ encounter: selectedEncounter!, patient: patient! }}
             />
           ),
         },
