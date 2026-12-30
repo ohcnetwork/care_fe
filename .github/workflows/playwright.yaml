@@ -365,6 +365,11 @@ jobs:
         run: npx playwright test --project=chromium --workers="$TEST_WORKERS" --shard=${{ matrix.shard }}/${{ env.TEST_SHARDS }}
         env:
           TEST_WORKERS: ${{ env.TEST_WORKERS }}
+          # Playwright divides the ordered test groups by relative weight.
+          # Split cumulative median case times from 10 full runs into 16
+          # equal budgets, allowing 23s on shard 1 for the Vite suite.
+          # Keep one weight per shard. Rebalance when the slow shard drifts.
+          PWTEST_SHARD_WEIGHTS: "181:232:172:177:155:180:145:150:174:149:149:185:182:180:177:159"
           NODE_ENV: production
           REACT_CARE_API_URL: ${{ env.REACT_CARE_API_URL }}
 
