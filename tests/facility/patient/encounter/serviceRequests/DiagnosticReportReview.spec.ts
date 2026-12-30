@@ -98,6 +98,18 @@ function createFile(reportId: string) {
   };
 }
 
+const imageUrl =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+function createImageFile(reportId: string) {
+  return {
+    ...createFile(reportId),
+    extension: "png",
+    mime_type: "image/png",
+    read_signed_url: imageUrl,
+  };
+}
+
 interface ReportListSnapshot extends Omit<
   ReturnType<typeof createReport>,
   "observations"
@@ -654,26 +666,62 @@ test.describe("Diagnostic report review", () => {
     }
   });
 
-  test("retries a failed attachment list before enabling approval", async ({
+  test("allows text-only approval when the attachment list fails", async ({
     page,
   }) => {
     const report = createReport();
     report.conclusion = "Saved conclusion";
     const fixture = await mockReviewPage(page, report);
+    await page.route("**/api/v1/files/?*", (route) =>
+      route.fulfill({ status: 503, json: {} }),
+    );
+
+    await test.step("Open Review without a working file list", async () => {
+      const failure = page.waitForResponse("**/api/v1/files/?*");
+      await page.goto(fixture.url);
+      await fixture.review
+        .getByRole("button", {
+          name: `Expand ${report.code.display}`,
+          exact: true,
+        })
+        .click();
+      expect((await failure).status()).toBe(503);
+    });
+
+    await test.step("Allow approval without an attachment warning", async () => {
+      await expect(
+        fixture.review.getByRole("button", { name: "Approve Results" }),
+      ).toBeEnabled();
+      await expect(
+        fixture.review.getByText("A report attachment is missing"),
+      ).toHaveCount(0);
+    });
+  });
+
+  test("retries a failed attachment list before approving an illustrated report", async ({
+    page,
+  }) => {
+    const report = createReport();
+    const file = createImageFile(report.id);
+    report.conclusion = `![Evidence](care-report-image:${file.id}/100/center)`;
+    const fixture = await mockReviewPage(page, report);
     let failFiles = true;
     await page.route("**/api/v1/files/?*", (route) =>
       failFiles
         ? route.fulfill({ status: 503, json: {} })
-        : route.fulfill({ json: { count: 0, results: [] } }),
+        : route.fulfill({ json: { count: 1, results: [file] } }),
+    );
+    await page.route(`**/api/v1/files/${file.id}/`, (route) =>
+      route.fulfill({ json: file }),
     );
     const approve = fixture.review.getByRole("button", {
       name: "Approve Results",
       exact: true,
     });
-    const retry = fixture.review.getByRole("button", {
-      name: "Try Again",
-      exact: true,
-    });
+    const retry = fixture.review
+      .getByRole("alert")
+      .filter({ hasText: "A report attachment is missing" })
+      .getByRole("button", { name: "Try Again", exact: true });
 
     await test.step("Block approval when attachments cannot be checked", async () => {
       await page.goto(fixture.url);
@@ -1007,6 +1055,50 @@ test.describe("Diagnostic report review", () => {
     ).toBeEnabled();
   });
 
+  test("protects referenced images from archive on the final report page", async ({
+    page,
+  }) => {
+    const report = createReport();
+    const file = createImageFile(report.id);
+    const other = createFile(report.id);
+    report.status = "final";
+    report.conclusion = `![Evidence](care-report-image:${file.id}/100/center)`;
+    await mockReviewPage(page, report);
+    await page.route("**/api/v1/files/?*", (route) =>
+      route.fulfill({ json: { count: 2, results: [file, other] } }),
+    );
+    await page.route(`**/api/v1/files/${file.id}/`, (route) =>
+      route.fulfill({ json: file }),
+    );
+    const actions = (attachment: ReturnType<typeof createFile>) =>
+      page
+        .locator('[data-slot="card-content"] [data-slot="card"]')
+        .filter({ hasText: attachment.name + attachment.extension })
+        .getByRole("button", { name: "Actions", exact: true });
+    const archive = page.getByRole("menuitem", {
+      name: "Archive",
+      exact: true,
+    });
+
+    await test.step("Allow renaming the image while keeping it available to print", async () => {
+      await page.goto(
+        `/facility/${getFacilityId()}/patient/${getPatientId()}/diagnostic_reports/${report.id}`,
+      );
+      await expect(page.getByRole("img", { name: "Evidence" })).toBeVisible();
+      await actions(file).click();
+      await expect(
+        page.getByRole("menuitem", { name: "Rename", exact: true }),
+      ).toBeVisible();
+      await expect(archive).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    });
+
+    await test.step("Leave Archive available for unrelated files", async () => {
+      await actions(other).click();
+      await expect(archive).toBeVisible();
+    });
+  });
+
   test("loads final report details only after keyboard expansion and keeps attachments read-only", async ({
     page,
   }) => {
@@ -1096,12 +1188,8 @@ test("report authors can pair and separate ordinary report attachments", async (
 }) => {
   const report = createReport();
   const files = ["First", "Second"].map((name) => ({
-    ...createFile(report.id),
+    ...createImageFile(report.id),
     name,
-    extension: "png",
-    mime_type: "image/png",
-    read_signed_url:
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
   }));
   await page.route("**/api/v1/files/?*", (route) =>
     route.fulfill({ json: { count: 2, results: files } }),
@@ -1149,9 +1237,7 @@ test("requires a decodable attachment before approving an illustrated report", a
     await test.step("Open an illustrated report with an unreadable attachment", async () => {
       const report = createReport();
       const file = {
-        ...createFile(report.id),
-        extension: "png",
-        mime_type: "image/png",
+        ...createImageFile(report.id),
         read_signed_url: "data:image/png;base64,AA==",
       };
       report.conclusion = `![Evidence](care-report-image:${file.id}/100/center)`;
@@ -1183,8 +1269,7 @@ test("requires a decodable attachment before approving an illustrated report", a
   await test.step("Require a successful retry before approval", async () => {
     await expect(retry).toBeVisible();
     await expect(approve).toBeDisabled();
-    file.read_signed_url =
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    file.read_signed_url = imageUrl;
     await retry.click();
     await expect(
       fixture.review.getByRole("img", { name: "Evidence", exact: true }),
