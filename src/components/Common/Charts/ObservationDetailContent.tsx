@@ -29,7 +29,7 @@ const POINT_WIDTH = 72;
 interface ObservationDetailContentProps {
   entries: ResolvedObservationEntry[];
   hasNextPage?: boolean;
-  isFetchingNextPage?: boolean;
+  isFetching?: boolean;
   fetchNextPage?: () => void;
 }
 
@@ -131,7 +131,7 @@ const RenderValueLabel = ({
 export function ObservationDetailContent({
   entries,
   hasNextPage,
-  isFetchingNextPage,
+  isFetching,
   fetchNextPage,
 }: ObservationDetailContentProps) {
   const { t } = useTranslation();
@@ -142,12 +142,12 @@ export function ObservationDetailContent({
   const distanceFromRight = useRef(0);
 
   const loadMore = useEffectEvent(() => {
-    if (hasNextPage && !isFetchingNextPage) fetchNextPage?.();
+    if (hasNextPage && !isFetching) fetchNextPage?.();
   });
 
   useEffect(() => {
     if (inView) loadMore();
-  }, [inView, isFetchingNextPage]);
+  }, [inView, isFetching]);
 
   const unit = unitLabel(entries[0]?.unit);
 
