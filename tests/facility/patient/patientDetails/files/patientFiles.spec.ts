@@ -1,4 +1,5 @@
 import { faker } from "@faker-js/faker";
+import { readFileSync } from "node:fs";
 import { createTestEncounter } from "tests/helper/encounter";
 import {
   adminDisplayName,
@@ -101,9 +102,7 @@ test.describe("Patient Files", () => {
     patientId = await createTestPatient("Patient Files");
   });
 
-  test("combines two images into one PDF before uploading", async ({
-    page,
-  }) => {
+  test("combines images into one PDF before uploading", async ({ page }) => {
     await openFilesTab(page);
     const fileId = faker.string.uuid();
     const uploadUrl = new URL("/combined.pdf", page.url()).href;
@@ -122,13 +121,26 @@ test.describe("Patient Files", () => {
       route.fulfill({ json: { id: fileId, associating_id: patientId } }),
     );
 
+    // Shaped like a phone screenshot: too tall for an A4 page at full width.
+    const tallImage = await page.screenshot({
+      clip: { x: 0, y: 0, width: 108, height: 240 },
+    });
+
     await page.getByRole("button", { name: "Add Files" }).click();
-    await page
-      .locator('input[type="file"]')
-      .setInputFiles([
-        "tests/fixtures/images/sample_img1.png",
-        "tests/fixtures/images/sample_img2.png",
-      ]);
+    await page.locator('input[type="file"]').setInputFiles([
+      {
+        name: "sample_img1.png",
+        mimeType: "image/png",
+        buffer: readFileSync(FILE_FIXTURES.png),
+      },
+      { name: "tall.png", mimeType: "image/png", buffer: tallImage },
+      // EXIF orientation 6 displays this 108×192 JPEG as 192×108 in browsers.
+      {
+        name: "rotated.jpg",
+        mimeType: "image/jpeg",
+        buffer: readFileSync("tests/fixtures/images/rotated.jpg"),
+      },
+    ]);
     await page.getByText("Combine Files To PDF").click();
     await page.getByRole("textbox", { name: "File Name" }).fill("Scans");
     const upload = page.waitForRequest(uploadUrl);
@@ -137,7 +149,15 @@ test.describe("Patient Files", () => {
     expect(request.headers()["content-type"]).toBe("application/pdf");
     const pdf = request.postDataBuffer()?.toString("latin1");
     expect(pdf).toMatch(/^%PDF-/);
-    expect(pdf?.match(/\/Type\s*\/Page\b/g)).toHaveLength(2);
+    expect(pdf?.match(/\/Type\s*\/Page\b/g)).toHaveLength(3);
+    // The PDF places an image with "width 0 0 height x y cm", from the bottom
+    // of the page: a negative y means that the image is cut off.
+    const imageBottoms = Array.from(
+      pdf?.matchAll(/[\d.]+ 0 0 [\d.]+ [\d.]+ (-?[\d.]+) cm/g) ?? [],
+      ([, y]) => Number(y),
+    );
+    expect(imageBottoms).toHaveLength(3);
+    expect(Math.min(...imageBottoms)).toBeGreaterThanOrEqual(0);
     await expect(page.getByText(fileUploadSuccessToast)).toBeVisible();
   });
 
