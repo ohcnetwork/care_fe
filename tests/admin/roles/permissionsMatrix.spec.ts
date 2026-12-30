@@ -1,7 +1,7 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { deleteRoles } from "tests/helper/rbac";
 import { apiRequest, createCustomRole } from "tests/helper/roleUser";
+import { expect, type Locator, type Page, test } from "tests/test";
 
 // Flow: "View the permissions matrix" (/admin/rbac/permissions). Each column
 // is a role (15 a page, newest first); each row is a permission held by at

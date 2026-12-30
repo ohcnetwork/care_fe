@@ -1,4 +1,3 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import { subHours } from "date-fns";
 import { setEncounterStatus } from "tests/helper/encounter";
 import { serveExampleObservationCharts } from "tests/helper/observationCharts";
@@ -11,6 +10,7 @@ import {
 import { createTestPatient } from "tests/helper/patient";
 import { createRoleUser, newSignedInPage } from "tests/helper/roleUser";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type Locator, type Page } from "tests/test";
 
 import {
   adminDisplayName,

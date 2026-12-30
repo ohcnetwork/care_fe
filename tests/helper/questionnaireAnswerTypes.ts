@@ -1,4 +1,4 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator } from "tests/test";
 
 /** Question types that take an answer (group, display and structured excluded). */
 export type AnswerType =

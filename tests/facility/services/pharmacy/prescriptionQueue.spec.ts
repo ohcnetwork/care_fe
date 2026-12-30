@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, type Locator, type Page, test } from "@playwright/test";
 import { apiRequest } from "tests/helper/api";
 import { createTagConfig } from "tests/helper/billing";
 import { expectToast } from "tests/helper/ui";
+import { expect, type Locator, type Page, test } from "tests/test";
 
 import {
   createPharmacyPatient,

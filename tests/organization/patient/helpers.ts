@@ -1,7 +1,7 @@
-import { type Page } from "@playwright/test";
 import { createTestEncounter } from "tests/helper/encounter";
 import { openFixtureGovernmentOrganization } from "tests/helper/organization";
 import { createSeededPatient } from "tests/helper/patientSeed";
+import { type Page } from "tests/test";
 
 /**
  * Creates a patient of the test's own (in the fixture district, below
