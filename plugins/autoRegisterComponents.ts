@@ -216,7 +216,7 @@ function createRegisterImport(sourceFile: ts.SourceFile) {
   return {
     start: insertPosition,
     end: insertPosition,
-    text: `${prefix}import { register as ${REGISTER_ALIAS} } from "${REGISTER_IMPORT}";\n`,
+    text: `${prefix}import { autoRegister as ${REGISTER_ALIAS} } from "${REGISTER_IMPORT}";\n`,
   };
 }
 

@@ -48,6 +48,9 @@ jobs:
         run: npm run build
         env:
           NODE_OPTIONS: "--max-old-space-size=4096"
+          # Registers every component for Care Apps overrides. A deployment can
+          # narrow it in runtime-env.js (see docs/prebuilt-bundles.md).
+          REACT_MFE_REGISTERED_COMPONENTS: "*"
 
       - name: Package build
         run: tar -czf care_fe-build.tar.gz -C build .
