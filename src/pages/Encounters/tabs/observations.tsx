@@ -14,6 +14,7 @@ import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { ObservationListRead } from "@/types/emr/observation/observation";
 import observationApi from "@/types/emr/observation/observationApi";
+import { createDateFormatter } from "@/Utils/createDateFormatter";
 import query from "@/Utils/request/query";
 import { formatName } from "@/Utils/utils";
 import { ArrowRight } from "lucide-react";
@@ -26,7 +27,7 @@ function getDateKey(date: string) {
   return format(new Date(date), "yyyy-MM-dd");
 }
 
-function formatDisplayDate(dateStr: string) {
+function formatDisplayDate(dateStr: string, formatDay: (date: Date) => string) {
   const date = new Date(dateStr);
   const today = new Date();
   const yesterday = new Date(today);
@@ -37,11 +38,7 @@ function formatDisplayDate(dateStr: string) {
   yesterday.setHours(0, 0, 0, 0);
   date.setHours(0, 0, 0, 0);
 
-  const formattedDate = date.toLocaleDateString("default", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  const formattedDate = formatDay(date);
 
   if (date.getTime() === today.getTime()) {
     return `Today (${formattedDate})`;
@@ -112,7 +109,12 @@ export const EncounterObservationsTab = () => {
     );
   }
 
-  const timeFormatter = new Intl.DateTimeFormat("en-US", {
+  const formatDay = createDateFormatter("default", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+  const formatTime = createDateFormatter("en-US", {
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -124,7 +126,7 @@ export const EncounterObservationsTab = () => {
       {dates.map((date, index) => (
         <div key={date}>
           <div className="mb-3 text-base font-semibold text-gray-700">
-            {formatDisplayDate(date)}
+            {formatDisplayDate(date, formatDay)}
           </div>
           <div className="flex flex-col gap-3">
             {groupedObservations[date]
@@ -168,7 +170,7 @@ export const EncounterObservationsTab = () => {
                 return (
                   <div key={item.id} className="flex gap-4">
                     <div className="p-1 h-fit text-sm text-gray-700 bg-gray-100 rounded-md font-medium text-nowrap">
-                      {timeFormatter.format(new Date(item.effective_datetime))}:
+                      {formatTime(new Date(item.effective_datetime))}:
                     </div>
                     {item.main_code?.code ? (
                       <ObservationDetailSheet

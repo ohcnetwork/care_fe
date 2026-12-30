@@ -204,8 +204,17 @@ export function DatePickerCalendar({
   const todayMonth = startOfMonth(today);
   const todayReachable =
     todayMonth >= firstMonth && !(lastMonth && todayMonth > lastMonth);
-  const yearLabel = (value: number) =>
-    value.toLocaleString(i18n.language, { useGrouping: false });
+  const monthLabel =
+    view === "months"
+      ? new Intl.DateTimeFormat(i18n.language, { month: "short" }).format
+      : undefined;
+  let yearFormatter: Intl.NumberFormat | undefined;
+  const yearLabel = (value: number) => {
+    yearFormatter ??= new Intl.NumberFormat(i18n.language, {
+      useGrouping: false,
+    });
+    return yearFormatter.format(value);
+  };
   const yearRangeLabel = (start: number) =>
     `${yearLabel(start)} – ${yearLabel(start + YEARS_PER_PAGE - 1)}`;
   const navigationStep = (direction: -1 | 1) => {
@@ -368,9 +377,7 @@ export function DatePickerCalendar({
                   }
                   onClick={() => closeNavigation(date)}
                 >
-                  {new Intl.DateTimeFormat(i18n.language, {
-                    month: "short",
-                  }).format(date)}
+                  {monthLabel?.(date)}
                   {marked && (
                     <span
                       aria-hidden="true"

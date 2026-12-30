@@ -11,6 +11,7 @@ import {
   useDayPicker,
 } from "react-day-picker";
 
+import { createDateFormatter } from "@/Utils/createDateFormatter";
 import { cn } from "@/lib/utils";
 
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -246,8 +247,9 @@ function Calendar({
         className,
       )}
       formatters={{
-        formatMonthDropdown: (date) =>
-          date.toLocaleString(props.locale?.code, { month: "short" }),
+        formatMonthDropdown: createDateFormatter(props.locale?.code, {
+          month: "short",
+        }),
       }}
       classNames={{
         months: _monthsClassName,

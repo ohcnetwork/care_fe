@@ -59,15 +59,7 @@ import { dateTimeQueryString } from "@/Utils/utils";
 import { ButtonLink } from "@/components/Common/ButtonLink";
 import { isPositive, roundWhole } from "@/Utils/decimal";
 import AccountSheet from "./AccountSheet";
-
-function formatDate(date?: string) {
-  if (!date) return "-";
-  return new Date(date).toLocaleDateString("en-IN", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
+import { createAccountDateFormatter } from "./utils";
 
 export function AccountList({
   facilityId,
@@ -83,6 +75,7 @@ export function AccountList({
   className?: string;
 }) {
   const { t } = useTranslation();
+  const formatDate = createAccountDateFormatter();
   const queryClient = useQueryClient();
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [editingAccount, setEditingAccount] =
