@@ -230,6 +230,11 @@ export interface MedicationActiveWindow {
   end?: Date;
 }
 
+type MedicationSchedule = Pick<
+  MedicationRequestRead,
+  "authored_on" | "modified_date" | "status" | "dosage_instruction"
+>;
+
 /**
  * Derive the active window of a medication request from its scheduling bounds,
  * clamped by lifecycle events.
@@ -254,15 +259,11 @@ export interface MedicationActiveWindow {
  *
  * `status` stays authoritative for active/inactive; this only bounds where the
  * schedule applies. Across multiple dosage instructions (e.g. taper/step
- * regimens) the window is the union of each instruction's window — earliest
- * start to latest end, open-ended if any instruction is — so no valid slot is
- * dimmed or gated.
+ * regimens) this display window spans the earliest start to the latest end,
+ * including any gaps. It is open-ended if any instruction is.
  */
 export function getMedicationActiveWindow(
-  request: Pick<
-    MedicationRequestRead,
-    "authored_on" | "modified_date" | "status" | "dosage_instruction"
-  >,
+  request: MedicationSchedule,
 ): MedicationActiveWindow {
   const authoredStart = new Date(request.authored_on);
 
@@ -324,6 +325,29 @@ export function getMedicationActiveWindow(
   }
 
   return { start, end: finalEnd };
+}
+
+/** Warn only when no individual course covers the administration start. */
+export function isAdministrationOutsideSchedule(
+  request: MedicationSchedule,
+  occurrenceStart: string,
+): boolean {
+  const time = new Date(occurrenceStart);
+  if (Number.isNaN(time.getTime())) return false;
+
+  const coversStart = ({ start, end }: MedicationActiveWindow) =>
+    time >= start && (!end || time <= end);
+  if (!request.dosage_instruction?.length) {
+    return !coversStart(getMedicationActiveWindow(request));
+  }
+  return !request.dosage_instruction.some((instruction) =>
+    coversStart(
+      getMedicationActiveWindow({
+        ...request,
+        dosage_instruction: [instruction],
+      }),
+    ),
+  );
 }
 
 /** Human-readable label for a scheduling bound, for read-only render sites. */
@@ -1273,6 +1297,21 @@ export function countManDosesPerDay(manString: string): number {
   return Math.max(nonZero, 1); // at least 1
 }
 
+// Keep fractions intact until after multiplication by the course length.
+// Rounding 1/3 + 2 to a JS number first can add a whole tablet at ceil().
+function manSlotFraction(text: string) {
+  if (!MAN_FULL_RE.test(text)) return null;
+  let numerator = new Decimal(0);
+  let denominator = new Decimal(1);
+  for (const slot of text.split("-")) {
+    const [value, divisor = "1"] = slot.split("/");
+    if (new Decimal(divisor).isZero()) continue;
+    numerator = numerator.times(divisor).plus(denominator.times(value));
+    denominator = denominator.times(divisor);
+  }
+  return numerator.isZero() ? null : { numerator, denominator };
+}
+
 /**
  * Sum the actual slot values from a M-A-N string.
  * E.g. "1/2-1-1/2" → 0.5 + 1 + 0.5 = 2
@@ -1281,13 +1320,8 @@ export function countManDosesPerDay(manString: string): number {
  * Returns null if the string isn't a valid M-A-N pattern.
  */
 export function sumManSlots(manString: string): number | null {
-  if (!MAN_FULL_RE.test(manString)) return null;
-  const slots = manString.split("-");
-  let total = 0;
-  for (const slot of slots) {
-    total += evalSlot(slot);
-  }
-  return total > 0 ? total : null;
+  const sum = manSlotFraction(manString);
+  return sum ? sum.numerator.div(sum.denominator).toNumber() : null;
 }
 
 /**
@@ -1715,23 +1749,25 @@ function effectiveDurationDays(repeat: Timing["repeat"]): Decimal | null {
     );
   }
   if (repeat.bounds_range) {
-    const low = convertToDays(
-      repeat.bounds_range.low.value,
-      repeat.bounds_range.low.unit,
-    );
-    const high = convertToDays(
-      repeat.bounds_range.high.value,
-      repeat.bounds_range.high.unit,
-    );
-    // Inclusive of both the start and end day (day 4 → day 7 = 4 days).
-    return high.minus(low).plus(1);
+    const { low, high } = repeat.bounds_range;
+    if (low.unit === high.unit) {
+      // Count whole units first, so weeks 2–3 cover two full weeks.
+      const span = new Decimal(high.value).minus(low.value).plus(1);
+      return convertToDays(span.toString(), high.unit);
+    }
+    // Mixed-unit ranges from the API retain their inclusive day span.
+    return convertToDays(high.value, high.unit)
+      .minus(convertToDays(low.value, low.unit))
+      .plus(1);
   }
   if (repeat.bounds_period?.start && repeat.bounds_period.end) {
-    const ms =
-      new Date(repeat.bounds_period.end).getTime() -
-      new Date(repeat.bounds_period.start).getTime();
-    if (ms <= 0) return null;
-    return divide(ms, 86_400_000) as Decimal;
+    const start = new Date(repeat.bounds_period.start).getTime();
+    const end = new Date(repeat.bounds_period.end).getTime();
+    if (end <= start) return null;
+    // dateOnlyToIso encodes an inclusive day through 23:59:59.999 UTC.
+    const day = 86_400_000;
+    const fullDays = start % day === 0 && (end + 1) % day === 0;
+    return divide(end - start + (fullDays ? 1 : 0), day) as Decimal;
   }
   return null;
 }
@@ -1753,9 +1789,12 @@ export function computeTotalDoseQuantity(
 
   // M-A-N text patterns: compute from actual slot values
   if (instruction.text) {
-    const slotSum = sumManSlots(instruction.text);
-    if (slotSum !== null) {
-      return multiply(multiply(doseValue, slotSum), durationDays) as Decimal;
+    const slots = manSlotFraction(instruction.text);
+    if (slots) {
+      return durationDays
+        .times(doseValue)
+        .times(slots.numerator)
+        .div(slots.denominator);
     }
     // Not a valid M-A-N pattern -- fall through to standard FHIR computation
   }
@@ -1764,15 +1803,13 @@ export function computeTotalDoseQuantity(
   const totalDurationInHours = multiply(durationDays, 24) as Decimal;
   const periodInHours = convertToHours(period, period_unit);
 
-  if (isZero(periodInHours)) return null;
+  if (isZero(periodInHours) || !frequency) return null;
 
-  const doseIntervalInHours = divide(periodInHours, frequency);
-  if (isZero(doseIntervalInHours)) return null;
-
-  const numberOfDoses = divide(
-    totalDurationInHours,
-    doseIntervalInHours,
-  ).ceil();
+  // Dividing by a rounded interval (e.g. 24 / 7) can add a whole dose.
+  const numberOfDoses = totalDurationInHours
+    .times(frequency)
+    .div(periodInHours)
+    .ceil();
 
   if (instruction.dose_and_rate?.dose_range) {
     const lowDose = instruction.dose_and_rate.dose_range.low.value || "0";

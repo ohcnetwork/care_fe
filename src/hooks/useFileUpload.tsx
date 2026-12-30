@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import AudioCaptureDialog from "@/components/Files/AudioCaptureDialog";
 import CameraCaptureDialog from "@/components/Files/CameraCaptureDialog";
 
+import { combineImagesToPdf } from "@/Utils/combineImagesToPdf";
 import mutate from "@/Utils/request/mutate";
 import uploadFile from "@/Utils/request/uploadFile";
 import {
@@ -100,21 +101,7 @@ export default function useFileUpload(
   const generatePDF = async (files: File[]): Promise<File | null> => {
     try {
       toast.info(t("file_conversion_in_progress"));
-      const { default: jsPDF } = await import("jspdf");
-      const pdf = new jsPDF();
-      const totalFiles = files.length;
-
-      for (const [index, file] of files.entries()) {
-        const imgData = new Uint8Array(await file.arrayBuffer());
-        pdf.addImage(imgData, "JPEG", 10, 10, 190, 0);
-        if (index < files.length - 1) pdf.addPage();
-        const progress = Math.round(((index + 1) / totalFiles) * 100);
-        setProgress(progress);
-      }
-      const pdfBlob = pdf.output("blob");
-      const pdfFile = new File([pdfBlob], "combined.pdf", {
-        type: "application/pdf",
-      });
+      const pdfFile = await combineImagesToPdf(files, setProgress);
       setProgress(0);
       toast.success(t("file_conversion_success"));
       return pdfFile;

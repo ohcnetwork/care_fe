@@ -60,12 +60,9 @@ export const MedicineAdminDialog = ({
     React.useState<MedicationAdministrationRequest>(initialRequest);
   const [isFormValid, setIsFormValid] = React.useState(true);
 
-  // Update state when initialRequest changes
-  React.useEffect(() => {
-    setAdministrationRequest(initialRequest);
-  }, [initialRequest]);
-
   const { mutate: upsertAdministration, isPending } = useMutation({
+    // A disconnected save must fail in this dialog, never queue for reconnect.
+    networkMode: "always",
     mutationFn: mutate(medicationAdministrationApi.upsert, {
       pathParams: { patientId: patientId },
     }),
@@ -96,8 +93,11 @@ export const MedicineAdminDialog = ({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-screen overflow-auto max-w-xl">
+    <Dialog open={open} onOpenChange={isPending ? undefined : onOpenChange}>
+      <DialogContent
+        showCloseButton={!isPending}
+        className="max-h-screen overflow-auto max-w-xl"
+      >
         <DialogHeader>
           <div className="flex items-center justify-between">
             <DialogTitle className="text-xl">
@@ -112,9 +112,8 @@ export const MedicineAdminDialog = ({
           </div>
         </DialogHeader>
 
-        <div className="py-4">
+        <fieldset className="min-w-0 py-4" disabled={isPending}>
           <MedicineAdminForm
-            key={medication.id}
             formId="single"
             medication={medication}
             lastAdministeredDate={lastAdministeredDate}
@@ -126,7 +125,7 @@ export const MedicineAdminDialog = ({
             otherGroupRequests={otherGroupRequests}
             productType={productType}
           />
-        </div>
+        </fieldset>
 
         {blockedReason && (
           <p role="alert" className="text-sm text-destructive">
@@ -135,7 +134,11 @@ export const MedicineAdminDialog = ({
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            variant="outline"
+            disabled={isPending}
+            onClick={() => onOpenChange(false)}
+          >
             {t("cancel")}
           </Button>
           <Button

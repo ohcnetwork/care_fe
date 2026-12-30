@@ -2,7 +2,10 @@ import type { Code } from "@/types/base/code/code";
 import type { Condition } from "@/types/base/condition/condition";
 import type { Interpretation } from "@/types/base/qualifiedRange/qualifiedRange";
 import type { EncounterRead } from "@/types/emr/encounter/encounter";
-import type { ObservationReferenceRange } from "@/types/emr/observation/observation";
+import type {
+  ObservationBase,
+  ObservationReferenceRange,
+} from "@/types/emr/observation/observation";
 import type {
   PlotQualifiedRange,
   PlotRange,
@@ -177,6 +180,27 @@ export function interpretationSeverity(interpretation?: Interpretation): {
   if (ABNORMAL_CODES.has(code)) return { severity: "abnormal", direction };
   if (code === "N") return { severity: "normal" };
   return { severity: interpretation?.highlight ? "abnormal" : "normal" };
+}
+
+/** A panel shows one flag. On ties, keep the observation first, then component order. */
+export function mostSevereHighlight(
+  observation: Pick<ObservationBase, "interpretation" | "component">,
+): Interpretation | undefined {
+  const interpretations = [
+    observation.interpretation,
+    ...(observation.component?.map((component) => component.interpretation) ??
+      []),
+  ];
+  let abnormal: Interpretation | undefined;
+  let normal: Interpretation | undefined;
+  for (const item of interpretations) {
+    if (!item?.highlight) continue;
+    const { severity } = interpretationSeverity(item);
+    if (severity === "critical") return item;
+    if (severity === "abnormal") abnormal ??= item;
+    else normal ??= item;
+  }
+  return abnormal ?? normal;
 }
 
 const toBound = (value?: number | string | null) => {

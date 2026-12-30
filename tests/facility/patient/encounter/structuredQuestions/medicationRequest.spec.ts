@@ -418,7 +418,7 @@ test.describe("Medication Request Questionnaire", () => {
       await range.getByRole("button", { name: "Save", exact: true }).click();
       await expect(range).toBeHidden();
       await expect(
-        page.locator('input[value="2.00 → 4.00 tablets"]'),
+        page.getByRole("button", { name: "2.00 → 4.00 tablets" }),
       ).toBeVisible();
     });
 

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
+import PrintLoadError from "@/CAREUI/misc/PrintLoadError";
 import PrintLoading from "@/CAREUI/misc/PrintLoading";
 import TypstPrintPreview from "@/CAREUI/misc/TypstPrintPreview";
 
@@ -15,14 +16,12 @@ import { Label } from "@/components/ui/label";
 
 import {
   type AdministrationIndex,
-  type GroupedMedication,
   buildMedicationAdministrationPrintContent,
 } from "@/components/Medicine/MedicationAdministration/medicationAdministrationPrintData";
 
 import useCurrentFacilitySilently from "@/pages/Facility/utils/useCurrentFacility";
 import encounterApi from "@/types/emr/encounter/encounterApi";
 import medicationAdministrationApi from "@/types/emr/medicationAdministration/medicationAdministrationApi";
-import { ACTIVE_MEDICATION_STATUSES } from "@/types/emr/medicationRequest/medicationRequest";
 import medicationRequestApi from "@/types/emr/medicationRequest/medicationRequestApi";
 import { PrintTemplateType } from "@/types/facility/printTemplate";
 import {
@@ -30,6 +29,8 @@ import {
   ProductKnowledgeType,
 } from "@/types/inventory/productKnowledge/productKnowledge";
 import query from "@/Utils/request/query";
+
+import { groupMedicationsByProduct } from "./utils";
 
 // Generate time slots based on count per day
 const generateTimeSlots = (count: number) => {
@@ -58,7 +59,7 @@ export const PrintMedicationAdministration = (props: {
   const { facility } = useCurrentFacilitySilently();
   const isMedication = productType === ProductKnowledgeType.medication;
 
-  const { data: encounter } = useQuery({
+  const encounterQuery = useQuery({
     queryKey: ["encounter", encounterId],
     queryFn: query(encounterApi.get, {
       pathParams: { id: encounterId },
@@ -67,7 +68,7 @@ export const PrintMedicationAdministration = (props: {
   });
 
   // Fetch all medication requests for this encounter
-  const { data: medicationRequests, isLoading: requestsLoading } = useQuery({
+  const requestsQuery = useQuery({
     queryKey: [
       "medication_requests_print",
       patientId,
@@ -87,18 +88,21 @@ export const PrintMedicationAdministration = (props: {
   });
 
   // Fetch all administrations for this encounter
-  const { data: medicationAdministrations, isLoading: adminsLoading } =
-    useQuery({
-      queryKey: ["medication_administrations_print", patientId, encounterId],
-      queryFn: query.paginated(medicationAdministrationApi.list, {
-        pathParams: { patientId },
-        queryParams: {
-          encounter: encounterId,
-          status: "completed",
-        },
-      }),
-      enabled: !!patientId,
-    });
+  const administrationsQuery = useQuery({
+    queryKey: ["medication_administrations_print", patientId, encounterId],
+    queryFn: query.paginated(medicationAdministrationApi.list, {
+      pathParams: { patientId },
+      queryParams: {
+        encounter: encounterId,
+        status: "completed",
+      },
+    }),
+    enabled: !!patientId,
+  });
+
+  const encounter = encounterQuery.data;
+  const medicationRequests = requestsQuery.data;
+  const medicationAdministrations = administrationsQuery.data;
 
   // Filter state
   const [showDiscontinued, setShowDiscontinued] = useState(false);
@@ -110,53 +114,14 @@ export const PrintMedicationAdministration = (props: {
     [slotsPerDay],
   );
 
-  // Group medications by product - include all medications (active + stopped)
-  // so that administrations from stopped requests are shown when the group has active requests
-  const groupedMedications = useMemo(() => {
-    if (!medicationRequests?.results) return { regular: [], prn: [] };
-
-    const groups = new Map<string, GroupedMedication>();
-
-    // Group ALL medications together
-    medicationRequests.results.forEach((med) => {
-      const productId =
-        med.requested_product?.id || med.medication?.code || med.id;
-      const productName =
-        med.requested_product?.name ||
-        med.medication?.display ||
-        "Unknown Medication";
-      const isPRN = med.dosage_instruction.some((di) => di.as_needed_boolean);
-      const isActive = ACTIVE_MEDICATION_STATUSES.includes(
-        med.status as (typeof ACTIVE_MEDICATION_STATUSES)[number],
-      );
-
-      if (!groups.has(productId)) {
-        groups.set(productId, {
-          productId,
-          productName,
-          requests: [],
-          isPRN,
-          hasActiveRequests: false,
-        });
-      }
-
-      const group = groups.get(productId)!;
-      group.requests.push(med);
-      if (isActive) {
-        group.hasActiveRequests = true;
-      }
-    });
-
-    // Filter groups based on showDiscontinued or hasActiveRequests
-    const allGroups = Array.from(groups.values()).filter(
-      (g) => showDiscontinued || g.hasActiveRequests,
-    );
-
-    return {
-      regular: allGroups.filter((g) => !g.isPRN),
-      prn: allGroups.filter((g) => g.isPRN),
-    };
-  }, [medicationRequests, showDiscontinued]);
+  // Keep a stopped order's history when the same product is still active.
+  const groupedMedications = useMemo(
+    () =>
+      groupMedicationsByProduct(medicationRequests?.results ?? []).filter(
+        (group) => showDiscontinued || group.hasActiveRequests,
+      ),
+    [medicationRequests, showDiscontinued],
+  );
 
   // Get date ranges for the chart - one week per range from encounter
   // start through encounter end (or today if ongoing), in chronological order.
@@ -221,12 +186,27 @@ export const PrintMedicationAdministration = (props: {
     return index;
   }, [medicationAdministrations, timeSlots]);
 
-  if (requestsLoading || adminsLoading) return <PrintLoading />;
+  const sources = [encounterQuery, requestsQuery, administrationsQuery];
+  const failures = sources.filter((source) => source.isError);
+  if (failures.length) {
+    return (
+      <PrintLoadError
+        message={t("failed_to_load_administration_chart")}
+        failures={failures}
+      />
+    );
+  }
+  // A cached PDF can auto-print before a stale history finishes refreshing.
+  if (
+    !encounter ||
+    !medicationRequests ||
+    !medicationAdministrations ||
+    sources.some((source) => source.fetchStatus !== "idle")
+  ) {
+    return <PrintLoading />;
+  }
 
-  const hasData =
-    groupedMedications.regular.length > 0 || groupedMedications.prn.length > 0;
-
-  if (!hasData) {
+  if (!groupedMedications.length) {
     return (
       <div className="flex h-52 items-center justify-center rounded-lg border-2 border-gray-200 border-dashed p-4 text-gray-500">
         {isMedication
@@ -280,20 +260,16 @@ export const PrintMedicationAdministration = (props: {
       title={`${
         isMedication ? t("drug_chart") : t("intake_chart")
       } - ${encounter?.patient.name}`}
-      content={
-        encounter
-          ? buildMedicationAdministrationPrintContent({
-              encounter,
-              groupedMedications,
-              dateRanges,
-              adminIndex,
-              timeSlots,
-              isMedication,
-              productType,
-              t,
-            })
-          : undefined
-      }
+      content={buildMedicationAdministrationPrintContent({
+        encounter,
+        groupedMedications,
+        dateRanges,
+        adminIndex,
+        timeSlots,
+        isMedication,
+        productType,
+        t,
+      })}
       facility={facility}
       templateSlug={PrintTemplateType.medication_administration}
       landscape

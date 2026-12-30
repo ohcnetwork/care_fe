@@ -34,7 +34,7 @@ import {
 import {
   ACTIVE_MEDICATION_STATUSES,
   displayMedicationName,
-  getMedicationActiveWindow,
+  isAdministrationOutsideSchedule,
   MedicationRequestRead,
 } from "@/types/emr/medicationRequest/medicationRequest";
 import {
@@ -412,19 +412,11 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
     setShowAdvanced(false);
   };
 
-  // Non-blocking warning: administering outside the prescribed window (before it
-  // starts or after it ends) is allowed — e.g. back-dating an early dose or a
-  // late catch-up — but must always be flagged so it's a deliberate choice.
-  const activeWindow = getMedicationActiveWindow(medication);
-  const adminStart = administrationRequest.occurrence_period_start
-    ? new Date(administrationRequest.occurrence_period_start)
-    : undefined;
-  const outOfRange =
-    !!adminStart &&
-    ((activeWindow.start instanceof Date &&
-      !isNaN(activeWindow.start.getTime()) &&
-      adminStart < activeWindow.start) ||
-      (!!activeWindow.end && adminStart > activeWindow.end));
+  // Early, late and between-course doses are allowed with a warning.
+  const outOfRange = isAdministrationOutsideSchedule(
+    medication,
+    administrationRequest.occurrence_period_start,
+  );
   const outOfRangeWarning = outOfRange ? (
     <p className="text-xs text-amber-600">
       {t("administration_out_of_range_warning")}

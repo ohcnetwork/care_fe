@@ -65,7 +65,7 @@ const UNLABELLED_PRESCRIPTION_STATUSES: readonly string[] = [
   "completed",
 ];
 
-/** Removes voided prescriptions and orders, and prescriptions left empty. */
+/** Exclude voided prescriptions, prohibited or voided orders, and empty prescriptions. */
 export function getPrintablePrescriptions(
   prescriptions: PrescriptionRead[],
 ): PrescriptionRead[] {
@@ -74,7 +74,9 @@ export function getPrintablePrescriptions(
     .map((prescription) => ({
       ...prescription,
       medications: (prescription.medications ?? []).filter(
-        (medication) => !VOIDED_STATUSES.includes(medication.status),
+        (medication) =>
+          !medication.do_not_perform &&
+          !VOIDED_STATUSES.includes(medication.status),
       ),
     }))
     .filter((prescription) => prescription.medications.length > 0);
@@ -166,7 +168,10 @@ export function buildPrescriptionsPrintContent({
       note: prescription.note ? markdownToRichText(prescription.note) : null,
       medications: (prescription.medications ?? []).map(
         (medication, medIndex) => {
-          const instructions = medication.dosage_instruction;
+          // The print template emits the medicine name alongside its first row.
+          const instructions = medication.dosage_instruction.length
+            ? medication.dosage_instruction
+            : [undefined];
           const isMulti = instructions.length > 1;
           const noteText = medication.note
             ? `${t("note")}: ${medication.note}`
@@ -183,7 +188,7 @@ export function buildPrescriptionsPrintContent({
               frequency: formatFrequency(di) || "",
               duration: formatDuration(di) || "",
               text: [
-                formatSig(di),
+                di ? formatSig(di) : t("no_dosing_instructions_recorded"),
                 formatAdditionalInstructions(di),
                 !isMulti ? noteText : undefined,
               ]

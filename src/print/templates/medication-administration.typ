@@ -13,6 +13,22 @@
   running-header: patient-running-header(c.patient, l.patient),
 )
 
+// Preserve every digit on one line. Compress only the number if it exceeds
+// the slot width, leaving the unit free to wrap at its usual size.
+#let dose-amount(amount) = layout(size => {
+  let style = (size: px(7), fill: gray(600), hyphenate: true)
+  let value = amount.split(" ").first()
+  let number = text(..style, value)
+  let width = measure(number).width
+  if width <= size.width { return text(..style, amount) }
+  let unit = amount.slice(value.len()).trim()
+  stack(
+    spacing: px(1),
+    scale(x: size.width / width * 100%, reflow: true, number),
+    ..if unit != "" { (text(..style, unit),) },
+  )
+})
+
 #let time-cell(times, amounts) = {
   let content = if times.len() == 0 {
     text(fill: gray(200), "·")
@@ -20,11 +36,11 @@
     stack(spacing: px(2), ..times.zip(amounts).map(((time, amount)) => stack(
       spacing: px(1),
       text(size: px(8), weight: "semibold", time),
-      ..if amount != "" { (text(size: px(7), fill: gray(600), hyphenate: true, amount),) },
+      ..if amount != "" { (dose-amount(amount),) },
     )).intersperse(line(length: 70%, stroke: px(0.5) + gray(300))))
   }
   table.cell(
-    inset: (y: px(2)),
+    inset: (x: px(1.5), y: px(2)),
     grid(columns: (0pt, 1fr), align: center + horizon, box(height: px(28)), content),
   )
 }

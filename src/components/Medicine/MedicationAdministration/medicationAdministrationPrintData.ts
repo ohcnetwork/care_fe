@@ -14,20 +14,11 @@ import {
 } from "@/print/patientDetails";
 import type { EncounterRead } from "@/types/emr/encounter/encounter";
 import type { MedicationAdministrationRead } from "@/types/emr/medicationAdministration/medicationAdministration";
-import {
-  type MedicationRequestRead,
-  getMedicationActiveWindow,
-} from "@/types/emr/medicationRequest/medicationRequest";
+import { getMedicationActiveWindow } from "@/types/emr/medicationRequest/medicationRequest";
 import type { AdministrableProductType } from "@/types/inventory/productKnowledge/productKnowledge";
 import { formatPatientAge } from "@/Utils/utils";
 
-export interface GroupedMedication {
-  productId: string;
-  productName: string;
-  requests: MedicationRequestRead[];
-  isPRN: boolean;
-  hasActiveRequests: boolean;
-}
+import type { GroupedMedication } from "./utils";
 
 export interface TimeSlot {
   label: string;
@@ -81,10 +72,7 @@ export function buildMedicationAdministrationPrintContent({
   t,
 }: {
   encounter: EncounterRead;
-  groupedMedications: {
-    regular: GroupedMedication[];
-    prn: GroupedMedication[];
-  };
+  groupedMedications: GroupedMedication[];
   dateRanges: Date[][];
   adminIndex: AdministrationIndex;
   timeSlots: TimeSlot[];
@@ -92,16 +80,27 @@ export function buildMedicationAdministrationPrintContent({
   productType: AdministrableProductType;
   t: TFunction;
 }): MedicationAdministrationPrintContent {
-  const startOf = (group: GroupedMedication) =>
-    Math.min(
-      ...group.requests.map((request) =>
-        getMedicationActiveWindow(request).start.getTime(),
-      ),
-    );
+  // Administrations identify an order, not an individual instruction. Keep
+  // mixed orders together and label each instruction by its own frequency.
+  const orders = groupedMedications.flatMap(({ productName, requests }) =>
+    requests.map((request) => ({
+      productName:
+        request.requested_product?.name ||
+        request.medication?.display ||
+        productName,
+      request,
+      start: getMedicationActiveWindow(request).start,
+      prn:
+        request.dosage_instruction.length > 0 &&
+        request.dosage_instruction.every((di) => di.as_needed_boolean),
+    })),
+  );
+  const regularOrders = orders.filter((order) => !order.prn);
+  const prnOrders = orders.filter((order) => order.prn);
 
   const buildSection = (
     title: string,
-    groups: GroupedMedication[],
+    sectionOrders: typeof orders,
     prn: boolean,
   ) => ({
     title,
@@ -113,16 +112,12 @@ export function buildMedicationAdministrationPrintContent({
           weekday: format(date, "EEE"),
           date: format(date, "dd/MM"),
         })),
-        rows: groups.flatMap((group) => {
-          const instructions = group.requests[0].dosage_instruction;
+        rows: sectionOrders.flatMap(({ productName, request, start }) => {
           const administrations = dates.flatMap((date) => {
             const dateKey = format(date, "yyyy-MM-dd");
             return timeSlots.map((slot) =>
-              group.requests
-                .flatMap(
-                  (request) =>
-                    adminIndex[request.id]?.[dateKey]?.[slot.label] ?? [],
-                )
+              (adminIndex[request.id]?.[dateKey]?.[slot.label] ?? [])
+                .slice()
                 .sort(
                   (a, b) =>
                     new Date(a.occurrence_period_start).getTime() -
@@ -134,29 +129,26 @@ export function buildMedicationAdministrationPrintContent({
           const weekEnd = new Date(dates[dates.length - 1]);
           weekEnd.setHours(23, 59, 59, 999);
           if (
-            startOf(group) > weekEnd.getTime() &&
+            start > weekEnd &&
             administrations.every((admins) => admins.length === 0)
           ) {
             return [];
           }
           return [
             {
-              name: group.productName,
-              summaries: instructions
+              name: productName,
+              summaries: request.dosage_instruction
                 .map((di) =>
                   [
                     formatDosage(di),
                     di.route?.display,
-                    prn ? t("as_needed") : formatFrequency(di),
+                    di.as_needed_boolean ? t("as_needed") : formatFrequency(di),
                   ]
                     .filter(Boolean)
                     .join(" · "),
                 )
                 .filter(Boolean),
-              orders:
-                group.requests.length > 1
-                  ? `(${group.requests.length} ${t("orders")})`
-                  : null,
+              orders: request.status === "active" ? null : t(request.status),
               counts: administrations.map((admins) => admins.length),
               times: administrations.map((admins) =>
                 admins.map((admin) =>
@@ -174,18 +166,18 @@ export function buildMedicationAdministrationPrintContent({
   });
 
   const sections = [
-    groupedMedications.regular.length > 0 &&
+    regularOrders.length > 0 &&
       buildSection(
         isMedication
           ? t("regular_medications")
           : t("regular_nutritional_products"),
-        groupedMedications.regular,
+        regularOrders,
         false,
       ),
-    groupedMedications.prn.length > 0 &&
+    prnOrders.length > 0 &&
       buildSection(
         `${isMedication ? t("prn_medications") : t("prn_nutritional_products")} (${t("as_needed")})`,
-        groupedMedications.prn,
+        prnOrders,
         true,
       ),
   ].filter((section) => section !== false);

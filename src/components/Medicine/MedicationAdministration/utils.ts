@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 
+import { clinicalCodeKey } from "@/types/base/code/code";
 import {
   MedicationAdministrationRead,
   MedicationAdministrationRequest,
@@ -122,11 +123,11 @@ export function groupMedicationsByProduct(
   const groupsMap = new Map<string, GroupedMedication>();
 
   medications.forEach((medication) => {
-    // Use product ID if available, otherwise fall back to medication code
     const productId =
       medication.requested_product?.id ||
-      medication.medication?.code ||
-      medication.id;
+      (medication.medication?.code
+        ? clinicalCodeKey(medication.medication)
+        : medication.id);
 
     const productName =
       medication.requested_product?.name ||

@@ -1,6 +1,6 @@
 import { Code } from "@/types/base/code/code";
 import { Condition, conditionSchema } from "@/types/base/condition/condition";
-import { round, zodDecimal } from "@/Utils/decimal";
+import Decimal from "decimal.js";
 import { t } from "i18next";
 import { z } from "zod";
 
@@ -51,6 +51,21 @@ const defaultInterpretationSchema = z.object({
   highlight: z.boolean().optional(),
   code: z.object({ code: z.string(), display: z.string() }).optional(),
 });
+
+// NumericRangeSpec accepts 20 digits with 6 decimal places. Validate the
+// decimal value but keep the original string for display and submission.
+const clinicalBoundSchema = z.string().refine(
+  (value) => {
+    const match = /^[+-]?(\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.exec(value);
+    if (!match) return false;
+    const bound = new Decimal(value);
+    // Decimal.js can underflow to zero for extreme negative exponents.
+    if (bound.isZero()) return !/[1-9]/.test(match[1]);
+    return bound.abs().lt("1e14") && bound.decimalPlaces() <= 6;
+  },
+  { abort: true, error: () => t("observation_interpretation_invalid_bound") },
+);
+
 export const qualifiedRangeSchema = z.array(
   z
     .object({
@@ -61,8 +76,8 @@ export const qualifiedRangeSchema = z.array(
         z
           .object({
             interpretation: interpretationSchema,
-            min: zodDecimal().optional(),
-            max: zodDecimal().optional(),
+            min: clinicalBoundSchema.optional(),
+            max: clinicalBoundSchema.optional(),
           })
           .refine(
             (data) => {
@@ -78,7 +93,7 @@ export const qualifiedRangeSchema = z.array(
             (data) => {
               // Only validate if both min and max exist
               if (data.min === undefined || data.max === undefined) return true;
-              return Number(data.min) <= Number(data.max);
+              return new Decimal(data.min).lte(data.max);
             },
             {
               message: t("min_less_max_error"),
@@ -146,13 +161,13 @@ export const getRangeSummary = (range: NumericRange) => {
   if (!range.min) {
     return t("observation_interpretation_range_max_only", {
       display: range.interpretation.display,
-      max: round(range.max!),
+      max: range.max,
     });
   }
   if (!range.max) {
     return t("observation_interpretation_range_min_only", {
       display: range.interpretation.display,
-      min: round(range.min),
+      min: range.min,
     });
   }
   return t("observation_interpretation_range_between", {

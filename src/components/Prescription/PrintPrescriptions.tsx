@@ -1,6 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
+import PrintLoadError from "@/CAREUI/misc/PrintLoadError";
 import PrintLoading from "@/CAREUI/misc/PrintLoading";
 
 import { getPrintablePrescriptions } from "@/components/Prescription/prescriptionsPrintData";
@@ -25,7 +26,7 @@ export const PrintPrescriptions = ({
   const { t } = useTranslation();
   const { facility } = useCurrentFacility();
 
-  const { prescriptions, isLoading } = useQueries({
+  const sources = useQueries({
     queries: prescriptionIds.map((prescriptionId) => ({
       queryKey: ["prescription", patientId, prescriptionId, facilityId],
       queryFn: query(prescriptionApi.get, {
@@ -36,18 +37,26 @@ export const PrintPrescriptions = ({
         queryParams: { facility: facilityId },
       }),
     })),
-    combine: (results) => ({
-      prescriptions: results
-        .map((r) => r.data)
-        .filter((data): data is PrescriptionRead => !!data),
-      isLoading: results.some((r) => r.isLoading || r.isFetching),
-    }),
   });
 
-  if (isLoading) {
+  const failures = sources.filter((source) => source.isError);
+  if (failures.length) {
+    return (
+      <PrintLoadError
+        message={t("failed_to_load_prescriptions")}
+        failures={failures}
+      />
+    );
+  }
+  if (
+    sources.some((source) => source.isPending || source.fetchStatus !== "idle")
+  ) {
     return <PrintLoading />;
   }
 
+  const prescriptions = sources
+    .map((source) => source.data)
+    .filter((data): data is PrescriptionRead => !!data);
   if (!prescriptions.length) {
     return (
       <div className="flex h-[200px] items-center justify-center rounded-lg border-2 border-dashed p-4 text-gray-500 border-gray-200">

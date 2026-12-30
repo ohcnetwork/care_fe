@@ -9,6 +9,7 @@
     "public/loading-screen.js",
     "public/runtime-env.js",
     "tests/globalSetup.ts",
+    "tests/fixtures/clinical/main.tsx",
     "tests/setup/*.setup.ts"
   ],
   "ignoreExportsUsedInFile": true,
