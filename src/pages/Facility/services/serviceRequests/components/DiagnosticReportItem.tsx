@@ -89,10 +89,10 @@ export function DiagnosticReportItem(props: DiagnosticReportItemProps) {
                     __name="DiagnosticReportOverride"
                     observationDefinitions={draft.reportDefinitions}
                     handleComponentValueChange={
-                      draft.handleComponentValueChange
+                      draft.actions.handleComponentValueChange
                     }
-                    handleValueChange={draft.handleValueChange}
-                    handleUnitChange={draft.handleUnitChange}
+                    handleValueChange={draft.actions.handleValueChange}
+                    handleUnitChange={draft.actions.handleUnitChange}
                     disabled={isReadOnly}
                   />
                   <DiagnosticReportObservations

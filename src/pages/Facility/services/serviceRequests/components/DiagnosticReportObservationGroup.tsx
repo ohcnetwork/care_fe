@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,26 +8,29 @@ import { ObservationDefinitionEmbedded } from "@/types/emr/observationDefinition
 
 import { DiagnosticReportObservationActions } from "./DiagnosticReportObservationActions";
 import { DiagnosticReportObservationFields } from "./DiagnosticReportObservationFields";
+import { ObservationValue } from "./diagnosticReportFormTypes";
 import { emptyObservation } from "./diagnosticReportObservationUtils";
 import { DiagnosticReportDraft } from "./useDiagnosticReportDraft";
 
 interface DiagnosticReportObservationGroupProps {
   reportId: string;
   definition: ObservationDefinitionEmbedded;
-  draft: DiagnosticReportDraft;
+  values: ObservationValue[] | undefined;
+  handlers: DiagnosticReportDraft["actions"];
   isReadOnly: boolean;
   isRequired: boolean;
 }
 
-export function DiagnosticReportObservationGroup({
+function ObservationGroup({
   reportId,
   definition,
-  draft,
+  handlers,
+  values,
   isReadOnly,
   isRequired,
 }: DiagnosticReportObservationGroupProps) {
   const { t } = useTranslation();
-  const observations = draft.observations[definition.id] ?? [
+  const observations = values ?? [
     emptyObservation(definition.permitted_unit?.code),
   ];
   const titleId = `observation-title-${reportId}-${definition.id}`;
@@ -64,7 +67,7 @@ export function DiagnosticReportObservationGroup({
                 observation={observation}
                 index={index}
                 disabled={isErrored || isReadOnly}
-                draft={draft}
+                handlers={handlers}
                 actions={actions}
               />
             );
@@ -72,9 +75,9 @@ export function DiagnosticReportObservationGroup({
               <DiagnosticReportObservationActions
                 index={index}
                 canDelete={canDelete}
-                onAdd={() => draft.handleAddResult(definition)}
+                onAdd={() => handlers.handleAddResult(definition)}
                 onDelete={() =>
-                  draft.handleDeleteObservation(definition.id, index)
+                  handlers.handleDeleteObservation(definition.id, index, values)
                 }
               />
             );
@@ -125,3 +128,5 @@ export function DiagnosticReportObservationGroup({
     </Card>
   );
 }
+
+export const DiagnosticReportObservationGroup = memo(ObservationGroup);

@@ -13,7 +13,7 @@ interface DiagnosticReportObservationFieldsProps {
   observation: ObservationValue;
   index: number;
   disabled: boolean;
-  draft: DiagnosticReportDraft;
+  handlers: DiagnosticReportDraft["actions"];
   /** For components: sits beside the first field, with matching space beside the rest. */
   actions?: ReactNode;
 }
@@ -28,7 +28,7 @@ export function DiagnosticReportObservationFields({
   observation,
   index,
   disabled,
-  draft,
+  handlers,
   actions,
 }: DiagnosticReportObservationFieldsProps) {
   const inputId = `observation-${reportId}-${definition.id}-${index}`;
@@ -42,7 +42,12 @@ export function DiagnosticReportObservationFields({
         dataType={definition.permitted_data_type}
         disabled={disabled}
         onValueChange={(value) =>
-          draft.handleValueChange(definition.id, index, value, observation.unit)
+          handlers.handleValueChange(
+            definition.id,
+            index,
+            value,
+            observation.unit,
+          )
         }
       />
     );
@@ -73,7 +78,7 @@ export function DiagnosticReportObservationFields({
                 dataType={component.permitted_data_type}
                 disabled={disabled}
                 onValueChange={(value) =>
-                  draft.handleComponentValueChange(
+                  handlers.handleComponentValueChange(
                     definition.id,
                     index,
                     component.code.code,
