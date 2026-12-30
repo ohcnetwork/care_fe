@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import type { TFunction } from "i18next";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -46,19 +47,8 @@ interface FacilityProps {
   onSubmitSuccess?: () => void;
 }
 
-export default function FacilityForm({
-  organizationId,
-  facilityId,
-  onSubmitSuccess,
-}: FacilityProps) {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const [isGettingLocation, setIsGettingLocation] = useState(false);
-  const [selectedGeoOrg, setSelectedGeoOrg] = useState<Organization | null>(
-    null,
-  );
-
-  const facilityFormSchema = z.object({
+function createFormSchema(t: TFunction) {
+  return z.object({
     facility_type: z.string().min(1, t("facility_type_required")),
     name: z.string().trim().min(1, t("name_is_required")),
     description: z.string().trim().default(""),
@@ -75,6 +65,21 @@ export default function FacilityForm({
       .optional(),
     is_public: z.boolean().default(false),
   });
+}
+
+export default function FacilityForm({
+  organizationId,
+  facilityId,
+  onSubmitSuccess,
+}: FacilityProps) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [isGettingLocation, setIsGettingLocation] = useState(false);
+  const [selectedGeoOrg, setSelectedGeoOrg] = useState<Organization | null>(
+    null,
+  );
+
+  const facilityFormSchema = useMemo(() => createFormSchema(t), [t]);
 
   type FacilityFormValues = z.infer<typeof facilityFormSchema>;
 
