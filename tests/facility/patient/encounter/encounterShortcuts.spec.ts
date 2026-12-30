@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import {
   dischargeDispositionCombobox,
   encounterStatusCombobox,
@@ -11,6 +10,7 @@ import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -66,17 +66,16 @@ test.describe("Encounter Keyboard Shortcuts", () => {
   // --- Navigation Shortcuts (g + key sequences) ---
 
   test.describe("Tab Navigation Shortcuts", () => {
-    test("should navigate to Plots tab using 'g p' shortcut", async ({
+    test("should navigate to the observation charts tab using 'g p' shortcut", async ({
       page,
     }) => {
       // Press 'g' then 'p' for plots tab
       await page.keyboard.press("g");
       await page.keyboard.press("p");
 
-      await expect(page.getByRole("tab", { name: "Plots" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
+      await expect(
+        page.getByRole("tab", { name: "Observation charts", exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
 
       await expect(page.getByText("Primary Parameters").first()).toBeVisible();
     });

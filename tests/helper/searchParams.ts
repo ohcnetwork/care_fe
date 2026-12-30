@@ -1,4 +1,4 @@
-import { expect, type Page, type Response } from "@playwright/test";
+import { expect, type Page, type Response } from "tests/test";
 
 /** `path` with the query string of `params`. */
 export function withSearch(

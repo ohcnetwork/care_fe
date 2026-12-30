@@ -1,12 +1,15 @@
 import { useEffect, useRef } from "react";
 
 interface BarcodeScannerOptions {
-  onScan: (barcode: string) => void;
+  /** Return true to also cancel the Enter that ended the scan. */
+  onScan: (barcode: string) => boolean | void;
   minLength?: number;
   maxLength?: number;
   timeout?: number;
   enabled?: boolean;
   preventDefault?: boolean;
+  /** Only keys this accepts count towards a scan. */
+  filter?: (event: KeyboardEvent) => boolean;
 }
 
 /**
@@ -24,6 +27,7 @@ interface BarcodeScannerOptions {
  * @param options.timeout Time window to collect characters in ms (default: 40)
  * @param options.enabled Whether scanning is enabled (default: true)
  * @param options.preventDefault Whether to prevent default behavior (default: true)
+ * @param options.filter Which key events count towards a scan (default: all)
  */
 export function useBarcodeScanner({
   onScan,
@@ -32,6 +36,7 @@ export function useBarcodeScanner({
   timeout = 40,
   enabled = true,
   preventDefault = true,
+  filter,
 }: BarcodeScannerOptions) {
   const bufferRef = useRef<string>("");
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -52,21 +57,19 @@ export function useBarcodeScanner({
       if (isInputField || event.ctrlKey || event.altKey || event.metaKey) {
         return;
       }
+      if (filter && !filter(event)) return;
 
       const currentTime = Date.now();
       const timeSinceLastKey = currentTime - lastKeyTimeRef.current;
 
       // If Enter is pressed, finalize the scan
       if (event.key === "Enter") {
-        if (preventDefault) event.preventDefault();
-
         const scannedValue = bufferRef.current.trim();
-        if (
+        const handled =
           scannedValue.length >= minLength &&
-          scannedValue.length <= maxLength
-        ) {
-          onScan(scannedValue);
-        }
+          scannedValue.length <= maxLength &&
+          onScan(scannedValue) === true;
+        if (preventDefault || handled) event.preventDefault();
         bufferRef.current = "";
         if (timeoutRef.current) {
           clearTimeout(timeoutRef.current);
@@ -118,5 +121,5 @@ export function useBarcodeScanner({
         clearTimeout(timeoutRef.current);
       }
     };
-  }, [enabled, onScan, minLength, maxLength, timeout, preventDefault]);
+  }, [enabled, onScan, minLength, maxLength, timeout, preventDefault, filter]);
 }

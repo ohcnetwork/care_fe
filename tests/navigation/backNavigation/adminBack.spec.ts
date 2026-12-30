@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
 import { atPath, expectHistoryIndex } from "tests/helper/history";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 

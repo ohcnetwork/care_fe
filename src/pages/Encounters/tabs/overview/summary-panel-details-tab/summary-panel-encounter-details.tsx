@@ -114,9 +114,8 @@ export const SummaryPanelEncounterDetails = () => {
                 <Button
                   type="button"
                   onClick={() => setShowAllCareTeam(!showAllCareTeam)}
-                  variant="link"
+                  variant="tertiary"
                   size="xs"
-                  className="underline"
                 >
                   {showAllCareTeam
                     ? t("show_less")

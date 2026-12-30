@@ -11,6 +11,8 @@ import { PLUGIN_ENCOUNTER_WIDGET_TYPE_PATTERN } from "@/types/workspace/encounte
 export type CareAppEncounterWidget = {
   pluginSlug: string;
   configSchema?: JSONSchema2020;
+  title?: string;
+  description?: string;
 } & (
   | {
       component: PluginEncounterWidgetComponent;
@@ -37,6 +39,8 @@ function toWidget(
       pluginSlug,
       component: definition.component,
       configSchema: definition.configSchema,
+      title: definition.title,
+      description: definition.description,
       supportsPatientHistory: true,
     };
   }
@@ -44,6 +48,8 @@ function toWidget(
     pluginSlug,
     component: definition.component,
     configSchema: definition.configSchema,
+    title: definition.title,
+    description: definition.description,
     requiresActiveEncounter: definition.requiresActiveEncounter,
   };
 }

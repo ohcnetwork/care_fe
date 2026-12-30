@@ -183,6 +183,7 @@ export const envSchema = z
     REACT_ENABLE_TOKEN_GENERATION_IN_PATIENT_HOME:
       booleanAsStringSchema.optional(),
     REACT_ENABLE_QUESTIONNAIRE_DRAFT: booleanAsStringSchema.optional(),
+    REACT_ENABLE_UNCODED_ENTRIES: booleanAsStringSchema.optional(),
     REACT_INVENTORY_DEFAULT_TAX_INCLUSIVE: booleanAsStringSchema.optional(),
     REACT_INVENTORY_EXPIRY_MONTH_OFFSET: positiveNumberAsString.optional(),
     REACT_OPEN_SCHEDULE_AFTER_PATIENT_REGISTRATION:

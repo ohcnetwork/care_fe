@@ -161,7 +161,7 @@ export function useValueSetEditorForm({
             filter: rule.filter ?? [],
           })) || [],
         exclude:
-          initialData?.compose?.exclude.map((rule) => ({
+          initialData?.compose?.exclude?.map((rule) => ({
             ...rule,
             version: rule.version ?? "",
             concept: rule.concept ?? [],

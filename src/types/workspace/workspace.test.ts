@@ -4,7 +4,10 @@ import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
 
 import { visibleWorkspaceColumns } from "@/components/Workspace/visibleWorkspaceColumns";
-import { CORE_WIDGET_CATALOG } from "@/components/Workspace/workspaceEditorCatalog";
+import {
+  CORE_WIDGET_CATALOG,
+  workspaceWidgetLabel,
+} from "@/components/Workspace/workspaceEditorCatalog";
 import {
   HISTORY_STARTERS,
   standardWorkspaceTemplate,
@@ -689,6 +692,53 @@ test("encounter-only widgets cannot be published on the patient-history surface"
     ],
   ]);
   assert.equal(workspaceWidgetIssues(template, plugins, i18next.t).length, 2);
+});
+
+test("widget labels use a loaded plugin's title, then the core label, then the type", async () => {
+  const plugins = new Map<string, CareAppEncounterWidget>([
+    [
+      "teleicu.bedside_monitor",
+      {
+        component: () => null,
+        pluginSlug: "teleicu",
+        title: "Bedside monitor",
+        description: "Live vitals from the bed's monitor.",
+      },
+    ],
+    ["teleicu.untitled", { component: () => null, pluginSlug: "teleicu" }],
+  ]);
+  const [core] = CORE_WIDGET_CATALOG;
+  const label = (type: string) =>
+    workspaceWidgetLabel(type, plugins, i18next.t);
+
+  assert.equal(label("teleicu.bedside_monitor"), "Bedside monitor");
+  assert.equal(label(core.type), i18next.t(core.labelKey));
+  // Untitled and unloaded plugin widgets keep showing their type.
+  assert.equal(label("teleicu.untitled"), "teleicu.untitled");
+  assert.equal(label("teleicu.not_loaded"), "teleicu.not_loaded");
+
+  // Save-time validation names the section by the same label.
+  const i18n = i18next.createInstance();
+  await i18n.init({
+    lng: "en",
+    resources: {
+      en: {
+        translation: { workspace_incompatible_widget: "{{name}} needs it" },
+      },
+    },
+  });
+  const template = standardWorkspaceTemplate(i18n.t);
+  template.history_pages = [
+    {
+      kind: "custom",
+      key: "monitors",
+      title: "Monitors",
+      columns: [{ span: 1, widgets: [{ type: "teleicu.bedside_monitor" }] }],
+    },
+  ];
+  assert.deepEqual(workspaceWidgetIssues(template, plugins, i18n.t), [
+    "Monitors: Bedside monitor needs it",
+  ]);
 });
 
 test("status filters and stray default tabs are reported before saving", () => {

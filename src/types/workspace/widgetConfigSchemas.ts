@@ -6,6 +6,10 @@ import {
   ENCOUNTER_CLASS,
   EncounterStatus,
 } from "@/types/emr/encounter/encounter";
+import {
+  PLOT_CHART_TYPES,
+  PLOT_SERIES_ROLES,
+} from "@/types/emr/observation/plotConfig";
 import { REFERRAL_STATUSES } from "@/types/emr/referral/referral";
 import { Status } from "@/types/emr/serviceRequest/serviceRequest";
 import type { JSONSchema2020, JSONSchemaProperty } from "@/Utils/schema/types";
@@ -35,7 +39,94 @@ const observationCodeSchema = z.strictObject({
   display: z.string().trim().min(1).meta({ pattern: "\\S" }),
 });
 
+const labelSchema = z.string().trim().min(1).meta({ pattern: "\\S" });
+
+/**
+ * A band of values and what a reading in it means, as in plots.json and
+ * observation definitions. Bounds are inclusive; the first band wins.
+ */
+const measurementRangeSchema = z.strictObject({
+  min: z.number().optional(),
+  max: z.number().optional(),
+  interpretation: z.strictObject({
+    display: labelSchema,
+    highlight: z.boolean().optional(),
+    code: observationCodeSchema.optional(),
+  }),
+});
+
+const ageUnitSchema = z.enum(["years", "months", "days"]);
+
+/**
+ * Who a set of ranges is for, as the conditions of observation definitions
+ * put it: an age range, a gender, an encounter class, or any of some tags
+ * (comma-separated ids), such as pregnancy.
+ */
+const measurementConditionSchema = z.union([
+  z.strictObject({
+    metric: z.literal("patient_age"),
+    operation: z.literal("in_range"),
+    value: z.strictObject({
+      min: z.number().int().min(0),
+      max: z.number().int().min(0),
+      value_type: ageUnitSchema,
+    }),
+  }),
+  z.strictObject({
+    metric: z.literal("patient_age"),
+    operation: z.literal("equality"),
+    value: z.strictObject({
+      value: z.number().int().min(0),
+      value_type: ageUnitSchema,
+    }),
+  }),
+  z.strictObject({
+    metric: z.enum(["patient_gender", "encounter_class"]),
+    operation: z.literal("equality"),
+    value: labelSchema,
+  }),
+  z.strictObject({
+    metric: z.enum(["patient_tag", "encounter_tag"]),
+    operation: z.literal("has_tag"),
+    value: z.strictObject({
+      value: labelSchema,
+      value_type: z.enum(["patient", "encounter"]).optional(),
+    }),
+  }),
+]);
+
+/** The codes that record one measurement; readings of all of them are one. */
+const measurementCodesSchema = z.array(observationCodeSchema).min(1).max(5);
+const measurementRangesSchema = z.array(measurementRangeSchema).max(10);
+
+/**
+ * Sets of ranges, each for the patients that meet all of its conditions, as
+ * the qualified ranges of observation definitions. The first that holds applies.
+ */
+const measurementQualifiedRangesSchema = z
+  .array(
+    z.strictObject({
+      title: labelSchema.optional(),
+      conditions: z.array(measurementConditionSchema).max(5).optional(),
+      ranges: measurementRangesSchema,
+    }),
+  )
+  .max(5);
+const precisionSchema = z.number().int().min(0).max(6);
+
+/** One row of the vitals matrix: what it reads, and how its values are shown and flagged. */
+export const vitalsRowConfigSchema = z.strictObject({
+  label: labelSchema.optional(),
+  codes: measurementCodesSchema,
+  unit: observationCodeSchema.optional(),
+  precision: precisionSchema.optional(),
+  qualified_ranges: measurementQualifiedRangesSchema.optional(),
+});
+export type VitalsRowConfig = z.infer<typeof vitalsRowConfigSchema>;
+
 export const vitalsConfigSchema = z.strictObject({
+  /** Rows defined by the widget. They replace `codes`. */
+  rows: z.array(vitalsRowConfigSchema).min(1).max(VITALS_MAX_CODES).optional(),
   codes: z.array(observationCodeSchema).min(1).max(VITALS_MAX_CODES).optional(),
 });
 
@@ -60,7 +151,101 @@ export const recentEncountersConfigSchema = z.strictObject({
   limit: z.number().int().min(1).max(20).optional(),
 });
 
+/** One series of a chart: a measurement, and its part in the chart. */
+const chartSeriesConfigSchema = z.strictObject({
+  label: labelSchema.optional(),
+  role: z.enum(PLOT_SERIES_ROLES).optional(),
+  codes: measurementCodesSchema,
+  qualified_ranges: measurementQualifiedRangesSchema.optional(),
+});
+
+/** One chart, in the shape of a plots.json group. */
+export const chartConfigSchema = z.strictObject({
+  id: labelSchema.optional(),
+  title: labelSchema,
+  type: z.enum(PLOT_CHART_TYPES).optional(),
+  unit: observationCodeSchema.optional(),
+  precision: precisionSchema.optional(),
+  yAxis: z
+    .strictObject({ min: z.number().optional(), max: z.number().optional() })
+    .optional(),
+  bucketHours: z.number().int().min(1).max(24).optional(),
+  series: z.array(chartSeriesConfigSchema).min(1).max(8),
+});
+export type ChartConfig = z.infer<typeof chartConfigSchema>;
+
+// The shape the chart and vitals editors read, without the rules a finished
+// config must also follow (a title, one to five codes…), so a draft that
+// breaks only those rules stays editable in them.
+const draftText = z.string().optional();
+const draftNumber = z.number().optional();
+const draftCode = z.looseObject({
+  system: draftText,
+  code: draftText,
+  display: draftText,
+});
+const draftMeasurement = {
+  label: draftText,
+  codes: z.array(draftCode),
+  qualified_ranges: z
+    .array(
+      z.looseObject({
+        title: draftText,
+        conditions: z
+          .array(z.looseObject({ metric: draftText, operation: draftText }))
+          .optional(),
+        ranges: z.array(
+          z.looseObject({
+            min: draftNumber,
+            max: draftNumber,
+            interpretation: z.looseObject({
+              display: draftText,
+              highlight: z.boolean().optional(),
+              code: draftCode.optional(),
+            }),
+          }),
+        ),
+      }),
+    )
+    .optional(),
+};
+const chartsDraftSchema = z.array(
+  z.looseObject({
+    title: draftText,
+    // The cards look the type up in their tables, so it must be one they know.
+    type: z.enum(PLOT_CHART_TYPES).optional(),
+    unit: draftCode.optional(),
+    precision: draftNumber,
+    bucketHours: draftNumber,
+    yAxis: z.looseObject({ min: draftNumber, max: draftNumber }).optional(),
+    series: z.array(z.looseObject({ ...draftMeasurement, role: draftText })),
+  }),
+);
+const vitalsRowsDraftSchema = z.array(
+  z.looseObject({
+    ...draftMeasurement,
+    unit: draftCode.optional(),
+    precision: draftNumber,
+  }),
+);
+
+/** Whether the chart editor can show a draft's charts. */
+export const isChartsDraft = (value: unknown): value is ChartConfig[] =>
+  chartsDraftSchema.safeParse(value).success;
+
+/** Whether the vitals editor can show a draft's rows. */
+export const isVitalsRowsDraft = (value: unknown): value is VitalsRowConfig[] =>
+  vitalsRowsDraftSchema.safeParse(value).success;
+
+/** Whether the vitals editor can show a draft's codes. */
+export const isCodesDraft = (
+  value: unknown,
+): value is z.infer<typeof observationCodeSchema>[] =>
+  z.array(draftCode).safeParse(value).success;
+
 export const observationChartConfigSchema = z.strictObject({
+  /** Charts defined by the widget. They replace `plot` and `groups`. */
+  charts: z.array(chartConfigSchema).min(1).max(20).optional(),
   plot: z.string().trim().min(1).meta({ pattern: "\\S" }).optional(),
   groups: z
     .array(z.string().trim().min(1).meta({ pattern: "\\S" }))
@@ -240,6 +425,7 @@ function vitalsSchema(t: TFunction): JSONSchema2020 {
     ...vitalsJsonSchema,
     title: t("vitals"),
     properties: {
+      rows: { ...properties.rows, title: t("workspace_widget_vital_rows") },
       codes: {
         ...properties.codes,
         title: t("workspace_widget_vital_codes"),
@@ -352,6 +538,7 @@ function observationChartSchema(t: TFunction): JSONSchema2020 {
     ...observationChartJsonSchema,
     title: t("workspace_observation_chart"),
     properties: {
+      charts: { ...properties.charts, title: t("workspace_widget_charts") },
       plot: {
         ...properties.plot,
         title: t("workspace_widget_chart_plot"),

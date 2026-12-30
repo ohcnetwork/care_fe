@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "tests/test";
 
 import {
   queryParam,
@@ -30,7 +30,7 @@ test.describe("Department search params", () => {
     const searchText = faker.string.alpha({ length: 8, casing: "lower" });
     await page.goto(departmentsPath());
     await expect(
-      page.getByRole("heading", { name: "Departments/Teams" }),
+      page.getByRole("heading", { name: "Departments/Teams", level: 1 }),
     ).toBeVisible();
 
     const request = waitForApiList(
@@ -89,7 +89,7 @@ test.describe("Department search params", () => {
     await request;
 
     await expect(
-      page.getByRole("heading", { name: "Departments/Teams" }),
+      page.getByRole("heading", { name: "Departments/Teams", level: 1 }),
     ).toBeVisible();
     api.expectNotSent("abc");
   });

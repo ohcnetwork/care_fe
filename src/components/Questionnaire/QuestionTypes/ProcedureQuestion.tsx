@@ -447,9 +447,22 @@ const ProcedureRow = React.memo(function ProcedureRow({
 }: ProcedureRowProps) {
   const { t } = useTranslation();
 
-  const [showDetails, setShowDetails] = useState(() => hasDetails(procedure));
+  const isEnteredInError = procedure.status === "entered_in_error";
+  const [showDetails, setShowDetails] = useState(
+    () => !isEnteredInError && hasDetails(procedure),
+  );
   const [isOpen, setIsOpen] = useState(!procedure.id);
   const isMobile = useBreakpoints({ default: true, md: false });
+
+  // Marking a row entered in error closes it too.
+  const [wasEnteredInError, setWasEnteredInError] = useState(isEnteredInError);
+  if (isEnteredInError !== wasEnteredInError) {
+    setWasEnteredInError(isEnteredInError);
+    if (isEnteredInError) {
+      setShowDetails(false);
+      setIsOpen(false);
+    }
+  }
 
   const isProcedureInSheet = index === -1;
 

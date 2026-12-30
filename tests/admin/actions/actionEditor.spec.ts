@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -13,9 +13,12 @@ test.describe("Standalone action triggers", () => {
       page.getByRole("option", { name: "Appointments", exact: true }),
     ).toBeVisible();
     await expect(
+      page.getByRole("option", { name: "Encounters", exact: true }),
+    ).toBeVisible();
+    await expect(
       page.getByRole("option", { name: "Patients", exact: true }),
     ).toHaveCount(0);
-    await expect(page.getByRole("option")).toHaveCount(1);
+    await expect(page.getByRole("option")).toHaveCount(2);
   });
 
   test("lists supported actions from every API page with an accurate page count", async ({
