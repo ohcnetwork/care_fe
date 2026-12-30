@@ -280,5 +280,9 @@ export function collectRequest(
 /** Formats patient details for specimen QR labels. */
 export function getPatientLabelText(request: ServiceRequestReadSpec) {
   const patient = request.encounter.patient;
-  return `${patient.name} · ${request.title}\n${formatPatientAge(patient, true)} · ${t(`GENDER__${patient.gender}`)}`;
+  const age =
+    patient.year_of_birth != null || patient.date_of_birth != null
+      ? formatPatientAge(patient, true)
+      : t("unknown");
+  return `${patient.name} · ${request.title}\n${age} · ${t(`GENDER__${patient.gender}`)}`;
 }
