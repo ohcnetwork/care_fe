@@ -82,8 +82,9 @@ function ActionsMenu({
   file,
   fileManager,
   associatingId,
-  canEdit,
-}: FileActionProps & { canEdit: boolean }) {
+  canArchive,
+  canRename,
+}: FileActionProps & { canArchive: boolean; canRename: boolean }) {
   const { t } = useTranslation();
 
   return (
@@ -100,21 +101,21 @@ function ActionsMenu({
           <ArrowDownCircle />
           {t("download")}
         </DropdownMenuItem>
-        {canEdit && (
-          <>
-            <DropdownMenuItem
-              onClick={() => fileManager.archiveFile(file, associatingId)}
-            >
-              <Archive />
-              {t("archive")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => fileManager.editFile(file, associatingId)}
-            >
-              <Pencil />
-              {t("rename")}
-            </DropdownMenuItem>
-          </>
+        {canArchive && (
+          <DropdownMenuItem
+            onClick={() => fileManager.archiveFile(file, associatingId)}
+          >
+            <Archive />
+            {t("archive")}
+          </DropdownMenuItem>
+        )}
+        {canRename && (
+          <DropdownMenuItem
+            onClick={() => fileManager.editFile(file, associatingId)}
+          >
+            <Pencil />
+            {t("rename")}
+          </DropdownMenuItem>
         )}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -225,7 +226,8 @@ export function FileListTable({
                     file={file}
                     fileManager={fileManager}
                     associatingId={associatingId}
-                    canEdit={canEdit && !protectedIds.has(file.id)}
+                    canArchive={canEdit && !protectedIds.has(file.id)}
+                    canRename={canEdit}
                   />
                 </div>
               )}

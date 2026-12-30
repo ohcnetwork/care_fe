@@ -128,6 +128,13 @@ export const get = (name) => {
               : action;
           },
         },
+        facilitySettingsNavItems: [
+          {
+            id: "care_test_plugin.settings",
+            name: "Test plugin settings",
+            url: "settings/test-plugin",
+          },
+        ],
       },
     };
   });

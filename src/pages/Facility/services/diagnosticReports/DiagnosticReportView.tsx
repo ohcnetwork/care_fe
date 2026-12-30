@@ -27,6 +27,7 @@ import { ObservationStatus } from "@/types/emr/observation/observation";
 import { FileReadMinimal } from "@/types/files/file";
 import fileApi from "@/types/files/fileApi";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
+import { referencedReportImages } from "@/Utils/reportImage";
 import query from "@/Utils/request/query";
 import { PaginatedResponse } from "@/Utils/request/types";
 
@@ -122,6 +123,9 @@ export default function DiagnosticReportView({
                 type="diagnostic_report"
                 associatingId={report.id}
                 canEdit={true}
+                protectedFileIds={referencedReportImages(
+                  report.conclusion ?? "",
+                )}
               />
             </CardContent>
           </Card>

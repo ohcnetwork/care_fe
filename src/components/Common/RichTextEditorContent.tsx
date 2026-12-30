@@ -30,7 +30,6 @@ import { ReportImageContext } from "@/components/Common/reportImageContext";
 import { reportImagePlugin } from "@/components/Common/ReportImagePlugin";
 import type { RichTextEditorProps } from "@/components/Common/RichTextEditor";
 import { RichTextEditorToolbar } from "@/components/Common/RichTextEditorToolbar";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
 import { cn } from "@/lib/utils";
@@ -263,18 +262,6 @@ export default function RichTextEditorContent({
         <p role="status" className="text-sm text-muted-foreground">
           {t("rich_text_plain_text_fallback")}
         </p>
-        {!disabled &&
-          reportImages?.acknowledge &&
-          reportImages.incoming?.reportId === reportImages.reportId && (
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={reportImages.acknowledge}
-            >
-              {t("report_image_keep_attachment")}
-            </Button>
-          )}
         <Textarea
           aria-label={label}
           value={value}

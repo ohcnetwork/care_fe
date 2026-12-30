@@ -63,17 +63,21 @@ function useReviewImages(
         ? ids.map((id) => reportImageQuery(reportId, id))
         : [],
   });
+  // Unsupported image rows can have no valid IDs and still fail inspection.
+  if (!missing && ids.length === 0) {
+    return { unavailable: false, verified: true };
+  }
+  if (!enabled || missing) {
+    return { unavailable: true, verified: false };
+  }
   const failed = images.some(
     (image) => image.isError || (image.isSuccess && !image.data),
   );
   return {
-    unavailable: missing || failed,
-    verified:
-      enabled &&
-      !missing &&
-      images.every(
-        (image) => image.isSuccess && !image.isFetching && !!image.data,
-      ),
+    unavailable: failed,
+    verified: images.every(
+      (image) => image.isSuccess && !image.isFetching && !!image.data,
+    ),
   };
 }
 
@@ -122,9 +126,9 @@ function useReviewEvidence(
     isFilesFetched,
     hasContent,
     observations,
-    verified: images.verified,
+    verified: isExpanded && images.verified,
     retryFiles: isFilesError && !isFetchingFiles ? refetchFiles : undefined,
-    missingImages: !isFetchingFiles && (!isFilesFetched || images.unavailable),
+    missingImages: !isFetchingFiles && images.unavailable,
   };
 }
 

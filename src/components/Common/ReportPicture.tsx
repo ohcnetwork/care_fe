@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImageOff, ScanSearch } from "lucide-react";
+import { ImageOff } from "lucide-react";
 import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -37,10 +37,9 @@ interface ReportPictureProps {
 export function ReportPicture({ fileId, caption, onPick }: ReportPictureProps) {
   const { t } = useTranslation();
   const context = useContext(ReportImageContext);
-  const { reportId, sourceIds, openSource } = context ?? {};
   const available = canLoadReportImage(context, fileId);
   const client = useQueryClient();
-  const picture = reportImageQuery(reportId, fileId);
+  const picture = reportImageQuery(context?.reportId, fileId);
   const {
     data: url,
     isPending,
@@ -60,7 +59,7 @@ export function ReportPicture({ fileId, caption, onPick }: ReportPictureProps) {
   if (!available || !url || isError) {
     return (
       <span
-        role="alert"
+        role="status"
         className="flex min-w-0 flex-wrap items-center justify-center gap-2 p-3 text-sm text-destructive"
       >
         <ImageOff className="size-4" aria-hidden />
@@ -70,6 +69,7 @@ export function ReportPicture({ fileId, caption, onPick }: ReportPictureProps) {
           type="button"
           variant="outline"
           size="sm"
+          className="print:hidden"
           disabled={!available || isFetching}
           onClick={() => void refetch()}
         >
@@ -106,21 +106,5 @@ export function ReportPicture({ fileId, caption, onPick }: ReportPictureProps) {
         </span>
       </button>
     );
-  return (
-    <>
-      {image}
-      {sourceIds?.includes(fileId) && openSource && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          className="mx-auto mt-1 flex max-md:h-11"
-          onClick={() => openSource(fileId)}
-        >
-          <ScanSearch data-icon="inline-start" aria-hidden="true" />
-          {t("report_image_source")}
-        </Button>
-      )}
-    </>
-  );
+  return image;
 }
