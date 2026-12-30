@@ -69,18 +69,23 @@ function MonetaryDisplay({
 function MonetaryAmountInput({
   hideCurrency = false,
   allowNegative = false,
+  preservePrecision = false,
   ...props
 }: React.ComponentProps<typeof Input> & {
   hideCurrency?: boolean;
   allowNegative?: boolean;
+  preservePrecision?: boolean;
 }) {
+  const fractionPattern = preservePrecision
+    ? "\\d*"
+    : `\\d{0,${ACCOUNTING_PRECISION}}`;
   const pattern = allowNegative
-    ? `^-?\\d*\\.?\\d{0,${ACCOUNTING_PRECISION}}$`
-    : `^\\d*\\.?\\d{0,${ACCOUNTING_PRECISION}}$`;
+    ? `^-?\\d*\\.?${fractionPattern}$`
+    : `^\\d*\\.?${fractionPattern}$`;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
-    // Allow empty value, optional negative sign, numbers with up to ACCOUNTING_PRECISION decimal places
+    // Allow empty value, optional negative sign, and numbers matching the active decimal precision
     if (
       value === "" ||
       (allowNegative && value === "-") ||
