@@ -43,6 +43,7 @@ export function ObservationChartWidget({
     charts,
     plot: plotId,
     groups: wantedGroups,
+    include_other_encounters: includeOtherEncounters,
     height,
     columns,
   } = parsedConfig.data ?? {};
@@ -73,11 +74,16 @@ export function ObservationChartWidget({
   const groups = charts
     ? chartsFromConfig(charts)
     : presetCharts(data, plotId, wantedGroups);
+  const encounterOnly = !!encounterId && !includeOtherEncounters;
   const window =
     chosenWindow ??
-    defaultPlotWindow(
-      encounterId ? encounter?.selectedEncounter?.encounter_class : undefined,
-    );
+    (encounterOnly
+      ? "encounter"
+      : defaultPlotWindow(
+          encounterId
+            ? encounter?.selectedEncounter?.encounter_class
+            : undefined,
+        ));
 
   return (
     <section aria-label={heading} className="min-w-0">
@@ -97,7 +103,9 @@ export function ObservationChartWidget({
             patientId={patientId}
             encounterId={encounterId}
             encounterPeriod={encounter?.selectedEncounter?.period}
-            canReadPatientHistory={encounter?.canReadPatientHistory ?? false}
+            canReadPatientHistory={
+              !encounterOnly && (encounter?.canReadPatientHistory ?? false)
+            }
             groups={groups}
             window={window}
             onWindowChange={setChosenWindow}

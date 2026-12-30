@@ -252,6 +252,7 @@ export const observationChartConfigSchema = z.strictObject({
     .min(1)
     .max(20)
     .optional(),
+  include_other_encounters: z.boolean().optional(),
   height: z.number().int().min(120).max(600).optional(),
   columns: z.number().int().min(1).max(2).optional(),
 });
@@ -552,6 +553,11 @@ function observationChartSchema(t: TFunction): JSONSchema2020 {
         },
         title: t("workspace_widget_chart_groups"),
         description: t("workspace_widget_chart_groups_hint"),
+      },
+      include_other_encounters: {
+        ...properties.include_other_encounters,
+        title: t("workspace_widget_include_other_encounters"),
+        description: t("workspace_widget_chart_include_other_encounters_hint"),
       },
       height: {
         ...properties.height,

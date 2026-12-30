@@ -2689,6 +2689,7 @@ test("history screens reject encounter status filters and offer to clear them", 
               },
               { type: "allergies", title: "Allergy history" },
               { type: "questionnaire_responses", title: "Earlier notes" },
+              { type: "observation_chart", title: "Pulse history" },
             ],
           },
         ],
@@ -2719,6 +2720,17 @@ test("history screens reject encounter status filters and offer to clear them", 
       name: "Form responses only",
       exact: true,
     }),
+  ).toBeVisible();
+  await expect(
+    settings.getByRole("checkbox", {
+      name: "Include other encounters",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await closeSectionSettings(page);
+  await openSectionSettings(page, "Pulse history");
+  await expect(
+    settings.getByText("From the Primary Parameters chart set"),
   ).toBeVisible();
   await expect(
     settings.getByRole("checkbox", {
@@ -2795,6 +2807,7 @@ test("history screens reject encounter status filters and offer to clear them", 
                 { type: "diagnosis", title: "Past diagnoses" },
                 { type: "allergies", title: "Allergy history" },
                 { type: "questionnaire_responses", title: "Earlier notes" },
+                { type: "observation_chart", title: "Pulse history" },
               ],
             },
           ],
@@ -3216,6 +3229,12 @@ test("studio picks a widget's charts and saves them in its settings", async ({
     await drawer.getByRole("spinbutton", { name: "Chart height" }).fill("240");
   });
 
+  await test.step("Include the patient's other encounters", async () => {
+    await drawer
+      .getByRole("checkbox", { name: "Include other encounters", exact: true })
+      .check();
+  });
+
   await closeSectionSettings(page);
   await page.getByRole("button", { name: "Save Changes", exact: true }).click();
   await expect(
@@ -3236,6 +3255,7 @@ test("studio picks a widget's charts and saves them in its settings", async ({
     expect(config).not.toHaveProperty("plot");
     expect(config).not.toHaveProperty("groups");
     expect(config.height).toBe(240);
+    expect(config.include_other_encounters).toBe(true);
     const saved = config.charts as { title: string }[];
     expect(saved.map((chart) => chart.title)).toEqual([
       "pH",

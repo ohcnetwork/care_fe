@@ -3177,12 +3177,13 @@ test.describe("Encounter workspace rendering", () => {
     expect(fixture.writes).toEqual([]);
   });
 
-  test("lists other encounters' responses only in sections that include them", async ({
+  test("lists every encounter's data in sections that include other encounters", async ({
     page,
   }) => {
     const fixture = await mockEncounterWorkspaceApi(page, {
       includeSectionData: true,
     });
+    const pulseChart = { plot: "primary-parameters", groups: ["Pulse"] };
     fixture.workspace.template = {
       schema_version: 1,
       pages: [
@@ -3199,6 +3200,16 @@ test.describe("Encounter workspace rendering", () => {
                   type: "questionnaire_responses",
                   title: "Every visit",
                   config: { include_other_encounters: true },
+                },
+                {
+                  type: "observation_chart",
+                  title: "Pulse this visit",
+                  config: pulseChart,
+                },
+                {
+                  type: "observation_chart",
+                  title: "Pulse every visit",
+                  config: { ...pulseChart, include_other_encounters: true },
                 },
               ],
             },
@@ -3240,6 +3251,46 @@ test.describe("Encounter workspace rendering", () => {
     expect(requests.some((url) => !url.searchParams.has("encounter"))).toBe(
       true,
     );
+
+    // A chart and its reading history stay on this encounter unless the
+    // section includes the others.
+    const chart = (title: string) =>
+      page.getByRole("region", { name: title, exact: true });
+    const windowTab = (title: string, name: string) =>
+      chart(title).getByRole("tab", { name, exact: true });
+    await expect(
+      windowTab("Pulse this visit", "This encounter"),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(windowTab("Pulse this visit", "All")).toHaveCount(0);
+    await expect(
+      chart("Pulse this visit").getByRole("group", { name: /^Pulse: / }),
+    ).toHaveAccessibleName(/^Pulse: 1 readings, latest 82\b/);
+    await expect(windowTab("Pulse every visit", "All")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(
+      chart("Pulse every visit").getByRole("group", { name: /^Pulse: / }),
+    ).toHaveAccessibleName(/^Pulse: 2 readings, latest 82\b/);
+
+    const history = page.getByRole("dialog", { name: "Pulse", exact: true });
+    for (const [title, scope, count, toggles] of [
+      ["Pulse this visit", "Current Encounter", "1 recording", 0],
+      ["Pulse every visit", "All Encounters", "2 recordings", 1],
+    ] as const) {
+      await chart(title)
+        .getByRole("button", { name: "Pulse", exact: true })
+        .click();
+      await expect(history).toContainText(scope);
+      await expect(history).toContainText(count);
+      await expect(
+        history.getByRole("checkbox", {
+          name: "Show current encounter recordings",
+        }),
+      ).toHaveCount(toggles);
+      await page.keyboard.press("Escape");
+      await expect(history).toHaveCount(0);
+    }
 
     // Like Clinical history: read-only, and prints are not tied to this visit.
     const prior = fixture.questionnaireResponses.find(
@@ -5072,6 +5123,7 @@ test("studio summary widgets show latest vitals, outstanding orders, current med
                 config: {
                   plot: "primary-parameters",
                   groups: ["Pulse"],
+                  include_other_encounters: true,
                   height: 160,
                 },
               },
@@ -5641,6 +5693,7 @@ test("vitals rows and charts defined in a widget name, flag and draw their readi
                 type: "observation_chart",
                 title: "Heart rate trend",
                 config: {
+                  include_other_encounters: true,
                   charts: [
                     {
                       title: "Heart rate",

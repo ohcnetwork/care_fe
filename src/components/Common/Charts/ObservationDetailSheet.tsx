@@ -44,6 +44,8 @@ interface ObservationDetailSheetProps {
   title: string;
   patientId: string;
   encounterId?: string;
+  /** Lists only the encounter's readings, with no option to show the others. */
+  encounterOnly?: boolean;
   trigger: React.ReactNode;
 }
 
@@ -52,6 +54,7 @@ export function ObservationDetailSheet({
   title,
   patientId,
   encounterId,
+  encounterOnly = false,
   trigger,
 }: ObservationDetailSheetProps) {
   const { t } = useTranslation();
@@ -59,7 +62,8 @@ export function ObservationDetailSheet({
   // Readers limited to this encounter cannot list patient-wide history; when the
   // grant is unknown (outside an encounter page), start scoped to the encounter.
   const canReadPatientHistory = useEncounterSilently()?.canReadPatientHistory;
-  const historyLocked = !!encounterId && canReadPatientHistory === false;
+  const historyLocked =
+    !!encounterId && (encounterOnly || canReadPatientHistory === false);
   const [currentEncounterOnly, setCurrentEncounterOnly] = useState(
     !!encounterId && canReadPatientHistory !== true,
   );
