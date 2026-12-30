@@ -5,7 +5,7 @@
  */
 import { faker } from "@faker-js/faker";
 import { retryOnCreateLock } from "tests/helper/createLock";
-import { apiRequest, roleIdByName } from "tests/helper/roleUser";
+import { ApiError, apiRequest, roleIdByName } from "tests/helper/roleUser";
 
 interface Paginated<T> {
   count: number;
@@ -155,15 +155,29 @@ export async function applyPatientFacilityTag(
 
 /** Archives a tag config, so pickers no longer offer it. */
 export async function archiveTagConfig(tag: PatientTagConfig): Promise<void> {
-  await apiRequest(`/api/v1/tag_config/${tag.id}/`, {
-    method: "PUT",
-    body: {
-      display: tag.display,
-      description: "",
-      category: "admin",
-      status: "archived",
-    },
-  });
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await apiRequest(`/api/v1/tag_config/${tag.id}/`, {
+        method: "PUT",
+        body: {
+          display: tag.display,
+          description: "",
+          category: "admin",
+          status: "archived",
+        },
+      });
+      return;
+    } catch (error) {
+      // Two workers archiving tags at once can deadlock in Postgres, which
+      // rolls one update back (500): send that one again.
+      const deadlocked =
+        error instanceof ApiError &&
+        error.status === 500 &&
+        error.body.includes("deadlock detected");
+      if (!deadlocked || attempt >= 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

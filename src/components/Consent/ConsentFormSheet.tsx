@@ -567,6 +567,8 @@ export default function ConsentFormSheet({
                         fileUpload={fileUpload}
                         showAudioCapture={false}
                         inputRef={fileInputRef}
+                        // Files added while saving would miss this consent.
+                        disabled={isPending}
                         buttonText={`${t("select")} ${t("files")}`}
                         buttonClassName="w-full flex flex-row items-center justify-center"
                       />

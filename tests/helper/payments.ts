@@ -8,7 +8,7 @@ import {
   type InvoiceRead,
 } from "tests/helper/billing";
 import { locationTrigger, selectLocation } from "tests/helper/ui";
-import { expect, type Locator, type Page } from "tests/test";
+import { expect, type Locator, type Page, type Request } from "tests/test";
 
 /**
  * Seeding and UI helpers for the payment reconciliation specs. The basic
@@ -189,4 +189,83 @@ export function paymentRadio(
   value: string,
 ): Locator {
   return sheet.getByRole("radio", { name: `${group}-${value}` });
+}
+
+/**
+ * Makes the choices of an open payment sheet (`choose`) and clicks its submit
+ * button until the payment POST goes out, then waits for its response.
+ *
+ * The sheet resets its form whenever the invoice reloads, so a submit can
+ * send nothing and flag the cleared fields instead: then nothing was saved,
+ * and the choices are made again. A POST that went out is never sent again,
+ * whatever its outcome, except when the backend refused it at once with 423
+ * Locked (another write held the row; nothing changed).
+ */
+export async function submitPaymentSheet(
+  page: Page,
+  submit: Locator,
+  choose: () => Promise<void>,
+) {
+  const isPaymentPost = (request: Request) =>
+    request.method() === "POST" &&
+    new URL(request.url()).pathname.endsWith("/payment_reconciliation/");
+  for (let attempt = 1; ; attempt++) {
+    await choose();
+    // A submit that passes the form's checks sends the POST at once.
+    const sent = page
+      .waitForRequest(isPaymentPost, { timeout: 5_000 })
+      .catch(() => undefined);
+    await submit.click();
+    const request = await sent;
+    if (request) {
+      const response = await request.response();
+      expect(response, "the payment POST got no response").toBeTruthy();
+      if (response!.status() !== 423) {
+        expect(response!.ok(), await response!.text()).toBe(true);
+        return;
+      }
+    }
+    expect(attempt, "the payment sheet never sent its POST").toBeLessThan(6);
+  }
+}
+
+/**
+ * Records a payment on an issued invoice's page through Record Payment and
+ * waits for "Payment Recorded Successfully!". Returns the sheet.
+ *
+ * The sheet resets its form whenever the invoice reloads (issuing it reloads
+ * it, and the sheet that Issue Invoice opens can reset after a choice), so
+ * this closes an open sheet, opens it again from the page, and picks the
+ * method again if the form has forgotten it. `amount` (default: the amount
+ * due, prefilled) is also typed as the cash received.
+ */
+export async function recordInvoicePayment(
+  page: Page,
+  { method = "cash", amount }: { method?: PaymentMethod; amount?: string } = {},
+): Promise<Locator> {
+  const sheet = page.getByRole("dialog", { name: "Collect Payment" });
+  const submit = sheet.getByRole("button", { name: "Record Payment" });
+  if (await sheet.isVisible()) {
+    await sheet
+      .getByRole("button", { name: "Close", exact: true })
+      .first()
+      .click();
+    await expect(sheet).toBeHidden();
+  }
+  await page.getByRole("button", { name: /^Record Payment/ }).click();
+  await expect(submit).toBeEnabled();
+  await selectPaymentLocation(page, sheet);
+  const other: PaymentMethod = method === "cash" ? "ddpo" : "cash";
+  await submitPaymentSheet(page, submit, async () => {
+    // A checked radio ignores a click, so pick another one first.
+    await paymentRadio(sheet, "payment-method", other).click();
+    await paymentRadio(sheet, "payment-method", method).click();
+    if (amount) {
+      await sheet.getByRole("textbox", { name: "Amount Paid" }).fill(amount);
+      if (method === "cash")
+        await sheet.getByLabel("Amount Received").fill(amount);
+    }
+  });
+  await expect(sheet.getByText("Payment Recorded Successfully!")).toBeVisible();
+  return sheet;
 }

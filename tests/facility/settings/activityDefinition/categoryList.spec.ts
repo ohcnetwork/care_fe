@@ -257,7 +257,10 @@ test.describe("Activity Definition Resource Category List", () => {
   }) => {
     await page.goto(`/facility/${facilityId}/settings/activity_definitions`);
 
-    await page.getByPlaceholder(/search/i).fill(faker.string.alphanumeric(10));
+    // The search matches by trigram similarity, so a random word can match
+    // another spec's item (e.g. "nur…" matches "Nurse"). No test name has
+    // these letter triples.
+    await page.getByPlaceholder(/search/i).fill("qxzqxzqxzq");
 
     await expect(page.getByText(/no results/i)).toBeVisible();
   });

@@ -29,7 +29,6 @@ export interface CameraCaptureDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCapture: (file: File, fileName: string) => void;
-  onResetCapture: () => void;
   setPreview?: (isPreview: boolean) => void;
 }
 
@@ -38,10 +37,15 @@ const lastUsedCameraDeviceIdAtom = atomWithStorage<string | null>(
   null,
 );
 
+interface Capture {
+  kept: boolean;
+  file?: File;
+}
+
 export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
   const { t } = useTranslation();
 
-  const { open, onOpenChange, onCapture, onResetCapture, setPreview } = props;
+  const { open, onOpenChange, onCapture, setPreview } = props;
   const isLaptopScreen = useBreakpoints({ lg: true, default: false });
   const [cameraFacingMode, setCameraFacingMode] = useState("environment");
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -50,6 +54,18 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     lastUsedCameraDeviceIdAtom,
   );
   const webRef = useRef<Webcam>(null);
+  // A photo's file is saved after its preview shows, so Keep can come first:
+  // the camera then stays open until the file is saved, and hands it over.
+  // Retake, Close and the camera closing drop the photo on screen, so a
+  // photo never reaches the caller after the camera closed.
+  const shownCaptureRef = useRef<Capture | null>(null);
+  const [keepPending, setKeepPending] = useState(false);
+
+  const dropCapture = () => {
+    shownCaptureRef.current = null;
+    setPreviewImage(null);
+    setKeepPending(false);
+  };
 
   const videoConstraints =
     isLaptopScreen && selectedDeviceId
@@ -74,6 +90,9 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
 
   const handleSwitchCamera = useCallback(async () => {
     const devices = await navigator.mediaDevices.enumerateDevices();
+    // A photo taken meanwhile owns the camera now; switching would start a
+    // new stream behind its preview.
+    if (shownCaptureRef.current) return;
     const videoInputs = devices.filter(
       (device) => device.kind === "videoinput",
     );
@@ -90,26 +109,57 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     }
   }, [setCameraFacingMode]);
 
+  const deliverCapture = (file: File) => {
+    onCapture(file, file.name);
+    dropCapture();
+    setPreview?.(false);
+    onOpenChange(false);
+  };
+
   const captureImage = () => {
     if (!webRef.current) return;
+    const capture: Capture = { kept: false };
+    shownCaptureRef.current = capture;
     const screenshot = webRef.current.getScreenshot();
     setPreviewImage(screenshot);
     const canvas = webRef.current.getCanvas();
     canvas?.toBlob((blob: Blob | null) => {
-      if (!blob) return;
+      if (shownCaptureRef.current !== capture) return;
+      if (!blob) {
+        toast.error(t("camera_photo_not_saved"));
+        dropCapture();
+        setPreview?.(false);
+        return;
+      }
       const extension = blob.type.split("/").pop();
-      const myFile = new File([blob], `capture.${extension}`, {
+      capture.file = new File([blob], `capture.${extension}`, {
         type: blob.type,
       });
-      onCapture(myFile, `capture.${extension}`);
+      if (capture.kept) deliverCapture(capture.file);
     });
+  };
+
+  const keepCapture = () => {
+    const capture = shownCaptureRef.current;
+    if (!capture) return;
+    if (capture.file) {
+      deliverCapture(capture.file);
+      return;
+    }
+    capture.kept = true;
+    setKeepPending(true);
+    // The photo is taken, so let go of the camera while it saves. If the
+    // save fails, the live picture opens its own stream again.
+    stopStream();
   };
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (open) {
       timer = setTimeout(() => {
-        startStream();
+        // A camera switch schedules this too; once a photo is on screen the
+        // camera is not needed (Keep let go of it).
+        if (!shownCaptureRef.current) startStream();
       }, 100);
     }
 
@@ -119,16 +169,34 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
     };
   }, [open, cameraFacingMode]);
 
+  // The caller can close the camera too, e.g. once its upload finishes.
+  useEffect(() => {
+    if (open) return;
+    if (shownCaptureRef.current) setPreview?.(false);
+    dropCapture();
+  }, [open]);
+
+  // Or unmount it (the avatar editor does), which ends the photo on screen.
+  useEffect(
+    () => () => {
+      shownCaptureRef.current = null;
+    },
+    [],
+  );
+
   const handleClose = () => {
-    setPreviewImage(null);
-    onResetCapture();
+    dropCapture();
     setPreview?.(false);
     onOpenChange(false);
     setCameraFacingMode("environment");
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    // Escape (or any other dismissal) discards the photo, as Close does.
+    <Sheet
+      open={open}
+      onOpenChange={(isOpen) => (isOpen ? onOpenChange(true) : handleClose())}
+    >
       <SheetContent
         side="bottom"
         className="[&>button:first-of-type]:hidden h-[100vh] w-full p-0"
@@ -276,8 +344,7 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
                   <Button
                     variant="secondary"
                     onClick={() => {
-                      setPreviewImage(null);
-                      onResetCapture();
+                      dropCapture();
                       setPreview?.(false);
                     }}
                     className="rounded-full size-13"
@@ -287,14 +354,16 @@ export default function CameraCaptureDialog(props: CameraCaptureDialogProps) {
 
                   <Button
                     variant="primary"
-                    onClick={() => {
-                      onOpenChange(false);
-                      setPreviewImage(null);
-                      setPreview?.(false);
-                    }}
+                    onClick={keepCapture}
+                    disabled={keepPending}
+                    aria-busy={keepPending}
                     className="size-18 rounded-full flex items-center justify-center [&_svg]:size-7"
                   >
-                    <Check className="text-white" />
+                    {keepPending ? (
+                      <Spinner className="text-white" />
+                    ) : (
+                      <Check className="text-white" />
+                    )}
                   </Button>
                   <Button
                     variant="secondary"

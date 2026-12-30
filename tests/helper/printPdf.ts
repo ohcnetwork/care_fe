@@ -198,3 +198,58 @@ export async function readSharedPdfPages(
   }, callIndex);
   return readPdfPages(new Uint8Array(bytes));
 }
+
+/** A piece of text in a printed PDF, with its font. */
+export interface PdfTextRun {
+  text: string;
+  /**
+   * The id pdf.js gives the run's font: runs in the same font (and weight)
+   * share it. The print templates embed a variable font, so the font names
+   * don't tell the weights apart; compare the ids of runs instead.
+   */
+  font: string;
+}
+
+/** What the print preview's PDF draws: its text runs and how many images. */
+export interface PrintedPdfContent {
+  runs: PdfTextRun[];
+  images: number;
+}
+
+/**
+ * Reads the PDF that the print preview loaded in its iframe: its text runs
+ * with their fonts (to tell bold text from regular) and the number of images
+ * drawn. Wait for the preview first, as for {@link readPrintedPages}.
+ */
+export async function readPrintedContent(
+  page: Page,
+  iframeSelector = "iframe",
+): Promise<PrintedPdfContent> {
+  const bytes = await page.evaluate(async (selector) => {
+    const frame = document.querySelector<HTMLIFrameElement>(selector);
+    if (!frame?.src) throw new Error(`No PDF iframe matches "${selector}"`);
+    return Array.from(
+      new Uint8Array(await (await fetch(frame.src)).arrayBuffer()),
+    );
+  }, iframeSelector);
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const pdf = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise;
+  const runs: PdfTextRun[] = [];
+  let images = 0;
+  for (let number = 1; number <= pdf.numPages; number++) {
+    const pdfPage = await pdf.getPage(number);
+    const operators = await pdfPage.getOperatorList();
+    images += operators.fnArray.filter(
+      (fn) =>
+        fn === pdfjs.OPS.paintImageXObject ||
+        fn === pdfjs.OPS.paintInlineImageXObject,
+    ).length;
+    const content = await pdfPage.getTextContent();
+    for (const item of content.items) {
+      if ("str" in item && item.str.trim()) {
+        runs.push({ text: item.str, font: item.fontName });
+      }
+    }
+  }
+  return { runs, images };
+}

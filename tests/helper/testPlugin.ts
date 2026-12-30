@@ -109,3 +109,13 @@ export const slotChartSlot = (page: Page, slot: string) =>
   page.locator(
     `.care-test-plugin-slot-chart button[data-chart-slot="${slot}"]`,
   );
+
+/**
+ * Loads `tests/fixtures/plugin/navItemsRemoteEntry.js` as the only plugin. It
+ * adds "Test App Reports" to the facility sidebar, "Test App Claims" under
+ * Billing and "Test App Preferences" to the sidebar user menu, each with its
+ * page, and hides the built-in "Resource" link.
+ */
+export async function mockNavItemsPlugin(page: Page) {
+  await mockPluginRemote(page, "navItemsRemoteEntry.js");
+}

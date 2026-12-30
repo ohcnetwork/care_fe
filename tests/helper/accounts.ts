@@ -1,4 +1,10 @@
-import { expect, type Locator, type Page, type Request } from "tests/test";
+import {
+  expect,
+  type Frame,
+  type Locator,
+  type Page,
+  type Request,
+} from "tests/test";
 
 /**
  * Locators and steps for the account page
@@ -89,11 +95,18 @@ export async function gotoWithFormsReady(
   ready: () => Promise<void>,
 ): Promise<void> {
   const fetches: Request[] = [];
+  let arrived = false;
+  const commit = (frame: Frame) => {
+    if (frame === page.mainFrame()) arrived = true;
+  };
+  // Only the destination page's requests: one that the previous page made is
+  // cut off by the navigation and can't reset a form.
   const track = (request: Request) => {
-    if (new URL(request.url()).pathname === "/api/v1/extensions/") {
+    if (arrived && new URL(request.url()).pathname === "/api/v1/extensions/") {
       fetches.push(request);
     }
   };
+  page.on("framenavigated", commit);
   page.on("request", track);
   try {
     await page.goto(url);
@@ -101,14 +114,24 @@ export async function gotoWithFormsReady(
     await settleRender(page);
     for (const request of fetches) {
       const response = await request.response();
-      expect(response?.ok(), "extension schemas").toBe(true);
+      if (!response) {
+        // The app cancels the request when its form unmounts, and requests
+        // the schemas again (tracked here too) when a form mounts. Any other
+        // failure leaves the page without them.
+        expect(request.failure()?.errorText, "extension schemas").toBe(
+          "net::ERR_ABORTED",
+        );
+        continue;
+      }
+      expect(response.ok(), "extension schemas").toBe(true);
       // The response resolves with the headers; the form resets once the
       // body is in.
-      await response?.finished();
+      await response.finished();
     }
     if (fetches.length) await settleRender(page);
   } finally {
     page.off("request", track);
+    page.off("framenavigated", commit);
   }
 }
 

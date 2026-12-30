@@ -30,14 +30,17 @@ import { getCardByTitle } from "tests/helper/ui";
  */
 export const FACILITY_TIME_ZONE = "Asia/Kolkata";
 
-/** The day `offset` days from today in the facility's time zone, `yyyy-MM-dd`. */
-export function facilityDay(offset = 0): string {
+/**
+ * The day `offset` days from today (or from the time `from`) in the
+ * facility's time zone, `yyyy-MM-dd`.
+ */
+export function facilityDay(offset = 0, from = Date.now()): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: FACILITY_TIME_ZONE,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date(Date.now() + offset * 86_400_000));
+  }).format(new Date(from + offset * 86_400_000));
 }
 
 /**

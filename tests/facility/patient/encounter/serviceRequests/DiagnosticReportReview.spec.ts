@@ -821,12 +821,35 @@ test.describe("Diagnostic report review", () => {
       );
     }
     await page.setViewportSize({ width: 390, height: 844 });
+    // Wait for the controls to settle back into one row: a menu follows its
+    // trigger, so an item clicked while the toolbar still moves is missed.
+    await expect
+      .poll(() =>
+        toolbar.evaluate((element) => {
+          const centers = Array.from(element.querySelectorAll("button"))
+            .filter((control) => control.checkVisibility())
+            .map((control) => {
+              const rect = control.getBoundingClientRect();
+              return rect.top + rect.height / 2;
+            });
+          return Math.max(...centers) - Math.min(...centers);
+        }),
+      )
+      .toBeLessThanOrEqual(1);
 
     await conclusion.press("ControlOrMeta+a");
     await expect(
       toolbar.getByRole("button", { name: "Undo", exact: true }),
     ).toBeEnabled();
     await formatting.click();
+    // Let the menu finish opening (it zooms in) before choosing from it.
+    const menu = page.getByRole("menu");
+    await expect(menu).toHaveAttribute("data-open");
+    await menu.evaluate((element) =>
+      Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      ),
+    );
     await page
       .getByRole("menuitemcheckbox", { name: "Highlight", exact: true })
       .click();

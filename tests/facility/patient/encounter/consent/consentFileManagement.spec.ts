@@ -259,6 +259,48 @@ test.describe("Consent file management", () => {
     });
   });
 
+  test("while a consent saves, files can't be added, and the next consent starts empty", async ({
+    page,
+  }) => {
+    const sheet = page.getByRole("dialog", { name: "Add Consent" });
+    const selectFiles = sheet.getByRole("button", { name: "Select Files" });
+    // Hold the save, so the form can be checked while it runs.
+    let releaseSave!: () => void;
+    const saveHeld = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    await page.route(
+      `**/api/v1/patient/${encounter.patientId}/consent/`,
+      async (route) => {
+        if (route.request().method() === "POST") await saveHeld;
+        await route.continue();
+      },
+    );
+
+    try {
+      await test.step("Save a consent: Select Files is disabled while it saves", async () => {
+        await page.getByRole("button", { name: "Add Consent" }).click();
+        await expect(selectFiles).toBeEnabled();
+        await sheet.getByRole("button", { name: "Save", exact: true }).click();
+        await expect(selectFiles).toBeDisabled();
+      });
+
+      await test.step("Once saved, the next consent starts empty with Select Files enabled", async () => {
+        releaseSave();
+        await expectToast(page, "Consent created successfully");
+        await expect(sheet).toBeHidden();
+        await page.getByRole("button", { name: "Add Consent" }).click();
+        await expect(selectFiles).toBeEnabled();
+        await expect(
+          sheet.getByPlaceholder("File Name", { exact: true }),
+        ).toHaveCount(0);
+      });
+    } finally {
+      releaseSave();
+      await page.unrouteAll({ behavior: "wait" });
+    }
+  });
+
   test("a file removed before saving is not attached", async ({ page }) => {
     const sheet = page.getByRole("dialog", { name: "Add Consent" });
     const kept = uniqueName("kept");

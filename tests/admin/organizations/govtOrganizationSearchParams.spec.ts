@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "tests/test";
 
+import { governmentOrganizationIdByName } from "tests/helper/governmentOrganization";
 import {
   queryParam,
   recordApiQueries,
@@ -20,22 +21,13 @@ const searchBox = (page: Page) =>
 test.describe("Government organization search params", () => {
   const listPath = "/admin/organizations/govt";
 
-  async function firstOrganizationId(page: Page) {
-    const list = waitForApiList(
-      page,
-      "/organization/",
-      (params) => params.get("org_type") === "govt" && params.has("offset"),
-    );
-    await page.goto(listPath);
-    const { results } = (await (await list).json()) as {
-      results: { id: string }[];
-    };
-    expect(results.length).toBeGreaterThan(0);
-    return results[0].id;
-  }
+  // Kerala, the fixture state. Other specs add and delete organizations at
+  // the top level while this runs, so the first one listed may be gone by
+  // the time its page opens.
+  const stateOrganizationId = () => governmentOrganizationIdByName("Kerala");
 
   test("writes the search to the URL and the API request", async ({ page }) => {
-    const organizationId = await firstOrganizationId(page);
+    const organizationId = await stateOrganizationId();
     const searchText = faker.string.alpha({ length: 8, casing: "lower" });
     await page.goto(`${listPath}/${organizationId}`);
     await expect(searchBox(page)).toBeVisible();
@@ -55,7 +47,7 @@ test.describe("Government organization search params", () => {
   test("restores the search of an organization from a bookmarked URL", async ({
     page,
   }) => {
-    const organizationId = await firstOrganizationId(page);
+    const organizationId = await stateOrganizationId();
 
     const searchText = faker.string.alpha({ length: 8, casing: "lower" });
     const api = recordApiQueries(page);

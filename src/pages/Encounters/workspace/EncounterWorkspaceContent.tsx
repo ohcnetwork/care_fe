@@ -32,7 +32,8 @@ export function EncounterWorkspaceContent({
 }: EncounterWorkspaceContentProps) {
   const { t } = useTranslation();
   const initializedEncounter = useRef<string | undefined>(undefined);
-  const { selectedEncounter, isSelectedEncounterLoading } = useEncounter();
+  const { selectedEncounter, isSelectedEncounterLoading, isPatientLoading } =
+    useEncounter();
   const { defaults, list, workspace } = useEncounterWorkspaces(
     selectedEncounter?.encounter_class,
   );
@@ -106,8 +107,13 @@ export function EncounterWorkspaceContent({
     tabs[currentTab]?.visible !== false && Object.hasOwn(tabs, currentTab)
       ? currentTab
       : (firstVisibleTab ?? "updates");
+  // Which tabs show depends on the patient's permissions as well as the
+  // encounter's, so wait for both before redirecting away from the tab.
   const isLoadingSelection =
-    defaults.isLoading || list.isLoading || isSelectedEncounterLoading;
+    defaults.isLoading ||
+    list.isLoading ||
+    isSelectedEncounterLoading ||
+    isPatientLoading;
 
   const navigateToTab = (
     tab: string,

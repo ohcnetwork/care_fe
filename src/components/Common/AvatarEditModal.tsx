@@ -488,12 +488,6 @@ export default function AvatarEditModal({
                   setCrop({ x: 0, y: 0 });
                   setZoom(1);
                 }}
-                onResetCapture={() => {
-                  if (showCameraPreview) {
-                    setSelectedFile(undefined);
-                  }
-                  setShowCameraPreview(false);
-                }}
                 setPreview={(isPreview) => {
                   setShowCameraPreview(isPreview);
                 }}

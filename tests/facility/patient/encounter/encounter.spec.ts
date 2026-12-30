@@ -55,10 +55,19 @@ test.describe("Create an Encounter", () => {
   test.beforeEach(async ({ page }) => {
     const facilityId = getFacilityId();
 
-    // Select random values for this test run
-    randomEncounterClass = faker.helpers.arrayElement(ENCOUNTER_CLASSES);
-    randomEncounterStatus = faker.helpers.arrayElement(encounterStatuses);
-    randomEncounterPriority = faker.helpers.arrayElement(encounterPriorities);
+    // Select random values for this test run. Not Virtual, On Hold and Use
+    // as directed together: while actionConfigurationEncounterRuns.spec.ts
+    // runs, an action configuration tags every new encounter that is all
+    // three (its conditions can't name a patient).
+    do {
+      randomEncounterClass = faker.helpers.arrayElement(ENCOUNTER_CLASSES);
+      randomEncounterStatus = faker.helpers.arrayElement(encounterStatuses);
+      randomEncounterPriority = faker.helpers.arrayElement(encounterPriorities);
+    } while (
+      randomEncounterClass === "Virtual" &&
+      randomEncounterStatus === "On Hold" &&
+      randomEncounterPriority === "Use as directed"
+    );
 
     // A patient of its own, listed through an encounter in progress. The
     // newest rows of the unfiltered list belong to specs running in
