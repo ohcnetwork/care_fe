@@ -32,9 +32,9 @@ export const useMediaStream = ({
     }
   }, []);
 
+  // Listening for "devicechange" makes Chromium start its audio and video
+  // capture services, so only listen while a stream is active.
   useEffect(() => {
-    navigator.mediaDevices.addEventListener("devicechange", updateDevices);
-
     return () => {
       navigator.mediaDevices.removeEventListener("devicechange", updateDevices);
     };
@@ -55,6 +55,7 @@ export const useMediaStream = ({
       setDevices(await getCameraDevices());
       setcameraPermission("accepted");
       streamRef.current = mediaStream;
+      navigator.mediaDevices.addEventListener("devicechange", updateDevices);
 
       return mediaStream;
     } catch (err) {
@@ -63,6 +64,7 @@ export const useMediaStream = ({
   }, [constraints, onError]);
 
   const stopStream = useCallback(() => {
+    navigator.mediaDevices.removeEventListener("devicechange", updateDevices);
     if (!streamRef.current) return;
 
     try {
