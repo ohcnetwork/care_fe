@@ -95,6 +95,7 @@ export function ForgotPasswordPhone({
   const { mutate: confirmReset, isPending: confirmPending } = useMutation({
     mutationFn: mutate(otpApi.confirmPasswordResetOtp, { silent: true }),
     onSuccess: () => {
+      localStorage.removeItem(LocalStorageKeys.sessionId);
       localStorage.removeItem(LocalStorageKeys.accessToken);
       localStorage.removeItem(LocalStorageKeys.refreshToken);
       toast.success(t("password_reset_success"));
