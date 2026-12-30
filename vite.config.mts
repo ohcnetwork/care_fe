@@ -1,4 +1,5 @@
 import fs from "fs";
+import { createHash } from "node:crypto";
 import {
   type Plugin,
   type UserConfig,
@@ -421,7 +422,7 @@ const federationShared = [
   "decimal.js",
 ];
 
-export default defineConfig(async ({ mode }): Promise<UserConfig> => {
+export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
   const env = loadEnv(mode, process.cwd(), "");
 
   await validateEnv(env);
@@ -441,6 +442,21 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   return {
     envPrefix: "REACT_",
     define: {
+      __CORE_LOCALE_VERSIONS__: JSON.stringify(
+        command === "build"
+          ? Object.fromEntries(
+              fs
+                .globSync("public/locale/*.json")
+                .map((file) => [
+                  path.basename(file, ".json"),
+                  createHash("sha256")
+                    .update(fs.readFileSync(file))
+                    .digest("hex")
+                    .slice(0, 16),
+                ]),
+            )
+          : {},
+      ),
       __CUSTOM_DESCRIPTION_HTML__: getDescriptionHtml(
         env.REACT_CUSTOM_DESCRIPTION || "",
       ),

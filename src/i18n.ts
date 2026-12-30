@@ -44,8 +44,11 @@ const namespaceToUrl = (namespace: string) => {
   return undefined;
 };
 
-const fetchJson = (url: string): Promise<Record<string, unknown>> =>
-  fetch(url, { cache: "no-store" }).then((response) => {
+const fetchJson = (
+  url: string,
+  cache: RequestCache = "no-store",
+): Promise<Record<string, unknown>> =>
+  fetch(url, { cache }).then((response) => {
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }
@@ -109,7 +112,13 @@ export async function initI18n() {
         }
 
         const localUrl = `/locale/${language}.json`;
-        fetchJson(localUrl)
+        // Only built-in files have content versions. Keep development edits,
+        // remote overrides and plugin translations fresh on every visit.
+        const version = __CORE_LOCALE_VERSIONS__[language];
+        fetchJson(
+          version ? `${localUrl}?v=${version}` : localUrl,
+          version ? "default" : "no-store",
+        )
           .then((resources) => {
             callback(null, resources);
             if (!careConfig.i18nUrl) return;
