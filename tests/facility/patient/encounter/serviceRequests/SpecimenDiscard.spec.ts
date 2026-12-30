@@ -192,3 +192,27 @@ test("a failed discard shows the server's reason once and keeps the specimen", a
   await expect(page.locator("li[data-sonner-toast]")).toHaveCount(1);
   await expect(specimens.getByText("1 of 1 collected")).toBeVisible();
 });
+
+test("the discard message names a specimen without an accession ID by its record ID", async ({
+  page,
+}) => {
+  const facilityId = getFacilityId();
+  const { encounterId } = await createQuestionnaireEncounter(facilityId);
+  const order = await orderLabTest(
+    facilityId,
+    encounterId,
+    LAB_TESTS.lipidPanel,
+  );
+  const { id } = await collectSpecimenViaApi(order, "");
+  const specimens = specimensSection(page);
+  const confirm = page.getByRole("alertdialog", { name: "Are you sure?" });
+
+  await openServiceRequest(page, order);
+  await specimens.getByRole("button", { name: "Actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Discard", exact: true }).click();
+  await confirm.getByRole("radio", { name: "Unsatisfactory" }).check();
+  const discarded = expectToast(page, `Specimen ${id} marked as discarded.`);
+  await confirm.getByRole("button", { name: "Discard", exact: true }).click();
+  await discarded;
+  await expect(specimens.getByText("0 of 1 collected")).toBeVisible();
+});

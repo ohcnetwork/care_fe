@@ -67,7 +67,6 @@ export function useSpecimenWorkflowActions({
 
   // --- Handlers (acting on the collected specimen) ---
   const handleAddProcessing = (newStep: ProcessingSpec) => {
-    if (!currentUserId) return;
     const stepWithPerformer: ProcessingSpec = {
       ...newStep,
       performer: currentUserId,
@@ -84,7 +83,6 @@ export function useSpecimenWorkflowActions({
     index: number,
     updatedStepData: ProcessingSpec,
   ) => {
-    if (!currentUserId) return;
     const updatedProcessing = [...(collectedSpecimen.processing ?? [])];
     if (updatedProcessing[index]) {
       updatedProcessing[index] = {
