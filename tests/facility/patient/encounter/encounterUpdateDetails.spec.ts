@@ -309,7 +309,7 @@ async function expectReadOnly(
     await expect(encounterAction(actions, "Location History")).toBeVisible();
     for (const name of [
       "Update Encounter Details",
-      "Mark as Completed",
+      "Complete Encounter",
       "Assign Location",
       "Restart Encounter",
     ]) {

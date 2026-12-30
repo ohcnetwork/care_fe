@@ -24,12 +24,9 @@ import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-// Complete an encounter (flows/clinical/encounter/complete-encounter): with a
-// confirmation from Encounter Actions or the details bar, or at once from the
+// Complete an encounter (flows/clinical/encounter/complete-encounter): at once,
+// without a confirmation, from Encounter Actions, the details bar or the
 // appointment bar. A completed encounter is closed and read-only.
-
-const confirmDialog = (page: Page) =>
-  page.getByRole("alertdialog", { name: "Mark as Complete" });
 
 /** A completed encounter has no write controls on its page. */
 async function expectCompletedAndReadOnly(page: Page) {
@@ -49,42 +46,17 @@ async function expectCompletedAndReadOnly(page: Page) {
 }
 
 test.describe("Complete an encounter", () => {
-  test("Encounter Actions completes the encounter after a confirmation", async ({
+  test("Encounter Actions completes the encounter at once", async ({
     page,
   }) => {
     const encounter = await createLifecycleEncounter();
     await openEncounter(page, encounter);
 
-    await test.step("Cancel keeps the encounter open", async () => {
+    await test.step("Complete Encounter closes the encounter", async () => {
       const actions = await openEncounterActions(page);
-      await encounterAction(actions, "Mark as Completed").click();
-      await expect(confirmDialog(page)).toContainText(
-        "Are you sure you would like to mark this encounter as complete?",
-      );
-      // Only m c (and the bars) also close the appointment and token.
-      await expect(
-        confirmDialog(page).getByText(
-          "This action will close Appointment, Token and Encounter",
-        ),
-      ).toHaveCount(0);
-      await confirmDialog(page).getByRole("button", { name: "Cancel" }).click();
-      await expect(confirmDialog(page)).toBeHidden();
-      await expect(statusBadge(page)).toHaveAccessibleName(
-        "Status History: In Progress",
-      );
-      await expect(editEncounterLink(page)).toBeVisible();
-      expect((await getEncounter(encounter.encounterId)).status).toBe(
-        "in_progress",
-      );
-    });
-
-    await test.step("Mark as Complete closes the encounter", async () => {
-      const actions = await openEncounterActions(page);
-      await encounterAction(actions, "Mark as Completed").click();
-      await confirmDialog(page)
-        .getByRole("button", { name: /^Mark as Complete/ })
-        .click();
+      await encounterAction(actions, "Complete Encounter").click();
       await expectToast(page, "Encounter Completed");
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
       await expectCompletedAndReadOnly(page);
     });
 
@@ -93,7 +65,7 @@ test.describe("Complete an encounter", () => {
       await expect(encounterAction(actions, "Restart Encounter")).toBeVisible();
       for (const name of [
         "Update Encounter Details",
-        "Mark as Completed",
+        "Complete Encounter",
         "Assign Location",
         "Manage Care Team",
       ]) {
@@ -140,13 +112,8 @@ test.describe("Complete an encounter", () => {
       await encounterRegion(page)
         .getByRole("button", { name: "Complete", exact: true })
         .click();
-      await expect(confirmDialog(page)).toContainText(
-        "Are you sure you would like to mark this encounter as complete?",
-      );
-      await confirmDialog(page)
-        .getByRole("button", { name: /^Mark as Complete/ })
-        .click();
       await expectToast(page, "Encounter Completed");
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
       await expectCompletedAndReadOnly(page);
     });
 
@@ -193,8 +160,8 @@ test.describe("Complete an encounter", () => {
       await barActions
         .getByRole("button", { name: "Complete", exact: true })
         .click();
-      await expect(confirmDialog(page)).toHaveCount(0);
       await expectToast(page, "Encounter Completed");
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
       await expectToast(page, "Appointment closed successfully");
       await expectCompletedAndReadOnly(page);
       await expect(
@@ -211,26 +178,20 @@ test.describe("Complete an encounter", () => {
     });
   });
 
-  test("staff is offered Mark as Completed, but the encounter stays open", async ({
+  test("staff is offered Complete Encounter, but the encounter stays open", async ({
     browser,
   }) => {
     const encounter = await createLifecycleEncounter();
     const { context, page } = await newStaffPage(browser);
     try {
-      await test.step("Staff opens Mark as Completed from Encounter Actions", async () => {
+      await test.step("Completing from Encounter Actions is refused", async () => {
         await openEncounter(page, encounter);
         const actions = await openEncounterActions(page);
-        await encounterAction(actions, "Mark as Completed").click();
-      });
-
-      await test.step("The completion is refused", async () => {
         const update = page.waitForResponse(
           (response) =>
             new URL(response.url()).pathname === "/api/v1/batch_requests/",
         );
-        await confirmDialog(page)
-          .getByRole("button", { name: /^Mark as Complete/ })
-          .click();
+        await encounterAction(actions, "Complete Encounter").click();
         expect((await update).status()).toBe(400);
         await expectToast(
           page,

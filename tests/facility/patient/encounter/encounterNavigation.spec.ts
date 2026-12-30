@@ -934,7 +934,7 @@ test.describe("Encounter History", () => {
       await expect(
         actions.getByRole("option", { name: /^Location History/ }),
       ).toBeVisible();
-      for (const name of ["Update Encounter Details", "Mark as Completed"]) {
+      for (const name of ["Update Encounter Details", "Complete Encounter"]) {
         await expect(
           actions.getByRole("option", { name: new RegExp(`^${name}`) }),
         ).toHaveCount(0);

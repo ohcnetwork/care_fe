@@ -19,6 +19,7 @@ import {
   ENCOUNTER_PRIORITY_COLORS,
   EncounterRead,
 } from "@/types/emr/encounter/encounter";
+import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 
 interface Props {
   encounter?: EncounterRead;
@@ -188,7 +189,6 @@ export default function EncounterDetailsHeader({
                   className="h-8 shrink-0 rounded-lg border-gray-300 bg-white px-3 text-gray-950 shadow-none hover:bg-gray-50"
                   href={editUrl}
                   aria-label={t("edit_encounter")}
-                  data-shortcut-id="update-encounter"
                 >
                   <SquarePen
                     aria-hidden="true"
@@ -196,6 +196,10 @@ export default function EncounterDetailsHeader({
                     strokeWidth={1.75}
                   />
                   {t("edit")}
+                  <ShortcutBadge
+                    actionId="update-encounter"
+                    alwaysShow={false}
+                  />
                 </ButtonHrefLink>
               )}
               {actions}

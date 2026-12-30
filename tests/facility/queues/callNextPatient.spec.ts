@@ -1168,7 +1168,7 @@ test.describe("Serve next patient from the encounter", () => {
       await facilityLoaded;
       const item = await openMenuItem(page, bar);
       await expect(
-        page.getByRole("menuitem", { name: /Mark as Complete/ }),
+        page.getByRole("menuitem", { name: /Mark all as complete/ }),
       ).toBeVisible();
       await expect(item).toHaveCount(0);
     });

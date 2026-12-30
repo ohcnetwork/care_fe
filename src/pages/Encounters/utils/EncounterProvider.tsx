@@ -14,8 +14,7 @@ import { usePermissions } from "@/context/PermissionContext";
 import { navigate } from "@/lib/router/navigate";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { encounterShowSearch } from "@/lib/router/search/encounter";
-import { MarkEncounterAsCompletedDialog } from "@/pages/Encounters/MarkEncounterAsCompletedDialog";
-import { encounterRequiresDischarge } from "@/pages/Encounters/utils/useEncounterProgressController";
+import { useEncounterProgressController } from "@/pages/Encounters/utils/useEncounterProgressController";
 import {
   completedEncounterStatus,
   EncounterRead,
@@ -67,8 +66,6 @@ type EncounterContextType = {
 };
 
 enum EncounterAction {
-  MarkAsCompleted,
-  ConfirmMarkAsCompleted,
   AssignLocation,
   LocationHistory,
   ManageCareTeam,
@@ -190,7 +187,8 @@ export function EncounterProvider({
   const [activeAction, setActiveAction] = useState<EncounterAction | null>(
     null,
   );
-  const [completeEverything, setCompleteEverything] = useState(false);
+  const { completeEncounter, completeEverything } =
+    useEncounterProgressController();
 
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -253,21 +251,11 @@ export function EncounterProvider({
               toast.error(t("encounter_not_found"));
               return;
             }
-            if (encounterRequiresDischarge(selectedEncounter)) {
-              navigate({
-                to: "/facility/$facilityId/patient/$patientId/encounter/$encounterId/questionnaire/$questionnaireId",
-                params: {
-                  facilityId: selectedEncounter.facility.id,
-                  patientId: selectedEncounter.patient.id,
-                  encounterId: selectedEncounter.id,
-                  questionnaireId: "encounter",
-                },
-                search: { toDischarge: "true" },
-              });
-              return;
+            if (completeEverythingToMark) {
+              completeEverything(selectedEncounter);
+            } else {
+              completeEncounter(selectedEncounter);
             }
-            setCompleteEverything(completeEverythingToMark);
-            setActiveAction(EncounterAction.MarkAsCompleted);
           },
           assignLocation: () => {
             setActiveAction(EncounterAction.AssignLocation);
@@ -297,15 +285,6 @@ export function EncounterProvider({
 
       {selectedEncounter && (
         <>
-          <MarkEncounterAsCompletedDialog
-            open={activeAction === EncounterAction.MarkAsCompleted}
-            onOpenChange={(open) => {
-              setActiveAction(open ? EncounterAction.MarkAsCompleted : null);
-              if (!open) setCompleteEverything(false);
-            }}
-            encounter={selectedEncounter}
-            completeEverythingToMark={completeEverything}
-          />
           <LocationSheet
             readOnly={!canWriteSelectedEncounter}
             open={
