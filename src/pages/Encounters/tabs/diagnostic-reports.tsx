@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,9 +8,10 @@ import {
   Printer,
   Table2,
 } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import Autocomplete from "@/components/ui/autocomplete";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,31 +27,30 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
+import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
-import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { useScopedQueryParams } from "@/hooks/useScopedQueryParams";
 import { navigate } from "@/lib/router/navigate";
 import { diagnosticReportListSearch } from "@/lib/router/search/encounter";
 import { cn } from "@/lib/utils";
 import { DiagnosticReportDetailCard } from "@/pages/Encounters/DiagnosticReportDetailCard";
 import { DiagnosticReportTrendTable } from "@/pages/Encounters/DiagnosticReportTrendTable";
+import { useDiagnosticReportList } from "@/pages/Encounters/useDiagnosticReportList";
 import {
   DiagnosticReportTest,
-  isReportOfTest,
   parseTestToken,
   testLabel,
-  testQueryParams,
   testToken,
   useDiagnosticReportTests,
 } from "@/pages/Encounters/useDiagnosticReportTests";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { buildEncounterUrl } from "@/pages/Encounters/utils/utils";
+import activityDefinitionApi from "@/types/emr/activityDefinition/activityDefinitionApi";
 import {
   DIAGNOSTIC_REPORT_STATUS_COLORS,
   DiagnosticReportRead,
 } from "@/types/emr/diagnosticReport/diagnosticReport";
-import diagnosticReportApi from "@/types/emr/diagnosticReport/diagnosticReportApi";
 import query from "@/Utils/request/query";
 import { formatDateTime, relativeTime } from "@/Utils/utils";
 
@@ -87,8 +88,18 @@ function LeftCard({ report, isActive, onClick, dateFirst }: LeftCardProps) {
       <div className="flex w-full items-center justify-between">
         <div className="flex-1 min-w-0">
           <div className="font-medium pb-1 truncate">
-            {dateFirst ? formatDateTime(report.created_date) : title}
+            {dateFirst
+              ? formatDateTime(report.created_date, "D MMM YYYY, h:mm A")
+              : title}
           </div>
+          {/* An order for several reports gives them all its title */}
+          {!dateFirst &&
+            report.code?.display &&
+            report.code.display !== title && (
+              <div className="text-xs text-muted-foreground truncate">
+                {report.code.display}
+              </div>
+            )}
           <div className="text-xs text-muted-foreground truncate">
             {dateFirst ? title : formatDateTime(report.created_date)}
           </div>
@@ -135,7 +146,7 @@ function TestCard({ test, isActive, onClick }: TestCardProps) {
       <div className="flex w-full items-center justify-between gap-2">
         <div className="flex-1 min-w-0">
           <div className="font-medium pb-1 [overflow-wrap:anywhere]">
-            {testLabel(test.code)}
+            {testLabel(test) ?? t("diagnostic_report", { count: 1 })}
           </div>
           {latest && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -147,7 +158,10 @@ function TestCard({ test, isActive, onClick }: TestCardProps) {
               </Badge>
               <time
                 dateTime={latest.created_date}
-                title={formatDateTime(latest.created_date)}
+                title={formatDateTime(
+                  latest.created_date,
+                  "D MMM YYYY, h:mm A",
+                )}
               >
                 {t("diagnostic_report_latest_on", {
                   date: relativeTime(latest.created_date),
@@ -170,21 +184,69 @@ function TestCard({ test, isActive, onClick }: TestCardProps) {
   );
 }
 
+interface ActivityDefinitionFilterProps {
+  facilityId: string;
+  value?: string;
+  onChange: (title: string | undefined) => void;
+}
+
+function ActivityDefinitionFilter({
+  facilityId,
+  value,
+  onChange,
+}: ActivityDefinitionFilterProps) {
+  const { t } = useTranslation();
+  const [searchQuery, setSearchQuery] = useState("");
+  const { data, isLoading } = useQuery({
+    queryKey: ["activityDefinitions", facilityId, searchQuery],
+    queryFn: query.debounced(activityDefinitionApi.listActivityDefinition, {
+      pathParams: { facilityId },
+      queryParams: { title: searchQuery || undefined, limit: 50 },
+    }),
+  });
+
+  return (
+    <div className="relative w-full pb-2">
+      <Autocomplete
+        value={value || ""}
+        onChange={(title) => onChange(title || undefined)}
+        onSearch={setSearchQuery}
+        options={(data?.results ?? []).map(({ title }) => ({
+          label: title,
+          value: title,
+        }))}
+        isLoading={isLoading}
+        placeholder={t("all")}
+        inputPlaceholder={t("search")}
+        noOptionsMessage={t("no_results_found")}
+      />
+    </div>
+  );
+}
+
 interface TestsPanelProps {
   tests: DiagnosticReportTest[];
   isLoading: boolean;
+  /** Older reports without a test code may exist that `tests` leaves out. */
+  mayMissUncoded: boolean;
   selectedReportId?: string;
   onTestClick: (test: DiagnosticReportTest) => void;
   onShowAll: () => void;
+  filter?: ActivityDefinitionFilterProps;
 }
 
-/** One entry per test, so a test that is repeated does not lengthen the list. */
+/**
+ * One entry per test, so a test that is repeated does not lengthen the list.
+ * A test that ran once is its report, which opens beside the list.
+ */
 function TestsPanel({
   tests,
   isLoading,
+  mayMissUncoded,
   selectedReportId,
   onTestClick,
   onShowAll,
+  filter,
 }: TestsPanelProps) {
   const { t } = useTranslation();
 
@@ -192,6 +254,7 @@ function TestsPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
+      {filter && <ActivityDefinitionFilter {...filter} />}
       <Button
         type="button"
         variant="ghost"
@@ -216,14 +279,27 @@ function TestsPanel({
       >
         {tests.map((test) => (
           <li key={test.key} className="flex">
-            <TestCard
-              test={test}
-              isActive={!!test.latest && test.latest.id === selectedReportId}
-              onClick={() => onTestClick(test)}
-            />
+            {test.count === 1 && test.latest ? (
+              <LeftCard
+                report={test.latest}
+                isActive={test.latest.id === selectedReportId}
+                onClick={() => onTestClick(test)}
+              />
+            ) : (
+              <TestCard
+                test={test}
+                isActive={!!test.latest && test.latest.id === selectedReportId}
+                onClick={() => onTestClick(test)}
+              />
+            )}
           </li>
         ))}
       </ul>
+      {mayMissUncoded && (
+        <p className="px-1 text-xs text-muted-foreground">
+          {t("diagnostic_report_older_uncoded_hint")}
+        </p>
+      )}
     </div>
   );
 }
@@ -252,6 +328,7 @@ interface ReportsPanelProps {
   heading?: { title: string; onBack: () => void };
   /** Leads one test's list, for its results side by side. */
   overview?: { isActive: boolean; onClick: () => void };
+  filter?: ActivityDefinitionFilterProps;
   dateFirst?: boolean;
 }
 
@@ -266,6 +343,7 @@ function ReportsPanel({
   selection,
   heading,
   overview,
+  filter,
   dateFirst,
 }: ReportsPanelProps) {
   const { t } = useTranslation();
@@ -294,6 +372,8 @@ function ReportsPanel({
           </h3>
         </div>
       )}
+
+      {filter && <ActivityDefinitionFilter {...filter} />}
 
       {overview && (
         <Button
@@ -428,7 +508,7 @@ export const DiagnosticReportsTab = ({
     diagnosticReportListSearch,
   );
 
-  const { reportId, test } = qParams;
+  const { reportId, test, activityDefinition } = qParams;
   const testCode =
     test && test !== ALL_REPORTS ? parseTestToken(test) : undefined;
 
@@ -440,110 +520,85 @@ export const DiagnosticReportsTab = ({
   const { tests } = testsQuery;
   // A patient whose reports carry no test codes has nothing to group by, and
   // a server without the codes endpoint fails it: list the reports instead.
-  const showTests =
-    !test && !testsQuery.isError && (testsQuery.isLoading || tests.length > 0);
   const canGroup =
-    !testsQuery.isError && (testsQuery.isLoading || tests.length > 0);
+    !testsQuery.isError && (testsQuery.isLoading || testsQuery.hasCodes);
+  const showTests = !test && !activityDefinition && canGroup;
 
+  const filterKey = `${test ?? ""}|${activityDefinition ?? ""}`;
   const [ticks, setTicks] = useState({
-    filter: test,
+    filter: filterKey,
     ids: new Set<string>(),
   });
   // Reset on any filter change, including Back
-  if (ticks.filter !== test) {
-    setTicks({ filter: test, ids: new Set() });
+  if (ticks.filter !== filterKey) {
+    setTicks({ filter: filterKey, ids: new Set() });
   }
-  const printIds = ticks.filter === test ? ticks.ids : new Set<string>();
-  const setPrintIds = (ids: Set<string>) => setTicks({ filter: test, ids });
+  const printIds = ticks.filter === filterKey ? ticks.ids : new Set<string>();
+  const setPrintIds = (ids: Set<string>) =>
+    setTicks({ filter: filterKey, ids });
   const [isSelectingAll, setIsSelectingAll] = useState(false);
 
-  const {
-    data: reportsData,
-    hasNextPage,
-    isFetchingNextPage,
-    isLoading: isLoadingReports,
-    fetchNextPage,
-    ref,
-  } = useInfiniteList({
-    queryKey: [
-      "infinite-diagnosticReports",
-      patientId,
-      encounterId,
-      testCode ? testToken(testCode) : null,
-    ],
-    ...query.infinite(diagnosticReportApi.listDiagnosticReports, {
-      pathParams: { patient_external_id: patientId },
-      queryParams: {
-        encounter: encounterId,
-        ordering: "-created_date",
-        ...testQueryParams(testCode),
-      },
-      pageSize: 14,
-    }),
+  const list = useDiagnosticReportList({
+    patientId,
+    encounterId,
+    code: testCode,
+    requestTitle: testCode ? undefined : activityDefinition,
+    pageSize: 14,
     enabled: !showTests,
   });
-
-  const listReports = (data = reportsData) => {
-    // Offset pages repeat a report added mid-scroll
-    const unique = new Map(
-      (data?.results ?? []).map((report) => [report.id, report]),
-    );
-    // The server may predate the code filter and send every report
-    return [...unique.values()].filter(
-      (report) => !testCode || isReportOfTest(report, testCode),
-    );
-  };
-
-  const reports = listReports();
-  // Without the code filter, the first pages may hold none of the test's
-  // reports, and with nothing listed there is no end of the list to scroll to.
-  const needsMore = !!testCode && reports.length === 0 && !!hasNextPage;
-  useEffect(() => {
-    if (needsMore && !isFetchingNextPage) fetchNextPage();
-  }, [needsMore, isFetchingNextPage, fetchNextPage]);
-  const isLoadingList = isLoadingReports || needsMore;
-  const isLoading = showTests ? testsQuery.isLoading : isLoadingList;
+  const { reports } = list;
+  const isLoading = showTests ? testsQuery.isLoading : list.isLoading;
 
   const shownReports = showTests
     ? tests.flatMap(({ latest }) => (latest ? [latest] : []))
     : reports;
   // A repeated test opens on its results side by side
-  const showTrend = !!testCode && !reportId && reports.length > 1;
+  const isRepeated = !!testCode && (reports.length > 1 || list.isFilling);
+  const showTrend = isRepeated && !reportId;
   const selectedReport = showTrend
     ? undefined
-    : shownReports.find((r) => r.id === reportId) || shownReports[0];
+    : // A link may name an earlier report of a repeated test
+      (showTests ? testsQuery.recentReports : reports).find(
+        ({ id }) => id === reportId,
+      ) || shownReports[0];
 
   const selectedTest = testCode
     ? tests.find(({ key }) => key === testToken(testCode))
     : undefined;
   const heading =
-    test && (canGroup || testCode)
+    !showTests && (canGroup || testCode)
       ? {
           title: testCode
-            ? testLabel(
-                selectedTest?.code ??
-                  reports[0]?.code ?? { code: testCode.code },
-              )
+            ? testLabel({
+                code: selectedTest?.code ?? reports[0]?.code ?? testCode,
+              })!
             : t("all_diagnostic_reports"),
           onBack: () => {
-            const { test: _test, reportId: _reportId, ...rest } = qParams;
+            const {
+              test: _test,
+              activityDefinition: _activityDefinition,
+              reportId: _reportId,
+              ...rest
+            } = qParams;
             setQueryParams(rest);
           },
         }
       : undefined;
 
   const handleSelectAll = async (checked: boolean) => {
-    let data = reportsData;
-    if (checked && hasNextPage) {
+    let { data } = list;
+    if (checked && list.hasNextPage) {
       setIsSelectingAll(true);
-      let result = await fetchNextPage();
+      let result = await list.fetchNextPage();
       while (result.hasNextPage && !result.isError) {
-        result = await fetchNextPage();
+        result = await list.fetchNextPage();
       }
       setIsSelectingAll(false);
       data = result.data;
     }
-    setPrintIds(new Set(checked ? listReports(data).map(({ id }) => id) : []));
+    setPrintIds(
+      new Set(checked ? list.listReports(data).map(({ id }) => id) : []),
+    );
   };
 
   const handlePrint = () => {
@@ -578,12 +633,12 @@ export const DiagnosticReportsTab = ({
 
   const handleTestClick = (selected: DiagnosticReportTest) => {
     const { reportId: _reportId, ...rest } = qParams;
-    // Without a report, a repeated test shows its results side by side
     setQueryParams(
       selected.count === 1
-        ? { ...rest, test: selected.key, reportId: selected.latest?.id }
+        ? { ...rest, reportId: selected.latest?.id }
         : { ...rest, test: selected.key },
     );
+    if (isMobile) setIsDrawerOpen(false);
   };
 
   const handleShowTrend = () => {
@@ -600,6 +655,17 @@ export const DiagnosticReportsTab = ({
     });
   };
 
+  const handleActivityDefinitionChange = (title: string | undefined) => {
+    const { activityDefinition: _activityDefinition, ...rest } = qParams;
+    setQueryParams(title ? { ...rest, activityDefinition: title } : rest);
+  };
+
+  if (!showTests && list.isError) {
+    return (
+      <ClinicalListError isFetching={list.isFetching} onRetry={list.retry} />
+    );
+  }
+
   if (!isLoading && shownReports.length === 0 && !(showTests && tests.length)) {
     return (
       <EmptyState
@@ -610,6 +676,13 @@ export const DiagnosticReportsTab = ({
             <Button variant="outline" onClick={heading.onBack}>
               {t("diagnostic_report_back_to_tests")}
             </Button>
+          ) : activityDefinition ? (
+            <Button
+              variant="outline"
+              onClick={() => handleActivityDefinitionChange(undefined)}
+            >
+              {t("remove_filter")}
+            </Button>
           ) : undefined
         }
         className="size-full"
@@ -617,30 +690,42 @@ export const DiagnosticReportsTab = ({
     );
   }
 
+  const filter =
+    facilityId && !testCode
+      ? {
+          facilityId,
+          value: activityDefinition,
+          onChange: handleActivityDefinitionChange,
+        }
+      : undefined;
+
   const leftPanel = showTests ? (
     <TestsPanel
       tests={tests}
       isLoading={testsQuery.isLoading}
+      mayMissUncoded={testsQuery.mayMissUncoded}
       selectedReportId={selectedReport?.id}
       onTestClick={handleTestClick}
       onShowAll={handleShowAll}
+      filter={filter}
     />
   ) : (
     <ReportsPanel
       reports={reports}
-      isLoading={isLoadingList}
-      isFetchingNextPage={isFetchingNextPage}
-      hasNextPage={!!hasNextPage}
+      isLoading={list.isLoading}
+      isFetchingNextPage={list.isFetchingNextPage}
+      hasNextPage={list.hasNextPage}
       selectedReportId={selectedReport?.id}
       onReportClick={handleReportClick}
-      scrollRef={ref}
+      scrollRef={list.ref}
       selection={selection}
       heading={heading}
       overview={
-        testCode && reports.length > 1
+        isRepeated
           ? { isActive: showTrend, onClick: handleShowTrend }
           : undefined
       }
+      filter={filter}
       dateFirst={!!testCode}
     />
   );
@@ -708,15 +793,16 @@ export const DiagnosticReportsTab = ({
                     setQueryParams({ ...qParams, reportId: id })
                   }
                   showObservationHistory={showObservationHistory}
-                  hasMore={!!hasNextPage}
-                  isLoadingMore={isFetchingNextPage}
-                  onLoadMore={() => fetchNextPage()}
+                  hasMore={list.hasNextPage}
+                  isLoadingMore={list.isFetchingNextPage}
+                  isLoadMoreError={list.isLoadMoreError}
+                  onLoadMore={list.loadMore}
                 />
               </section>
             ) : (
               selectedReport && (
                 <>
-                  {testCode && reports.length > 1 && (
+                  {isRepeated && (
                     <Button
                       variant="ghost"
                       size="sm"

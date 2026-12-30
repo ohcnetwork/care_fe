@@ -11,11 +11,15 @@ import query from "@/Utils/request/query";
 /** The code of a test, as the unique codes endpoint returns it. */
 export type TestCode = Pick<Code, "code"> & Partial<Pick<Code, "system">>;
 
-/** One kind of test the patient had, however often it was repeated. */
+/**
+ * One kind of test the patient had, however often it was repeated. Or one
+ * report that has no test code, which nothing says is a repeat of another.
+ */
 export interface DiagnosticReportTest {
-  /** `system|code`, the FHIR token of the test's code. */
+  /** The {@link testToken} of its code, or the id of the report without one. */
   key: string;
-  code: Code;
+  /** Absent for a report without a test code. */
+  code?: Code;
   /** The test's most recent report, once known. */
   latest?: DiagnosticReportRead;
   /** How many reports the test has, when every report was fetched. */
@@ -58,13 +62,24 @@ export function testQueryParams(code?: TestCode) {
     : undefined;
 }
 
-export function testLabel(code: TestCode & { display?: string }) {
-  return code.display || code.code;
+/** The test's name, or undefined for a report without one of its own. */
+export function testLabel({
+  code,
+  latest,
+}: {
+  code?: TestCode & { display?: string };
+  latest?: DiagnosticReportRead;
+}) {
+  return code
+    ? code.display || code.code
+    : latest?.service_request?.title || undefined;
 }
 
 /**
  * Most patients' recent reports cover every test they had, so one page of
- * them usually tells the latest report of each test without a request per test.
+ * them usually tells the latest report of each test without a request per
+ * test. It is also the only source of reports without a test code, which the
+ * unique codes endpoint leaves out.
  */
 const RECENT_REPORTS = 50;
 
@@ -77,7 +92,10 @@ interface UseDiagnosticReportTestsOptions {
 
 /**
  * The tests of a patient (or of one encounter), each with its latest report,
- * most recent first. A test repeated many times is still one entry.
+ * most recent first. A test repeated many times is still one entry. Recent
+ * reports without a test code are entries of their own, so that the newest
+ * result is never missing: only orders whose activity definition lists report
+ * codes give their reports one.
  */
 export function useDiagnosticReportTests({
   patientId,
@@ -109,13 +127,17 @@ export function useDiagnosticReportTests({
       },
       silent: true,
     }),
-    enabled: enabled && !!patientId && !!codes.data?.length,
+    enabled: enabled && !!patientId,
   });
 
   const latestByTest = new Map<string, DiagnosticReportRead>();
   const countByTest = new Map<string, number>();
+  const uncoded: DiagnosticReportTest[] = [];
   for (const report of recent.data?.results ?? []) {
-    if (!report.code) continue;
+    if (!report.code) {
+      uncoded.push({ key: report.id, latest: report, count: 1 });
+      continue;
+    }
     const key = testToken(report.code);
     if (!latestByTest.has(key)) latestByTest.set(key, report);
     countByTest.set(key, (countByTest.get(key) ?? 0) + 1);
@@ -159,28 +181,32 @@ export function useDiagnosticReportTests({
     if (latest) latestByTest.set(testToken(code), latest);
   });
 
-  const tests: DiagnosticReportTest[] = (codes.data ?? [])
-    .map((code) => ({
-      key: testToken(code),
-      code,
-      latest: latestByTest.get(testToken(code)),
-      count: recentIsComplete ? countByTest.get(testToken(code)) : undefined,
-    }))
-    .sort((a, b) => {
-      if (a.latest && b.latest) {
-        return b.latest.created_date.localeCompare(a.latest.created_date);
-      }
-      if (a.latest || b.latest) return a.latest ? -1 : 1;
-      return testLabel(a.code).localeCompare(testLabel(b.code));
-    });
+  const coded: DiagnosticReportTest[] = (codes.data ?? []).map((code) => ({
+    key: testToken(code),
+    code,
+    latest: latestByTest.get(testToken(code)),
+    count: recentIsComplete ? countByTest.get(testToken(code)) : undefined,
+  }));
+  const tests = [...coded, ...uncoded].sort((a, b) => {
+    if (a.latest && b.latest) {
+      return b.latest.created_date.localeCompare(a.latest.created_date);
+    }
+    if (a.latest || b.latest) return a.latest ? -1 : 1;
+    return (testLabel(a) ?? "").localeCompare(testLabel(b) ?? "");
+  });
 
   const isLoading =
     codes.isLoading ||
-    (!!codes.data?.length && recent.isLoading) ||
+    recent.isLoading ||
     older.some((result) => result.isLoading);
 
   return {
     tests,
+    /** Whether any report has a test code, so that grouping means something. */
+    hasCodes: coded.length > 0,
+    /** Older reports without a test code may exist that `tests` leaves out. */
+    mayMissUncoded: !!recent.data && !recentIsComplete,
+    recentReports: recent.data?.results ?? [],
     isLoading,
     isError: codes.isError || recent.isError,
     isFetching: codes.isFetching || recent.isFetching,

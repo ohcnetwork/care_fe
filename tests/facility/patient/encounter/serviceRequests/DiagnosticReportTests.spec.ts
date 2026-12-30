@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker";
-import { expect, Page, test } from "@playwright/test";
 import { getEncounterId } from "tests/support/encounterId";
 import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
+import { expect, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -28,7 +28,7 @@ const HEMOGLOBIN = {
 };
 
 /** A hemoglobin result, flagged when `flag` names its interpretation. */
-function hemoglobin(value: string, flag?: string) {
+function hemoglobin(value: string, flag?: string, title = HEMOGLOBIN.display) {
   return {
     id: faker.string.uuid(),
     status: "final",
@@ -40,7 +40,7 @@ function hemoglobin(value: string, flag?: string) {
       : { display: "Normal", highlight: false },
     reference_range: [{ min: 12, max: 17.5 }],
     component: [],
-    observation_definition: { title: HEMOGLOBIN.display },
+    observation_definition: { title },
   };
 }
 
@@ -95,7 +95,10 @@ type Report = ReturnType<typeof createReport>;
 async function mockReports(
   page: Page,
   reports: Report[],
-  { codeFilter = true } = {},
+  {
+    codeFilter = true,
+    failing = [],
+  }: { codeFilter?: boolean; failing?: Report[] } = {},
 ) {
   const path = `/api/v1/patient/${getPatientId()}/diagnostic_report/`;
   const codes = reports
@@ -134,7 +137,10 @@ async function mockReports(
   for (const report of reports) {
     await page.route(
       (url) => url.pathname === `${path}${report.id}/`,
-      (route) => route.fulfill({ json: report }),
+      (route) =>
+        failing.includes(report)
+          ? route.fulfill({ status: 500, json: {} })
+          : route.fulfill({ json: report }),
     );
   }
   await page.route("**/api/v1/files/?*", (route) =>
@@ -195,10 +201,17 @@ test.describe("Diagnostic reports grouped by test", () => {
     await expect(hemoglobinCells.nth(1)).toHaveText("11.2Low");
     // The preliminary report has no hemoglobin yet
     await expect(hemoglobinCells.nth(2)).toHaveText("–No results");
-    await expect(page.getByText(cbcRuns[0].conclusion)).toHaveCount(0);
+    // Each report's conclusion is read alongside its results
+    await expect(
+      table
+        .getByRole("row")
+        .filter({ has: page.getByRole("rowheader", { name: "Conclusion" }) })
+        .getByRole("cell"),
+    ).toHaveText(cbcRuns.map(({ conclusion }) => conclusion));
 
     // A report's date opens it in full
     await table.getByRole("columnheader").nth(2).getByRole("button").click();
+    await expect(table).toHaveCount(0);
     await expect(page.getByText(cbcRuns[1].conclusion)).toBeVisible();
     await expect
       .poll(() => new URL(page.url()).searchParams.get("reportId"))
@@ -218,7 +231,6 @@ test.describe("Diagnostic reports grouped by test", () => {
 
     await overview.click();
     await expect(table).toBeVisible();
-    await expect(page.getByText(cbcRuns[2].conclusion)).toHaveCount(0);
 
     await page.getByRole("button", { name: "All tests" }).click();
     await expect(testRows).toHaveCount(2);
@@ -256,24 +268,198 @@ test.describe("Diagnostic reports grouped by test", () => {
     ).toHaveCount(3);
   });
 
-  test("opens a test that ran once on its report", async ({ page }) => {
+  test("opens a test that ran once beside the list", async ({ page }) => {
     const lipid = createReport(LIPID, hoursAgo(1));
     const cbc = createReport(CBC, hoursAgo(2));
     await mockReports(page, [lipid, cbc]);
 
     await page.goto(tabUrl());
-    await page
-      .getByRole("list", { name: "2 tests", exact: true })
-      .getByRole("button", { name: new RegExp(CBC.display) })
-      .click();
+    const tests = page.getByRole("list", { name: "2 tests", exact: true });
+    await expect(page.getByText(lipid.conclusion)).toBeVisible();
+    await tests.getByRole("button", { name: new RegExp(CBC.display) }).click();
 
     await expect(page.getByText(cbc.conclusion)).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Results over time" }),
-    ).toHaveCount(0);
+    // Nothing to drill into: the other tests stay in reach
+    await expect(tests.getByRole("listitem")).toHaveCount(2);
+  });
+
+  test("lists a report without a test code among the tests", async ({
+    page,
+  }) => {
+    // Only orders whose activity definition lists report codes give one
+    const scan = createReport(null, hoursAgo(1));
+    const cbcRuns = [
+      createReport(CBC, hoursAgo(2), "final", [hemoglobin("13.1")]),
+      createReport(CBC, hoursAgo(26), "final", [hemoglobin("12.8")]),
+    ];
+    await mockReports(page, [scan, ...cbcRuns]);
+
+    await page.goto(tabUrl());
+
+    const entries = page
+      .getByRole("list", { name: "2 tests", exact: true })
+      .getByRole("listitem");
+    await expect(entries).toHaveCount(2);
+    await expect(entries.first()).toContainText(scan.service_request.title);
+    await expect(entries.nth(1)).toContainText(CBC.display);
+    // It is the newest result, so it is the one shown
+    await expect(page.getByText(scan.conclusion)).toBeVisible();
+
+    await entries.nth(1).getByRole("button").click();
     await expect(
       page.getByRole("table", { name: "Results over time" }),
-    ).toHaveCount(0);
+    ).toBeVisible();
+    await page.getByRole("button", { name: "All tests" }).click();
+    await entries.first().getByRole("button").click();
+    await expect(page.getByText(scan.conclusion)).toBeVisible();
+    await expect(entries).toHaveCount(2);
+  });
+
+  test("keeps every value when a report has a result twice", async ({
+    page,
+  }) => {
+    await mockReports(page, [
+      createReport(CBC, hoursAgo(1), "final", [
+        hemoglobin("13.1"),
+        hemoglobin("12.9"),
+        hemoglobin("9.4", "Low", "Hemoglobin, cord blood"),
+      ]),
+      // The same code under another name first: it must not take its row
+      createReport(CBC, hoursAgo(25), "final", [
+        hemoglobin("9.9", "Low", "Hemoglobin, cord blood"),
+        hemoglobin("12.5"),
+      ]),
+    ]);
+
+    await page.goto(
+      `${tabUrl()}?${new URLSearchParams({ test: `${CBC.system}|${CBC.code}` })}`,
+    );
+
+    const rows = page
+      .getByRole("table", { name: "Results over time" })
+      .getByRole("row")
+      .filter({ has: page.getByRole("rowheader", { name: /Hemoglobin/ }) });
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0).getByRole("cell")).toHaveText(["13.1", "12.5"]);
+    await expect(rows.nth(1).getByRole("cell")).toHaveText([
+      "12.9",
+      "–No results",
+    ]);
+    await expect(rows.nth(2).getByRole("rowheader")).toContainText(
+      "Hemoglobin, cord blood",
+    );
+    await expect(rows.nth(2).getByRole("cell")).toHaveText([
+      "9.4Low",
+      "9.9Low",
+    ]);
+  });
+
+  test("does not pass off a report that failed to load as having no results", async ({
+    page,
+  }) => {
+    const cbcRuns = [
+      createReport(CBC, hoursAgo(1), "final", [hemoglobin("13.1")]),
+      createReport(CBC, hoursAgo(25), "final", [hemoglobin("12.5")]),
+    ];
+    const failing = [cbcRuns[1]];
+    await mockReports(page, cbcRuns, { failing });
+
+    await page.goto(
+      `${tabUrl()}?${new URLSearchParams({ test: `${CBC.system}|${CBC.code}` })}`,
+    );
+
+    const cells = page
+      .getByRole("table", { name: "Results over time" })
+      .getByRole("row")
+      .filter({ has: page.getByRole("rowheader", { name: /Hemoglobin/ }) })
+      .getByRole("cell");
+    await expect(cells.first()).toHaveText("13.1");
+    await expect(
+      cells
+        .nth(1)
+        .getByRole("img", { name: "This report could not be loaded" }),
+    ).toBeVisible();
+
+    failing.length = 0;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(cells).toHaveText(["13.1", "12.5"]);
+  });
+
+  test("finds a test's earlier results past the first page when the server ignores the code filter", async ({
+    page,
+  }) => {
+    const cbcRuns = [1, 40, 80].map((hours) =>
+      createReport(CBC, hoursAgo(hours), "final", [hemoglobin("13.1")]),
+    );
+    const lipids = Array.from({ length: 30 }, (_, index) =>
+      createReport(LIPID, hoursAgo(index + 2)),
+    );
+    await mockReports(page, [...cbcRuns, ...lipids], { codeFilter: false });
+
+    await page.goto(
+      `${tabUrl()}?${new URLSearchParams({ test: `${CBC.system}|${CBC.code}` })}`,
+    );
+
+    await expect(
+      page
+        .getByRole("table", { name: "Results over time" })
+        .getByRole("columnheader"),
+    ).toHaveCount(4);
+  });
+
+  test("stops at a page that fails, and offers to try again", async ({
+    page,
+  }) => {
+    const cbc = createReport(CBC, hoursAgo(90));
+    const lipids = Array.from({ length: 20 }, (_, index) =>
+      createReport(LIPID, hoursAgo(index + 2)),
+    );
+    await mockReports(page, [...lipids, cbc], { codeFilter: false });
+    let failures = 0;
+    let isDown = true;
+    await page.route(
+      (url) =>
+        url.pathname ===
+          `/api/v1/patient/${getPatientId()}/diagnostic_report/` &&
+        Number(url.searchParams.get("offset")) > 0,
+      (route) => {
+        if (!isDown) return route.fallback();
+        failures += 1;
+        return route.fulfill({ status: 500, json: {} });
+      },
+    );
+
+    await page.goto(
+      `${tabUrl()}?${new URLSearchParams({ test: `${CBC.system}|${CBC.code}` })}`,
+    );
+
+    const retry = page.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    await expect(page.getByText("No diagnostic reports found")).toHaveCount(0);
+    expect(failures).toBe(1);
+
+    isDown = false;
+    await retry.click();
+    await expect(page.getByText(cbc.conclusion)).toBeVisible();
+  });
+
+  test("filters all reports by order past the first page", async ({ page }) => {
+    const scan = createReport(null, hoursAgo(90));
+    const lipids = Array.from({ length: 20 }, (_, index) =>
+      createReport(LIPID, hoursAgo(index + 2)),
+    );
+    await mockReports(page, [...lipids, scan]);
+
+    await page.goto(
+      `${tabUrl()}?${new URLSearchParams({
+        test: "all",
+        activityDefinition: scan.service_request.title,
+      })}`,
+    );
+
+    const list = page.getByRole("list", { name: "All reports", exact: true });
+    await expect(list.getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByText(scan.conclusion)).toBeVisible();
   });
 
   test("lists the reports directly when none has a test code", async ({

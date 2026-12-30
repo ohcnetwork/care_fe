@@ -70,6 +70,8 @@ export const diagnosticReportListSearch = z.object({
    * every report. Without it, the list shows one entry per test.
    */
   test: searchString(),
+  /** The title of a service request; the list shows its reports. */
+  activityDefinition: searchString(),
 });
 
 /** The plots tab of an encounter. */

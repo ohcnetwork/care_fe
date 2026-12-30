@@ -35,7 +35,7 @@ const DEFAULT_LIMIT = 5;
 
 /**
  * The latest result of each test, most recent first. A test that is repeated
- * stays one row; its earlier runs open from it.
+ * stays one row, which opens on its results over time.
  */
 export function DiagnosticReportsWidget({
   patientId,
@@ -114,13 +114,17 @@ export function DiagnosticReportsWidget({
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium text-foreground [overflow-wrap:anywhere]">
-                        {testLabel(test.code)}
+                        {testLabel(test) ??
+                          t("diagnostic_report", { count: 1 })}
                       </span>
                       {test.latest && (
                         <span className="mt-0.5 block text-xs text-soft-foreground">
                           <time
                             dateTime={test.latest.created_date}
-                            title={formatDateTime(test.latest.created_date)}
+                            title={formatDateTime(
+                              test.latest.created_date,
+                              "D MMM YYYY, h:mm A",
+                            )}
                           >
                             {t("diagnostic_report_latest_on", {
                               date: relativeTime(test.latest.created_date),

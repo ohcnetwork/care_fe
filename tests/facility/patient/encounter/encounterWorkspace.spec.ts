@@ -5077,7 +5077,7 @@ test("the test results widget shows a repeated test once with its results side b
     observation_definition: { title: "Hemoglobin" },
   });
   const report = (
-    code: typeof cbc,
+    code: typeof cbc | null,
     createdDate: string,
     status = "final",
     value = "13.0",
@@ -5095,7 +5095,10 @@ test("the test results widget shows a repeated test once with its results side b
       ...fixture.currentEncounter,
       patient: { ...fixture.patient, instance_identifiers: [] },
     },
-    service_request: { id: faker.string.uuid(), title: code.display },
+    service_request: {
+      id: faker.string.uuid(),
+      title: code?.display ?? "Chest X-ray",
+    },
     created_date: createdDate,
     modified_date: createdDate,
   });
@@ -5104,7 +5107,9 @@ test("the test results widget shows a repeated test once with its results side b
     report(cbc, "2026-10-02T08:00:00Z", "final", "12.6"),
     report(cbc, "2026-10-01T08:00:00Z", "final", "13.4"),
   ];
-  const reports = [report(lipid, "2026-10-02T12:00:00Z"), ...cbcRuns];
+  // An order without report codes gives its report none
+  const scan = report(null, "2026-10-01T12:00:00Z");
+  const reports = [report(lipid, "2026-10-02T12:00:00Z"), scan, ...cbcRuns];
   const reportsPath = `/api/v1/patient/${fixture.patient.id}/diagnostic_report/`;
   const listRequests: URL[] = [];
   await page.route(
@@ -5118,7 +5123,7 @@ test("the test results widget shows a repeated test once with its results side b
       listRequests.push(url);
       const code = url.searchParams.get("code");
       const results = reports
-        .filter((item) => !code || item.code.code === code)
+        .filter((item) => !code || item.code?.code === code)
         .sort((a, b) => b.created_date.localeCompare(a.created_date));
       return route.fulfill({ json: { count: results.length, results } });
     },
@@ -5153,7 +5158,7 @@ test("the test results widget shows a repeated test once with its results side b
   await expect(widget.getByRole("button", { name: /Lipid panel/ })).toHaveCount(
     0,
   );
-  await widget.getByRole("button", { name: "Show all 2 tests" }).click();
+  await widget.getByRole("button", { name: "Show all 3 tests" }).click();
   await expect(
     widget.getByRole("button", { name: /Lipid panel/ }),
   ).toBeVisible();
@@ -5171,6 +5176,7 @@ test("the test results widget shows a repeated test once with its results side b
   ).toHaveText(["12.1", "12.6", "13.4"]);
 
   await table.getByRole("columnheader").nth(2).getByRole("button").click();
+  await expect(table).toHaveCount(0);
   await expect(sheet.getByText(cbcRuns[1].conclusion)).toBeVisible();
   const runs = sheet.getByRole("list", { name: "Results", exact: true });
   await expect(runs.getByRole("button")).toHaveCount(3);
@@ -5183,6 +5189,15 @@ test("the test results widget shows a repeated test once with its results side b
 
   await sheet.getByRole("button", { name: "Results over time" }).click();
   await expect(table).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await widget.getByRole("button", { name: /Chest X-ray/ }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Chest X-ray" })
+      .getByText(scan.conclusion),
+  ).toBeVisible();
 });
 
 test("studio summary widgets show latest vitals, outstanding orders, current medication, and care-team encounters", async ({
