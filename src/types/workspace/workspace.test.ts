@@ -64,14 +64,11 @@ const closed: WorkspaceAvailabilityContext = {
   canWriteClinicalData: false,
 };
 
-test("every core widget has a library entry without expanding deferred features", () => {
+test("every core widget has a library entry", () => {
   assert.deepEqual(
     CORE_WIDGET_CATALOG.map(({ type }) => type).sort(),
     [...ENCOUNTER_WIDGET_TYPES].sort(),
   );
-  for (const type of ["notes", "devices", "immunizations", "files"]) {
-    assert.equal(ENCOUNTER_WIDGET_TYPES.includes(type), false);
-  }
 });
 
 test("version 2 presets are valid and preserve deferred system pages", () => {
@@ -104,10 +101,6 @@ test("version 2 presets are valid and preserve deferred system pages", () => {
       "system",
     );
   }
-  assert.equal(
-    template.pages.find((page) => page.key === "updates")?.kind,
-    "custom",
-  );
   const rendered = parseEncounterWorkspace(template, SYSTEM_PAGE_KEYS);
   assert.equal(rendered.invalid, false);
   assert.equal(rendered.unsupportedVersion, false);

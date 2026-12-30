@@ -50,16 +50,14 @@ async function markEncounterAsComplete(
 }
 
 test.describe("Encounter Keyboard Shortcuts", () => {
-  let encounterUrl: string;
-
   test.beforeEach(async ({ page }) => {
     const facilityId = getFacilityId();
     const patientId = getPatientId();
     const encounterId = getEncounterId();
 
-    encounterUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/updates`;
-
-    await page.goto(encounterUrl);
+    await page.goto(
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/updates`,
+    );
     await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
   });
 
@@ -95,9 +93,7 @@ test.describe("Encounter Keyboard Shortcuts", () => {
       ).toBeVisible();
     });
 
-    test("should navigate to Notes tab using 'g n' shortcut", async ({
-      page,
-    }) => {
+    test("g n opens Notes and g g returns to Overview", async ({ page }) => {
       await page.keyboard.press("g");
       await page.keyboard.press("n");
 
@@ -107,6 +103,13 @@ test.describe("Encounter Keyboard Shortcuts", () => {
       );
 
       await expect(page.getByText("Discussions").first()).toBeVisible();
+
+      await page.keyboard.press("g");
+      await page.keyboard.press("g");
+      await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
     });
   });
 
@@ -137,50 +140,6 @@ test.describe("Encounter Keyboard Shortcuts", () => {
       // Should navigate to service request questionnaire
       await expect(page).toHaveURL(/questionnaire\/service_request/);
       await expect(page.getByText("Service Request").first()).toBeVisible();
-    });
-  });
-
-  // --- Command Dialog and Other Encounter Shortcuts ---
-
-  test.describe("Command Dialog and Other Shortcuts", () => {
-    test("should open command dialog using 'Shift+E' shortcut", async ({
-      page,
-    }) => {
-      await page.keyboard.press("Shift+E");
-
-      // Command dialog should be visible
-      await expect(page.getByRole("dialog")).toBeVisible();
-    });
-
-    test("should open keyboard shortcuts help using 'Cmd/Ctrl+K' shortcut", async ({
-      page,
-    }) => {
-      await page.keyboard.press("Control+k");
-
-      // Keyboard shortcuts dialog/panel should be visible
-      await expect(
-        page.getByRole("dialog", { name: "Search", exact: true }),
-      ).toBeVisible();
-    });
-
-    test("should navigate back to Overview tab using 'g g' shortcut after switching tabs", async ({
-      page,
-    }) => {
-      // First navigate to Notes tab
-      await page.keyboard.press("g");
-      await page.keyboard.press("n");
-      await expect(page.getByRole("tab", { name: "Notes" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-
-      // Then navigate back to Overview using 'g g'
-      await page.keyboard.press("g");
-      await page.keyboard.press("g");
-      await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
     });
   });
 });

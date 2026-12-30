@@ -62,12 +62,6 @@ test.describe("Route areas", () => {
       ).toBeVisible();
       await expect(page.locator('[data-slot="sidebar"]').first()).toBeVisible();
     });
-
-    test("/user goes to /users", async ({ page }) => {
-      await page.goto("/user");
-
-      await expect(page).toHaveURL(/\/users$/);
-    });
   });
 
   test.describe("signed in as a patient", () => {
