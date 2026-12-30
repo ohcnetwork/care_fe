@@ -214,6 +214,72 @@ test.describe("Questionnaire v2 text answer templates", () => {
     });
   });
 
+  test("searching templates keeps the best match in view", async ({ page }) => {
+    const facilityId = getFacilityId();
+    const stamp = Date.now();
+    // Ranks first for "ex" but last for "exer".
+    const leading =
+      "Walk without support, continue ex as advised with dos and donts. Review after 1 month";
+    const best =
+      "Moist heat in the morning. Start exercises as advised, with cold packs after. Review in 2 weeks";
+    const names = [
+      leading,
+      best,
+      "Moist heat or gel. Start exercises as advised, with ice packs after. Review in 3 weeks",
+      "Partial weight bearing. Exercises as advised, with dos and donts. Review in 4 weeks",
+      "Ankle binder while walking. Exercises as advised, with limb elevation. Review in 5 weeks",
+      "Quadriceps strengthening. Exercises as advised, with knee support. Review in 6 weeks",
+    ];
+
+    await test.step("Create a question with more templates than the list can show", async () => {
+      await createQuestionnaireAndOpenBuilder(page, {
+        basePath: `/facility/${facilityId}/settings/questionnaires`,
+        title: `QV2 Template Search ${stamp}`,
+      });
+      await addTopLevelQuestion(page, `Advice ${stamp}`);
+      await page.getByRole("combobox", { name: "Question Type" }).click();
+      await page.getByRole("option", { name: /^Text/ }).click();
+
+      for (const [index, name] of names.entries()) {
+        await page.getByRole("button", { name: "Add template" }).click();
+        await page
+          .getByRole("textbox", { name: "Template name" })
+          .nth(index)
+          .fill(name);
+        await page
+          .getByRole("textbox", { name: "Content" })
+          .nth(index)
+          .fill(name);
+      }
+
+      await page.getByRole("button", { name: "Save Changes" }).click();
+      await expectToast(page, "Questionnaire updated successfully");
+      await page.getByRole("button", { name: "Preview" }).click();
+    });
+
+    const search = page.getByRole("combobox", { name: "Search template" });
+    const highlighted = page.getByRole("option", { selected: true });
+
+    await test.step("Narrowing the search shows the new best match", async () => {
+      await page.getByPlaceholder(TEMPLATE_PLACEHOLDER).press("/");
+      await search.pressSequentially("ex");
+      await expect(highlighted).toHaveText(leading);
+
+      await search.pressSequentially("er");
+      await expect(page.getByRole("option")).toHaveCount(names.length);
+      await expect(highlighted).toHaveText(best);
+      await expect(highlighted).toBeInViewport({ ratio: 1 });
+    });
+
+    await test.step("Searching again after scrolling down returns to the top", async () => {
+      await page.getByRole("option").last().scrollIntoViewIfNeeded();
+      await expect(highlighted).not.toBeInViewport();
+
+      await search.press("Backspace");
+      await expect(highlighted).toBeInViewport({ ratio: 1 });
+    });
+  });
+
   test("a template without a name or content blocks saving until it is fixed", async ({
     page,
   }) => {

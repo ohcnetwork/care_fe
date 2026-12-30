@@ -225,7 +225,6 @@ const CountrySelect = ({
   const { t } = useTranslation();
   // On mobile the list opens as a drawer, as the other pickers do there.
   const asDrawer = useIsMobile();
-  const listRef = React.useRef<HTMLDivElement>(null);
   const [searchValue, setSearchValue] = React.useState("");
   const [open, setOpen] = React.useState(false);
   const [picked, setPicked] = React.useState(false);
@@ -289,13 +288,9 @@ const CountrySelect = ({
         aria-label={t("search_countries")}
         placeholder={t("search_country")}
         value={searchValue}
-        onValueChange={(value) => {
-          setSearchValue(value);
-          listRef.current?.scrollTo({ top: 0 });
-        }}
+        onValueChange={setSearchValue}
       />
       <CommandList
-        ref={listRef}
         className={cn(
           "overflow-y-auto",
           asDrawer ? "max-h-none min-h-0 flex-1" : "max-h-80",
