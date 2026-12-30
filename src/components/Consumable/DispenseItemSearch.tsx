@@ -91,6 +91,10 @@ import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 
 import {
+  ADD_ITEM_SHORTCUT_ARIA,
+  ADD_ITEM_SHORTCUT_KEYS,
+} from "@/components/Common/addItemShortcut";
+import {
   dispenseInventoryQuery,
   formatQuantity,
   summarizeStock,
@@ -623,6 +627,14 @@ function SearchContent({
   );
   const fieldEnd = (
     <span className="-me-1 flex shrink-0 items-center gap-0.5">
+      {/* The drawer's key to come back here; aria-keyshortcuts says it too. */}
+      {split && !search && !category && (
+        <KbdGroup aria-hidden="true" className="me-1">
+          {ADD_ITEM_SHORTCUT_KEYS.map((key) => (
+            <Kbd key={key}>{key}</Kbd>
+          ))}
+        </KbdGroup>
+      )}
       {(!!search || !!category) && (
         <InputGroupButton
           variant="ghost"
@@ -791,7 +803,7 @@ function SearchContent({
               }
               value={search}
               onValueChange={handleSearch}
-              aria-keyshortcuts={STAR_SHORTCUT_ARIA}
+              aria-keyshortcuts={`${STAR_SHORTCUT_ARIA} ${ADD_ITEM_SHORTCUT_ARIA}`}
               {...split.inputProps}
               onKeyDown={(event) => {
                 onFieldKeyDown(event);

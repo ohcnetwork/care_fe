@@ -179,10 +179,14 @@ function expiryTone(expiry: string): "expired" | "short" | "valid" {
 function ExpiryBadge({
   expiry,
   bare,
+  compact,
 }: {
   expiry: string;
   /** Just the date, under a column that already says "Expiry". */
   bare?: boolean;
+  /** "Exp 02/2027" in its colour and icon, without the words: for the lot
+   *  options, whose chosen lot's expiry column already says them. */
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const date = formatDate(expiry, "MM/yyyy");
@@ -229,12 +233,14 @@ function ExpiryBadge({
       className="tabular-nums"
     >
       <Icon data-icon="inline-start" aria-hidden="true" className="size-3" />
-      {t(
-        tone === "expired"
-          ? "dispense_lot_expired"
-          : "dispense_lot_expiring_soon",
-        { date },
-      )}
+      {compact
+        ? t("dispense_expiry_short", { date })
+        : t(
+            tone === "expired"
+              ? "dispense_lot_expired"
+              : "dispense_lot_expiring_soon",
+            { date },
+          )}
     </Badge>
   );
 }
@@ -249,7 +255,7 @@ function LotMeta({ inventory }: { inventory: InventoryRead }) {
       <Badge variant="primary" className="tabular-nums">
         {stockLabel(inventory, t)}
       </Badge>
-      {expiry && <ExpiryBadge expiry={expiry} />}
+      {expiry && <ExpiryBadge expiry={expiry} compact />}
       {price != null && (
         <Badge variant="secondary" className="tabular-nums">
           <MonetaryDisplay amount={price} /> {t("dispense_per_unit")}
@@ -270,12 +276,14 @@ function autoAllocations(row: DispenseRow) {
 }
 
 /** The auto option's details: the total stock, the earliest expiry it
- *  reaches, and the lots it will use, so it's clear which stock goes out. */
+ *  reaches, the unit price, and the lots it will use, so it's clear which
+ *  stock goes out. */
 function AutoLotMeta({ row }: { row: DispenseRow }) {
   const { t } = useTranslation();
   const allocations = autoAllocations(row);
   if (!allocations.length) return null;
   const expiry = allocations[0].inventory.product.expiration_date;
+  const price = unitPrice(allocations.map(({ inventory }) => inventory));
   const lots = allocations
     .map(({ inventory, quantity }) =>
       allocations.length > 1 && quantity
@@ -289,7 +297,13 @@ function AutoLotMeta({ row }: { row: DispenseRow }) {
         <Badge variant="primary" className="tabular-nums">
           {totalStockLabel(row.lots ?? [], t)}
         </Badge>
-        {expiry && <ExpiryBadge expiry={expiry} />}
+        {expiry && <ExpiryBadge expiry={expiry} compact />}
+        {price != null && (
+          <Badge variant="secondary" className="tabular-nums">
+            <UnitPrice price={price} />
+            {price !== "varies" && ` ${t("dispense_per_unit")}`}
+          </Badge>
+        )}
       </span>
       <span className="text-sm text-muted-foreground">
         {t("dispense_lot_auto_uses", { lots })}

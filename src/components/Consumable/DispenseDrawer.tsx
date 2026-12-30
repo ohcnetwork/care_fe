@@ -50,6 +50,7 @@ import { BatchRequestObject, useBatchRequest } from "@/Utils/request/batch";
 import mutate from "@/Utils/request/mutate";
 import { generateAlternateIdentifier } from "@/Utils/utils";
 
+import { isAddItemShortcut } from "@/components/Common/addItemShortcut";
 import {
   DispenseItemList,
   DispenseRow,
@@ -327,6 +328,17 @@ export default function DispenseDrawer({
         height="full"
         data-base-ui-swipe-ignore={items.length > 0 ? "" : undefined}
         className="p-0"
+        // Capture, before a focused lot select reads Shift+A as typing "A".
+        onKeyDownCapture={(event) => {
+          const search = searchRef.current;
+          if (!search || search.disabled || !isAddItemShortcut(event)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          search.focus({ preventScroll: true });
+          // The field opens its list on click.
+          search.click();
+          search.scrollIntoView({ block: "nearest" });
+        }}
       >
         <DispenseShortcutScope />
         <DrawerHeader
