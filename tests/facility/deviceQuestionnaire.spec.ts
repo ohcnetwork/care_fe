@@ -334,6 +334,25 @@ test.describe("Device forms and responses", () => {
     const filters = page.locator('[data-cy="device-response-filters"]');
     await page.goto(`${devicePath}/responses`);
 
+    await test.step("the filter fields line up in one row", async () => {
+      // The Status select appends a hidden input after its trigger. In a
+      // `space-y-*` wrapper that added a bottom margin and lifted Status
+      // above the other fields.
+      const fields = ["Questionnaire", "Submitted by", "Status"].map((name) =>
+        filters.getByRole("combobox", { name, exact: true }),
+      );
+      for (const field of fields) await expect(field).toBeVisible();
+      const [first, ...rest] = await Promise.all(
+        fields.map((field) => field.boundingBox()),
+      );
+      expect(first).not.toBeNull();
+      for (const box of rest) {
+        expect(box).not.toBeNull();
+        expect(Math.abs(box!.y - first!.y)).toBeLessThan(1);
+        expect(Math.abs(box!.height - first!.height)).toBeLessThan(1);
+      }
+    });
+
     await test.step("form and status filters select the expected submissions", async () => {
       await expect(rows).toHaveCount(3);
       await filters

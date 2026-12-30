@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -318,7 +319,7 @@ export function EncounterQuestion({
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Basic Details */}
-        <div className="space-y-2">
+        <Field className="gap-2">
           <Label>{t("encounter_status")}</Label>
           <Select
             value={encounter.status}
@@ -342,9 +343,9 @@ export function EncounterQuestion({
               )}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
 
-        <div className="space-y-2">
+        <Field className="gap-2">
           <Label>{t("priority")}</Label>
           <Select
             value={encounter.priority}
@@ -366,7 +367,7 @@ export function EncounterQuestion({
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
 
         <div className="space-y-2">
           <Label>{t("hospital_identifier")}</Label>
@@ -453,7 +454,7 @@ export function EncounterQuestion({
               <Label>{t("readmission")}</Label>
             </div>
 
-            <div className="space-y-2">
+            <Field className="gap-2">
               <Label>{t("admit_source")}</Label>
               <Select
                 value={encounter.hospitalization?.admit_source}
@@ -479,13 +480,13 @@ export function EncounterQuestion({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
 
             {/* Show discharge disposition and date when status is discharged OR has discharge disposition */}
             {(encounter.status === EncounterStatus.DISCHARGED ||
               encounter.hospitalization?.discharge_disposition) && (
               <>
-                <div className="space-y-2">
+                <Field className="gap-2">
                   <Label>
                     {t("discharge_disposition")}
                     <span className="text-red-500">*</span>
@@ -532,7 +533,7 @@ export function EncounterQuestion({
                       }
                     </p>
                   )}
-                </div>
+                </Field>
 
                 {encounter.status === EncounterStatus.DISCHARGED && (
                   <div className="space-y-2">
@@ -612,7 +613,7 @@ export function EncounterQuestion({
               </>
             )}
 
-            <div className="space-y-2">
+            <Field className="gap-2">
               <Label>{t("diet_preference")}</Label>
               <Select
                 value={encounter.hospitalization?.diet_preference}
@@ -638,7 +639,7 @@ export function EncounterQuestion({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
           </div>
         </div>
       )}
