@@ -82,6 +82,7 @@ export default function ReportViewer({
   const [autoGenTriggered, setAutoGenTriggered] = useState(false);
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const pollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const pollControllerRef = useRef<AbortController | null>(null);
   const generationStartRef = useRef<Date | null>(null);
 
   const canGenerateReport = hasPermission(
@@ -197,15 +198,18 @@ export default function ReportViewer({
       clearTimeout(pollTimeoutRef.current);
       pollTimeoutRef.current = null;
     }
+    pollControllerRef.current?.abort();
+    pollControllerRef.current = null;
     generationStartRef.current = null;
   }, []);
 
   useEffect(() => stopPolling, [stopPolling]);
 
   const pollStatus = useCallback(
-    async (tmpl: TemplateBaseRead) => {
+    async (tmpl: TemplateBaseRead, signal: AbortSignal) => {
       try {
         const response = await callApi(reportApi.createReport, {
+          signal,
           body: {
             template_id: tmpl.id,
             associating_id: associatingId,
@@ -216,7 +220,10 @@ export default function ReportViewer({
           },
         });
 
-        if (response && Object.keys(response).length > 0) return;
+        // Slow checks can overlap. Only the first completion should refresh
+        // the report list, and late replies must not stop a new generation.
+        if (signal.aborted || (response && Object.keys(response).length > 0))
+          return;
 
         const startTime = generationStartRef.current;
         stopPolling();
@@ -276,8 +283,10 @@ export default function ReportViewer({
     (tmpl: TemplateBaseRead) => {
       if (pollIntervalRef.current || pollTimeoutRef.current) return;
 
+      const controller = new AbortController();
+      pollControllerRef.current = controller;
       pollIntervalRef.current = setInterval(
-        () => pollStatus(tmpl),
+        () => pollStatus(tmpl, controller.signal),
         POLL_INTERVAL_MS,
       );
 
