@@ -279,19 +279,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
     );
   }, [administrations?.results]);
 
-  // Calculate earliest authored date from all medications
-  const getEarliestAuthoredDate = (medications: MedicationRequestRead[]) => {
-    if (!medications?.length) return null;
-    return new Date(
-      Math.min(
-        ...medications.map((med) =>
-          new Date(med.authored_on || med.created_date).getTime(),
-        ),
-      ),
-    );
-  };
-
-  // Calculate if we can go back further based on the earliest slot and authored date
+  // Can go back until the earliest prescription or unprescribed administration
   const canGoBack = useMemo(() => {
     const medications = showStopped
       ? [
@@ -300,18 +288,18 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
         ]
       : activeMedications?.results || [];
 
-    const earliestAuthoredDate = getEarliestAuthoredDate(medications);
-    if (!earliestAuthoredDate || !visibleSlots.length) return true;
-
-    // A medicine given without a prescription can predate the first prescription
     const earliestDate = Math.min(
-      earliestAuthoredDate.getTime(),
+      ...medications.map((med) =>
+        new Date(med.authored_on || med.created_date).getTime(),
+      ),
       ...allUnprescribedGroups.flatMap((group) =>
         group.administrations.map((admin) =>
           new Date(admin.occurrence_period_start).getTime(),
         ),
       ),
     );
+
+    if (earliestDate === Infinity || !visibleSlots.length) return true;
 
     const firstSlotDate = new Date(visibleSlots[0].date);
     const [startHour] = visibleSlots[0].start.split(":").map(Number);

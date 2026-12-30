@@ -222,10 +222,10 @@ export function buildMedicationAdministrationPrintContent({
           ),
         );
         if (firstGiven > weekEnd) return [];
-        const latest = group.latestAdministration;
+        const dosage = group.latestAdministration?.dosage;
         const summary = [
-          formatDoseQuantity(latest.dosage?.dose),
-          latest.dosage?.route?.display,
+          formatDoseQuantity(dosage?.dose),
+          dosage?.route?.display,
         ]
           .filter(Boolean)
           .join(" · ");

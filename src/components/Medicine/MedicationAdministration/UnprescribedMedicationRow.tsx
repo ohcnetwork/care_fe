@@ -53,9 +53,8 @@ export const UnprescribedMedicationRow: React.FC<
   const { t } = useTranslation();
   const isMedication = productType === ProductKnowledgeType.medication;
   // Only a dose that was given is summarised; the slots show every record.
-  const dosage = group.lastAdministeredTime
-    ? group.latestAdministration.dosage
-    : undefined;
+  const latest = group.latestAdministration;
+  const dosage = latest?.dosage;
   const route = dosage?.route?.display;
 
   return (
@@ -82,10 +81,10 @@ export const UnprescribedMedicationRow: React.FC<
                 </Badge>
               )}
             </div>
-            {group.lastAdministeredTime && (
+            {latest && (
               <div className="text-xs text-muted-foreground mt-1 text-wrap wrap-break-word">
                 {t("last_administered")}:{" "}
-                {formatDistanceToNow(new Date(group.lastAdministeredTime))}{" "}
+                {formatDistanceToNow(new Date(latest.occurrence_period_start))}{" "}
                 {t("ago")}
               </div>
             )}
@@ -114,7 +113,7 @@ export const UnprescribedMedicationRow: React.FC<
           >
             {slotAdmins.length > 0 && (
               <div className="flex flex-wrap gap-1 mb-2">
-                {slotAdmins.slice(0, 3).map((admin) => (
+                {slotAdmins.map((admin) => (
                   <Button
                     variant="ghost"
                     key={admin.id}
@@ -133,11 +132,6 @@ export const UnprescribedMedicationRow: React.FC<
                     )}
                   </Button>
                 ))}
-                {slotAdmins.length > 3 && (
-                  <span className="text-xs text-muted-foreground px-1.5 py-0.5 bg-muted-background rounded font-medium">
-                    +{slotAdmins.length - 3} {t("more")}
-                  </span>
-                )}
               </div>
             )}
             {canWrite && isTimeInSlot(currentDate, slot) && (

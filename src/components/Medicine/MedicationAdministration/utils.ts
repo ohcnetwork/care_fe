@@ -44,12 +44,10 @@ export interface UnprescribedProduct {
 export interface UnprescribedMedicationGroup extends UnprescribedProduct {
   administrations: MedicationAdministrationRead[];
   /**
-   * The most recent dose given, or the most recent record when none was given.
-   * Used for the row summary and repeats.
+   * The most recent dose given, for the row summary and repeats. Absent when
+   * every dose was refused, cancelled or voided.
    */
-  latestAdministration: MedicationAdministrationRead;
-  /** Absent when every dose was refused, cancelled or voided. */
-  lastAdministeredTime?: string;
+  latestAdministration?: MedicationAdministrationRead;
 }
 
 // Constants
@@ -145,17 +143,16 @@ export function createUnprescribedAdministrationRequest(
 
 /**
  * A new administration of an unprescribed medicine, carrying over the dose and
- * route of its latest administration so a repeat dose only needs confirming.
+ * route last given so a repeat dose only needs confirming.
  */
 export function createRepeatAdministrationRequest(
   group: UnprescribedMedicationGroup,
   encounterId: string,
 ): MedicationAdministrationRequest {
+  const request = createUnprescribedAdministrationRequest(group, encounterId);
+  if (!group.latestAdministration) return request;
   const { site, route, method, dose } = group.latestAdministration.dosage ?? {};
-  return {
-    ...createUnprescribedAdministrationRequest(group, encounterId),
-    dosage: { site, route, method, dose },
-  };
+  return { ...request, dosage: { site, route, method, dose } };
 }
 
 /** Key that identifies a medication code across code systems. */
@@ -215,23 +212,21 @@ export function groupUnprescribedAdministrations(
     const group = groups.get(item.productId) ?? {
       ...item,
       administrations: [],
-      latestAdministration: admin,
     };
     groups.set(item.productId, group);
     group.administrations.push(admin);
-    if (
-      !group.lastAdministeredTime &&
-      LAST_ADMINISTERED_STATUSES.includes(admin.status)
-    ) {
-      group.latestAdministration = admin;
-      group.lastAdministeredTime = admin.occurrence_period_start;
+    if (LAST_ADMINISTERED_STATUSES.includes(admin.status)) {
+      group.latestAdministration ??= admin;
     }
   }
 
+  const latestTime = (group: UnprescribedMedicationGroup) =>
+    new Date(
+      (group.latestAdministration ?? group.administrations[0])
+        .occurrence_period_start,
+    ).getTime();
   return Array.from(groups.values()).sort(
-    (a, b) =>
-      new Date(b.latestAdministration.occurrence_period_start).getTime() -
-      new Date(a.latestAdministration.occurrence_period_start).getTime(),
+    (a, b) => latestTime(b) - latestTime(a),
   );
 }
 

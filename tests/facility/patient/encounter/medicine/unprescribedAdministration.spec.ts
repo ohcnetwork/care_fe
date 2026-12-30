@@ -1,3 +1,5 @@
+import { apiRequest } from "tests/helper/api";
+import { TABLET } from "tests/helper/medication";
 import {
   createProductKnowledgeCategory,
   pickerOption,
@@ -12,6 +14,7 @@ import {
   atTime,
   chartNow,
   chartRow,
+  doseLabel,
   installChartClock,
   MEDICINES,
   openAdministrationChart,
@@ -22,16 +25,18 @@ test.use({ storageState: "tests/.auth/user.json" });
 
 test.describe("Give something that is not prescribed", () => {
   let encounterUrl: string;
+  let patientId: string;
+  let encounterId: string;
   // The browser's clock: 14:30, so the current slot is 12 PM – 6 PM.
   let now: Date;
 
   test.beforeEach(async ({ page }) => {
     now = chartNow();
     const facilityId = getFacilityId();
-    const { patientId, encounterId } = await createQuestionnaireEncounter(
+    ({ patientId, encounterId } = await createQuestionnaireEncounter(
       facilityId,
       { start: atTime(now, 8, 0, -1) },
-    );
+    ));
     encounterUrl = `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}`;
     await installChartClock(page, now);
   });
@@ -134,6 +139,62 @@ test.describe("Give something that is not prescribed", () => {
       await expect(row.getByText(/^Last administered: /)).toHaveCount(0);
       await expect(row.getByText("2 tablets")).toHaveCount(0);
     });
+
+    await test.step("Administer does not start from the voided dose", async () => {
+      await row
+        .getByRole("button", { name: "Administer", exact: true })
+        .click();
+      const dialog = page.getByRole("dialog", { name: "Administer Medicine" });
+      await expect(dialog.getByPlaceholder("Enter a number")).toHaveValue("");
+      await expect(
+        dialog.getByRole("button", { name: "Administer Medicine" }),
+      ).toBeDisabled();
+    });
+  });
+
+  test("shows every dose of a slot, and pages back only to the first dose", async ({
+    page,
+  }) => {
+    // The patient has no prescriptions, so only these doses limit the paging.
+    const firstDose = atTime(now, 10, 0, -1);
+    const slotDoses = [5, 25, 45, 55].map((minute) => atTime(now, 12, minute));
+    await apiRequest(
+      "POST",
+      `/api/v1/patient/${patientId}/medication/administration/upsert/`,
+      {
+        datapoints: [firstDose, ...slotDoses].map((date) => ({
+          encounter: encounterId,
+          medication: { system: "http://snomed.info/sct", ...MEDICINES.zinc },
+          status: "completed",
+          occurrence_period_start: date.toISOString(),
+          occurrence_period_end: date.toISOString(),
+          note: "",
+          dosage: { dose: { value: "1", unit: TABLET } },
+        })),
+      },
+    );
+
+    await openAdministrationChart(page, encounterUrl);
+    const row = chartRow(page, MEDICINES.zinc.display);
+    for (const date of slotDoses) {
+      await expect(
+        row.getByRole("button", { name: doseLabel(date), exact: true }),
+      ).toBeVisible();
+    }
+
+    // The chart starts at yesterday's 6 PM slot, two after the first dose's.
+    // The arrows have no accessible name, only an angle icon.
+    const previous = page
+      .getByRole("tabpanel", { name: "Administration" })
+      .getByRole("button")
+      .filter({ has: page.locator("svg.care-l-angle-left") });
+    await previous.click();
+    await expect(previous).toBeEnabled();
+    await previous.click();
+    await expect(
+      row.getByRole("button", { name: doseLabel(firstDose), exact: true }),
+    ).toBeVisible();
+    await expect(previous).toBeDisabled();
   });
 
   test("gives a medicine from product knowledge, in the product's unit", async ({
