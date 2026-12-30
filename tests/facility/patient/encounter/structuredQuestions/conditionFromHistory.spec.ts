@@ -203,6 +203,7 @@ test.describe("Add a symptom or diagnosis from past records", () => {
     });
 
     await test.step("Selecting the whole day adds only what the form does not have", async () => {
+      await expect(sheetRow(page, sheet, repeated.display)).toHaveCount(2);
       await sheet.getByRole("columnheader").getByRole("checkbox").check();
       await expect(
         sheet.getByText("3 Diagnoses Selected", { exact: true }),

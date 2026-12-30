@@ -25,18 +25,21 @@ test.describe("Patient pages search params", () => {
 
   test("searches the phone number in the URL", async ({ page }) => {
     const phoneNumber = newPhoneNumber();
-    const request = page.waitForRequest(
-      (request) =>
+    const searches: string[] = [];
+    page.on("request", (request) => {
+      if (
         request.method() === "POST" &&
-        new URL(request.url()).pathname === "/api/v1/patient/search/" &&
-        request.postDataJSON()?.value === phoneNumber,
-    );
+        new URL(request.url()).pathname === "/api/v1/patient/search/"
+      ) {
+        searches.push(request.postDataJSON().value);
+      }
+    });
 
     await page.goto(
       `/facility/${facilityId}/patients?${new URLSearchParams({ phone_number: phoneNumber })}`,
     );
 
-    await request;
+    await expect.poll(() => searches).toContain(phoneNumber);
   });
 
   test("starts the registration form with the phone number in the URL", async ({

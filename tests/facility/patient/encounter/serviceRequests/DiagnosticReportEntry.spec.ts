@@ -236,10 +236,9 @@ test.describe("Enter diagnostic report results", () => {
       await page.goto(
         `/facility/${facilityId}/locations/${locationId}/service_requests?patient=${patientId}`,
       );
-      // Each row shows the patient's id under the name.
       await page
         .getByRole("row")
-        .filter({ hasText: patientId })
+        .filter({ hasText: order.title })
         .getByRole("button", { name: "See Details", exact: true })
         .click();
       await expect(page).toHaveURL(

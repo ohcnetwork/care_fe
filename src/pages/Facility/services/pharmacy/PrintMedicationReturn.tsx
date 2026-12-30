@@ -41,7 +41,7 @@ export const PrintMedicationReturn = ({
     PaginatedResponse<SupplyDeliveryRead>
   >({
     queryKey: ["supplyDeliveries", deliveryOrderId, "print"],
-    queryFn: query(supplyDeliveryApi.listSupplyDelivery, {
+    queryFn: query.paginated(supplyDeliveryApi.listSupplyDelivery, {
       queryParams: {
         order: deliveryOrderId,
         status: SupplyDeliveryStatus.completed,
