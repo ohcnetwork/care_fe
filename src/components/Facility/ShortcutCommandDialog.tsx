@@ -16,8 +16,8 @@ import actionsJson from "@/config/keyboardShortcuts.json";
 import { useShortcuts } from "@/context/ShortcutContext";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";
 import {
-  canRunFromCommandDialog,
   formatKeyboardShortcut,
+  getCommandDialogActionIds,
   shortcutActionHandler,
 } from "@/Utils/keyboardShortcutUtils";
 import { expandShortcutContext } from "@/Utils/shortcutUtils";
@@ -59,6 +59,7 @@ export function ShortcutCommandDialog({
     ];
 
     const actionGroups: ActionGroup[] = [];
+    const available = getCommandDialogActionIds();
 
     contextsToSearch.forEach((context) => {
       const contextActions = actionsJson[context as keyof typeof actionsJson];
@@ -72,7 +73,7 @@ export function ShortcutCommandDialog({
           }
 
           // Only include actions that can run from here right now
-          return canRunFromCommandDialog(action.action);
+          return available.has(action.action);
         })
         .map((action) => ({
           id: action.action,
