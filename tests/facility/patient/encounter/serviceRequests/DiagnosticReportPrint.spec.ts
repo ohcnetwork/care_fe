@@ -223,6 +223,55 @@ test.describe("Diagnostic report printing", () => {
     }
   });
 
+  test("prints who prepared a report, and no such row when nobody is recorded", async ({
+    page,
+  }) => {
+    const preparer = {
+      id: faker.string.uuid(),
+      username: faker.internet.username(),
+      first_name: faker.person.firstName(),
+      last_name: faker.person.lastName(),
+    };
+    const report = {
+      ...createReport(patientId, serviceRequestId),
+      created_by: preparer,
+    };
+    const unattributedRequestId = faker.string.uuid();
+    const unattributedReport = createReport(patientId, unattributedRequestId);
+    await page.route(
+      `**/api/v1/patient/${patientId}/diagnostic_report/?*`,
+      (route) =>
+        route.fulfill({
+          json: { count: 2, results: [report, unattributedReport] },
+        }),
+    );
+    await mockReport(page, patientId, report);
+    await mockReport(page, patientId, unattributedReport);
+    await page.route("**/api/v1/files/?*", (route) =>
+      route.fulfill({ json: { count: 0, results: [] } }),
+    );
+    const attachmentLists = trackAttachmentLists(page);
+
+    await test.step("The report names the user who created it", async () => {
+      await page.goto(printUrl);
+      await expectPrintReady(page, attachmentLists, [report.id]);
+      const text = await readPrintedText(page);
+      expect(text).toContain(report.code.display);
+      expect(text).toContain("Prepared by");
+      expect(text).toContain(`${preparer.first_name} ${preparer.last_name}`);
+    });
+
+    await test.step("A report with no recorded creator has no Prepared by row", async () => {
+      await page.goto(
+        printUrl.replace(serviceRequestId, unattributedRequestId),
+      );
+      await expectPrintReady(page, attachmentLists, [unattributedReport.id]);
+      const text = await readPrintedText(page);
+      expect(text).toContain(unattributedReport.code.display);
+      expect(text).not.toContain("Prepared by");
+    });
+  });
+
   test("prints the reports ticked in the encounter's reports tab", async ({
     page,
   }) => {
