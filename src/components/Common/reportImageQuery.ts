@@ -8,7 +8,8 @@ import { callApi } from "@/Utils/request/query";
 // is insufficient for approval, since the download or decode can still fail.
 export function reportImageQuery(reportId: string | undefined, fileId: string) {
   return queryOptions({
-    queryKey: ["diagnostic_report_image", reportId, fileId],
+    // File manager invalidates this prefix on archive, including mounted readers.
+    queryKey: ["files", "diagnostic_report", reportId, "image", fileId],
     queryFn: async ({ signal }): Promise<string | null> => {
       if (!reportId) return null;
       const file = await callApi(fileApi.get, {
@@ -29,7 +30,7 @@ export function reportImageQuery(reportId: string | undefined, fileId: string) {
     },
     meta: { persist: false },
     retry: false,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
     staleTime: 60_000,
   });
 }

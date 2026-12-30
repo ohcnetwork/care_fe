@@ -38,8 +38,6 @@ client.setQueryData(
   "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=",
 );
 
-// Keep the context stable while toggling read-only mode. The same request
-// remains pending until the editor is allowed to insert it.
 const reportImages: ReportImages = {
   reportId,
   files: [
@@ -71,7 +69,6 @@ const reportImages: ReportImages = {
       upload_completed: true,
     },
   ],
-  incoming: params.has("pending") ? { reportId, id, caption: name } : undefined,
 };
 
 /** care_fe's note editor. `?sample` starts filled, `?md=` with the given
@@ -79,16 +76,26 @@ const reportImages: ReportImages = {
 function Fixture() {
   const [disabled, setDisabled] = useState(params.has("disabled"));
   const [report, setReport] = useState(params.has("report"));
-  const [images, setImages] = useState<ReportImages>({
-    ...reportImages,
-    acknowledge: () => setImages({ ...reportImages, incoming: undefined }),
-  });
   const [value, setValue] = useState(
     params.get("md") ?? (params.has("sample") ? SAMPLE_MARKDOWN : ""),
   );
   const [changes, setChanges] = useState(0);
   if (params.has("preview")) {
-    return <ReportConclusion reportId={reportId} content={value} />;
+    return (
+      <>
+        <ReportConclusion reportId={reportId} content={value} />
+        <button
+          type="button"
+          onClick={() =>
+            client.invalidateQueries({
+              queryKey: ["files", "diagnostic_report", reportId],
+            })
+          }
+        >
+          Refresh attachments
+        </button>
+      </>
+    );
   }
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
@@ -101,7 +108,7 @@ function Fixture() {
           setChanges((count) => count + 1);
         }}
         disabled={disabled}
-        reportImages={report ? images : undefined}
+        reportImages={report ? reportImages : undefined}
       />
       {params.has("late") && (
         <button type="button" onClick={() => setReport(true)}>

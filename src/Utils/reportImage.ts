@@ -36,6 +36,21 @@ export interface ReportImageItem {
   caption: string;
 }
 
+export function cleanReportImageCaption(caption: string) {
+  return caption.replace(/[\r\n\u2028\u2029]+/g, " ");
+}
+
+// As with the editor's mdast alt text, keep escaped literals but drop formatting.
+export function reportImageCaption(image: Token) {
+  return cleanReportImageCaption(
+    richTextMarkdown.renderer.renderInlineAsText(
+      image.children ?? [],
+      richTextMarkdown.options,
+      {},
+    ),
+  );
+}
+
 // One standalone paragraph is one row. Two adjacent Markdown images form
 // equal columns. Keep each original size and alignment when split back into separate rows.
 export function reportImageBlocks(markdown: string | Token[]) {
@@ -61,11 +76,7 @@ export function reportImageBlocks(markdown: string | Token[]) {
       if (image.type !== "image") return [];
       const layout = parseReportImage(String(image.attrGet("src") ?? ""));
       if (!layout) return [];
-      images.push({
-        layout,
-        // Captions are plain text. Decode Markdown escapes without applying formatting.
-        caption: richTextMarkdown.utils.unescapeAll(image.content),
-      });
+      images.push({ layout, caption: reportImageCaption(image) });
     }
     return [
       { images, start: token.map[0], end: token.map[1], tokenIndex: index },
