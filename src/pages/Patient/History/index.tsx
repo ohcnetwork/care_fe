@@ -70,7 +70,7 @@ function ClinicalHistoryPage({
       hideTitleOnPage
     >
       {/* Back and Close keep their width; the title and the workspace name truncate. */}
-      <div className="flex items-center gap-2 bg-gray-100 -mx-3 -mt-3 md:-mx-8 px-3 md:px-6 pb-3 pt-2">
+      <div className="flex items-center gap-2 bg-gray-100 -mx-3 -mt-3 md:-mx-6 px-3 md:px-4 pb-3 pt-2">
         <div className="flex items-center gap-2 shrink-0">
           <Button
             variant="outline"
