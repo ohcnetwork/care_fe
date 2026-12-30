@@ -2,6 +2,7 @@ import { t } from "i18next";
 import { InfoIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
@@ -24,9 +25,15 @@ import { isGreaterThan, round } from "@/Utils/decimal";
 interface ChargeItemCardProps {
   chargeItem: ChargeItemRead;
   sourceUrl?: string;
+  /** Opens the invoice in place of navigating to its page. */
+  onOpenInvoice?: (invoiceId: string) => void;
 }
 
-export function ChargeItemCard({ chargeItem, sourceUrl }: ChargeItemCardProps) {
+export function ChargeItemCard({
+  chargeItem,
+  sourceUrl,
+  onOpenInvoice,
+}: ChargeItemCardProps) {
   const isPaid = chargeItem.paid_invoice?.status === InvoiceStatus.balanced;
   const { facilityId } = useCurrentFacility();
   const invoiceUrl = chargeItem.paid_invoice
@@ -67,10 +74,20 @@ export function ChargeItemCard({ chargeItem, sourceUrl }: ChargeItemCardProps) {
           )}
         </div>
         {invoiceUrl ? (
-          <ButtonHrefLink variant="outline" href={invoiceUrl}>
-            {t("invoice")}
-            <CareIcon icon="l-external-link-alt" className="size-6" />
-          </ButtonHrefLink>
+          onOpenInvoice && chargeItem.paid_invoice ? (
+            <Button
+              variant="outline"
+              onClick={() => onOpenInvoice(chargeItem.paid_invoice!.id)}
+            >
+              {t("invoice")}
+              <CareIcon icon="l-external-link-alt" className="size-6" />
+            </Button>
+          ) : (
+            <ButtonHrefLink variant="outline" href={invoiceUrl}>
+              {t("invoice")}
+              <CareIcon icon="l-external-link-alt" className="size-6" />
+            </ButtonHrefLink>
+          )
         ) : (
           <Badge variant={CHARGE_ITEM_STATUS_COLORS[chargeItem.status]}>
             {t(chargeItem.status)}
