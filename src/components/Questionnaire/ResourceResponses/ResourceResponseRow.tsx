@@ -103,9 +103,9 @@ export function ResourceResponseRow({
       <TableCell className="hidden md:table-cell">{statusBadge}</TableCell>
       <TableCell className="px-3 text-right sm:px-4">
         <Button
-          variant="ghost"
+          variant="tertiary"
           size="sm"
-          className="h-12 gap-1 text-sm text-neutral-950 underline underline-offset-4 hover:bg-neutral-200/75 hover:text-neutral-950 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 md:h-10"
+          className="h-12 gap-1 text-sm text-neutral-950 hover:bg-neutral-200/75 hover:text-neutral-950 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 md:h-10"
           disabled={disabled}
           aria-describedby={`response-title-${response.id}`}
           onClick={(event) => {

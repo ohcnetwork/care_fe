@@ -15,6 +15,7 @@ import { useInView } from "react-intersection-observer";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Drawer,
@@ -90,6 +91,8 @@ interface TreeSelectBaseProps {
   filterTree?: boolean;
   /** Lists the selected options as cards below the field. Turn off when the page shows them elsewhere. */
   showSelected?: boolean;
+  /** Single mode: shows the selected option in the trigger, with a clear button, instead of as a card. */
+  showSelectedInTrigger?: boolean;
   /** Loads more options when the end of a level scrolls into view. */
   pagination?: TreeSelectPagination;
   /** Nouns used to build the field, panel, and status copy. */
@@ -221,6 +224,7 @@ function TreeSelect(props: TreeSelectProps) {
     matchCount,
     filterTree = true,
     showSelected = true,
+    showSelectedInTrigger = false,
     pagination,
     itemLabel = defaultItemLabel,
     placeholder,
@@ -964,6 +968,10 @@ function TreeSelect(props: TreeSelectProps) {
     </DrawerFooter>
   ) : null;
 
+  const triggerSelection =
+    props.mode === "single" && showSelectedInTrigger
+      ? selectedEntries[0]
+      : undefined;
   const trigger = (
     <Button
       ref={triggerRef}
@@ -971,12 +979,18 @@ function TreeSelect(props: TreeSelectProps) {
       type="button"
       variant="outline"
       disabled={disabled}
+      title={triggerSelection ? pathText(triggerSelection) : undefined}
       aria-describedby={describedBy}
       aria-invalid={!!validationError || undefined}
-      className="border-input h-auto min-h-11 w-full min-w-0 justify-between gap-2 py-2 text-start font-normal shadow-none md:h-auto md:min-h-10"
+      className="border-input h-auto min-h-11 min-w-0 flex-1 shrink justify-between gap-2 py-2 text-start font-normal shadow-none md:h-auto md:min-h-10"
     >
-      <span className="text-placeholder-foreground min-w-0 flex-1 truncate">
-        {triggerText}
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate",
+          triggerSelection ? "text-foreground" : "text-placeholder-foreground",
+        )}
+      >
+        {triggerSelection ? triggerSelection.node.name : triggerText}
       </span>
       <ChevronDown aria-hidden="true" data-icon="inline-end" />
     </Button>
@@ -997,7 +1011,7 @@ function TreeSelect(props: TreeSelectProps) {
       <FieldLabel htmlFor={fieldId} className="sr-only">
         {t("schema_select_placeholder", { label: singular })}
       </FieldLabel>
-      <div className="flex w-full min-w-0 items-center gap-1">
+      <ButtonGroup className="w-full min-w-0">
         {inPopover ? (
           <Popover
             open={open}
@@ -1033,8 +1047,23 @@ function TreeSelect(props: TreeSelectProps) {
             </DrawerContent>
           </Drawer>
         )}
-      </div>
-      {showSelected && cardEntries.length > 0 && (
+        {triggerSelection && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="border-input h-auto w-11 shrink-0 shadow-none md:w-10"
+            aria-label={t("remove_name", { name: pathText(triggerSelection) })}
+            disabled={disabled || required}
+            onClick={() => {
+              removeNode(triggerSelection.node.id);
+            }}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        )}
+      </ButtonGroup>
+      {showSelected && !triggerSelection && cardEntries.length > 0 && (
         <div className="mt-1 flex flex-col gap-2">
           <ul aria-label={selectedHeading} className="flex flex-col gap-1.5">
             {cardEntries.map((entry) => {

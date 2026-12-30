@@ -172,7 +172,7 @@ const TokenCard = ({
             <div className="flex items-center justify-between">
               <ButtonHrefLink
                 variant="link"
-                className="text-base font-semibold underline capitalize text-gray-950"
+                className="text-base font-semibold capitalize text-gray-950"
                 href={`/facility/${facility.id}/${resourceTypeToResourcePathSlug[token.resource_type]}/${token.resource.id}/queues/${token.queue.id}`}
               >
                 {t("queue_board")}

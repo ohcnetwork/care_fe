@@ -1,7 +1,5 @@
 import { useTranslation } from "react-i18next";
 
-import { cn } from "@/lib/utils";
-
 import Autocomplete from "@/components/ui/autocomplete";
 
 import { FilterState } from "@/hooks/useFilters";
@@ -40,10 +38,7 @@ export function OrganizationLevel({
 
   return (
     <Autocomplete
-      popoverClassName={cn(
-        "lg:border-0 lg:border-0 lg:shadow-none lg:rounded-none min-w-56 lg:max-w-72",
-        index !== 0 && "lg:border-l lg:border-secondary-400",
-      )}
+      popoverClassName="bg-card"
       key={`dropdown-${index}`}
       value={selectedLevels[index]?.id || ""}
       options={options}
@@ -58,7 +53,7 @@ export function OrganizationLevel({
       }
       disabled={index > selectedLevels.length}
       align="start"
-      showClearButton={false}
+      showClearButton
     />
   );
 }

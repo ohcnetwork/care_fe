@@ -1,7 +1,9 @@
 import { useRouter } from "@tanstack/react-router";
 import { ArrowLeft, Printer, Share2, TriangleAlert } from "lucide-react";
 import {
+  lazy,
   type ReactNode,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -18,7 +20,6 @@ import PageTitle from "@/components/Common/PageTitle";
 
 import PrintLoading from "@/CAREUI/misc/PrintLoading";
 import { useShortcutSubContext } from "@/context/ShortcutContext";
-import { PdfPages } from "@/print/PdfPages";
 import {
   getPdfPrintMethod,
   sharePdf,
@@ -28,6 +29,8 @@ import { TypstCompileError } from "@/print/typstClient";
 import { type TypstPdfOptions, useTypstPdf } from "@/print/useTypstPdf";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { isTouchDevice } from "@/Utils/utils";
+
+const PdfPages = lazy(() => import("@/print/PdfPages"));
 
 const ASSET_LABELS = {
   logo: "logo",
@@ -178,7 +181,9 @@ export default function TypstPrintPreview<TContent>({
             <PrintLoading />
           ) : (
             <>
-              <PdfPages url={url} />
+              <Suspense fallback={<PrintLoading />}>
+                <PdfPages url={url} />
+              </Suspense>
               {method === "iframe" && (
                 <iframe
                   ref={iframeRef}

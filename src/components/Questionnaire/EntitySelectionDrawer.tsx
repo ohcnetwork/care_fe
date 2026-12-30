@@ -139,9 +139,9 @@ export function EntitySelectionDrawer({
           <DrawerHeader className="flex shrink-0 flex-col items-stretch justify-start border-b border-gray-200 bg-white px-1 py-1">
             <div className="flex w-full items-center justify-between p-1">
               <Button
-                variant="link"
+                variant="tertiary"
                 onClick={closeDetails}
-                className="underline text-sm"
+                className="text-sm"
               >
                 {t("back")}
               </Button>

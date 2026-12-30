@@ -76,7 +76,8 @@ export const searchAppPath = () =>
 function isAppPath(value: string) {
   try {
     const origin = window.location.origin;
-    return new URL(value, origin).origin === origin;
+    const url = new URL(value, origin);
+    return url.origin === origin && !url.pathname.startsWith("//");
   } catch {
     return false;
   }
