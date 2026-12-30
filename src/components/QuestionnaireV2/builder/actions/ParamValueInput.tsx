@@ -27,7 +27,7 @@ import { questionOfRef } from "@/components/QuestionnaireV2/builder/actionVariab
 import {
   ActionVariableSources,
   contextValueLabel,
-  questionLabel,
+  createQuestionLabeler,
 } from "./labels";
 
 interface ParamValueInputProps {
@@ -52,7 +52,10 @@ function VariableSourceMenu({
 }) {
   const { t } = useTranslation();
   const questions = sources.questions.filter((entry) => !entry.unusable);
-  const questionPeers = questions.map((entry) => entry.question);
+  const labelFor = createQuestionLabeler(
+    questions.map((entry) => entry.question),
+    t,
+  );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -80,9 +83,7 @@ function VariableSourceMenu({
                 key={entry.question.id}
                 onSelect={() => onPick(entry.ref)}
               >
-                <span className="truncate">
-                  {questionLabel(entry.question, t, questionPeers)}
-                </span>
+                <span className="truncate">{labelFor(entry.question)}</span>
               </DropdownMenuItem>
             ))}
           </DropdownMenuGroup>
@@ -202,6 +203,10 @@ function MessagePreview({
     /(\{[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*\})/g,
   );
   if (parts.length < 3) return null;
+  const labelFor = createQuestionLabeler(
+    sources.questions.map((entry) => entry.question),
+    t,
+  );
   return (
     <p className="text-xs text-gray-500">
       {t("action_param_preview")}{" "}
@@ -216,11 +221,7 @@ function MessagePreview({
             className="rounded bg-primary-50 px-1 font-medium text-primary-800"
           >
             {question
-              ? questionLabel(
-                  question.question,
-                  t,
-                  sources.questions.map((entry) => entry.question),
-                )
+              ? labelFor(question.question)
               : contextValue
                 ? contextValueLabel(contextValue)
                 : ref}
@@ -271,11 +272,10 @@ export function ParamValueInput({
       );
       const label = question
         ? t("action_param_answer_of", {
-            question: questionLabel(
-              question.question,
-              t,
+            question: createQuestionLabeler(
               sources.questions.map((entry) => entry.question),
-            ),
+              t,
+            )(question.question),
           })
         : contextValue
           ? contextValueLabel(contextValue)

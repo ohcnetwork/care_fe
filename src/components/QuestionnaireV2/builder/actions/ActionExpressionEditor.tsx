@@ -12,7 +12,7 @@ import {
 import {
   ActionVariableSources,
   contextValueLabel,
-  questionLabel,
+  createQuestionLabeler,
 } from "./labels";
 
 interface ActionExpressionEditorProps {
@@ -62,16 +62,16 @@ export function ActionExpressionEditor({
     });
   };
 
+  const labelFor = createQuestionLabeler(
+    sources.questions.map((entry) => entry.question),
+    t,
+  );
   const chips = [
     ...sources.questions
       .filter((entry) => !entry.unusable)
       .map((entry) => ({
         key: entry.question.id,
-        label: questionLabel(
-          entry.question,
-          t,
-          sources.questions.map((item) => item.question),
-        ),
+        label: labelFor(entry.question),
         insert: compileRef(entry.ref),
       })),
     ...sources.contextValues.map((entry) => ({
