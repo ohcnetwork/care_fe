@@ -149,9 +149,19 @@ export const PractitionerSelector = ({
       enabled: !!currentOrganizationId,
     });
 
-  // Fetch all practitioners for search functionality
-  const { data: allPractitioners } = useQuery({
-    queryKey: ["allPractitioners", facilityId, searchQuery, showAllOrgs],
+  // All Dept. filters one roster locally. Keep empty searches separate so
+  // clearing the input skips filtering. My Dept. can send different IDs per term.
+  const {
+    data: allPractitioners,
+    isError: practitionersFailed,
+    refetch: retryPractitioners,
+  } = useQuery({
+    queryKey: [
+      "allPractitioners",
+      facilityId,
+      showAllOrgs && searchQuery ? null : searchQuery,
+      showAllOrgs,
+    ],
     queryFn: query(scheduleApi.appointments.availableUsers, {
       pathParams: { facilityId },
       queryParams: {
@@ -333,7 +343,12 @@ export const PractitionerSelector = ({
               placeholder={t("search_departments_and_practitioners")}
               aria-label={t("search_departments_and_practitioners")}
               value={searchQuery}
-              onValueChange={setSearchQuery}
+              onValueChange={(value) => {
+                setSearchQuery(value);
+                if (showAllOrgs && practitionersFailed && value) {
+                  void retryPractitioners({ cancelRefetch: false });
+                }
+              }}
               wrapperClassName="border-b border-gray-100 p-2 shadow-xs md:pt-2"
               className="text-base sm:text-sm"
             />
