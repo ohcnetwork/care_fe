@@ -29,6 +29,19 @@ test.describe("Account tabs search params", () => {
       .getByRole("tabpanel", { name: "Bed Charge Items" })
       .getByRole("tab", { name, exact: true });
 
+  test("opens the first tab for an unknown tab, without trapping Back", async ({
+    page,
+  }) => {
+    await page.goto(accountUrl("bed_charge_items"));
+    await expect(bedStatusTab(page, "All")).toBeVisible();
+
+    await page.goto(accountUrl("bogus"));
+    await expect(page).toHaveURL(/\/invoices(\?|$)/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/bed_charge_items(\?|$)/);
+  });
+
   test("writes the bed charge item status to the URL", async ({ page }) => {
     await page.goto(accountUrl("bed_charge_items"));
     await expect(bedStatusTab(page, "All")).toHaveAttribute(

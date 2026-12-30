@@ -767,6 +767,9 @@ function AccountShow({
           navigate({
             to: "/facility/$facilityId/billing/account/$accountId/$tab",
             params: { facilityId, accountId, tab: value },
+            // NavTabs redirects away from an unknown tab; replace that entry
+            // so that Back does not land on it again.
+            replace: !Object.hasOwn(tabs, tab),
             resetScroll: false,
           })
         }

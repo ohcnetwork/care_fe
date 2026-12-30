@@ -78,23 +78,25 @@ export const NavTabs = <TabKey extends string>({
   const { t } = useTranslation();
 
   const allTabKeys = keysOf(tabs).filter((key) => tabs[key].visible !== false);
+  const activeTab =
+    currentTab && allTabKeys.includes(currentTab) ? currentTab : allTabKeys[0];
   const { visibleTabs, showMoreTabs } = getTabsToShowAndShowMore(
     allTabKeys,
-    currentTab,
+    activeTab,
     showMoreAfterIndex,
   );
 
   useEffect(() => {
-    // escape from currentTab if it's visible is false
-    if (currentTab && tabs[currentTab].visible === false) {
+    // escape from currentTab if it's unknown or its visible is false
+    if (currentTab && !allTabKeys.includes(currentTab) && allTabKeys[0]) {
       onTabChange(allTabKeys[0]);
     }
-  }, [currentTab, allTabKeys, tabs, onTabChange]);
+  }, [currentTab, allTabKeys, onTabChange]);
 
   return (
     <Tabs
       {...props}
-      value={currentTab ?? allTabKeys[0]}
+      value={activeTab}
       onValueChange={(tab) => onTabChange(tab as TabKey)}
     >
       <div className="min-w-0 max-w-full overflow-x-auto">
