@@ -150,18 +150,19 @@ function CreatePasskeyForm({
     isPending,
     error,
   } = useMutation({
-    mutationFn: async () =>
+    mutationFn: async (signal: AbortSignal | undefined) =>
       mutate(passkeyApi.registerVerify)({
-        ...(await createPasskey(options, openSignal.current)),
+        ...(await createPasskey(options, signal)),
         name: name.trim(),
         // Later passkeys keep the setting that the Security tab shows.
         allow_passwordless: isFirstPasskey ? allowPasswordless : undefined,
       }),
-    onSuccess: () => {
+    onSuccess: (_, signal) => {
       toast.success(t("passkey_added"));
       queryClient.invalidateQueries({ queryKey: ["passkeys"] });
       queryClient.invalidateQueries({ queryKey: ["currentUser"] });
-      onClose();
+      // After a cancel, the dialog can be open again to add another passkey.
+      if (!signal?.aborted) onClose();
     },
     onError: (error) => {
       if (error instanceof HTTPError) onRefused();
@@ -174,7 +175,7 @@ function CreatePasskeyForm({
       setShowMissing(true);
       return;
     }
-    create();
+    create(openSignal.current);
   };
 
   return (

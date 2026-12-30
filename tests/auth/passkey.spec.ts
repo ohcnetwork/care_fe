@@ -6,6 +6,7 @@ import {
 } from "tests/helper/accountSecurity";
 import {
   backendHasPasskeys,
+  goOffline,
   holdPasskeyPrompt,
   VirtualAuthenticator,
 } from "tests/helper/passkey";
@@ -432,6 +433,175 @@ test.describe("Passkeys", () => {
           await expect(passkeySection(otherPage)).toContainText(
             "No passkeys yet",
           );
+        });
+      });
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+// The passkey API is mocked, so these also run without a passkey backend. The
+// user has no passkey there and confirms each change with the password.
+test.describe("Cancelled passkey changes", () => {
+  const PASSKEY_URL = "**/api/v1/auth/passkey";
+  const CREATION_OPTIONS = {
+    challenge_id: "challenge",
+    options: {
+      rp: { id: "localhost", name: "Care" },
+      user: { id: "dXNlcg", name: "user", displayName: "User" },
+      challenge: "Y2hhbGxlbmdl",
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+    },
+  };
+
+  async function openMockedSecurityTab(page: Page, user: Credentials) {
+    await VirtualAuthenticator.attach(page);
+    await page.route(STATUS_URL, (route) =>
+      route.fulfill({ json: { enabled: true } }),
+    );
+    await page.route(`${PASSKEY_URL}/?*`, (route) =>
+      route.fulfill({
+        json: {
+          count: 2,
+          results: [
+            { id: "laptop", name: "Ward laptop" },
+            { id: "phone", name: "Ward phone" },
+          ],
+        },
+      }),
+    );
+    await page.route(`${PASSKEY_URL}/register/options/`, (route) =>
+      route.fulfill({ json: CREATION_OPTIONS }),
+    );
+    await openSecurityTab(page, user);
+  }
+
+  async function openCreateStep(page: Page, user: Credentials) {
+    const dialog = await openAddPasskeyDialog(page);
+    await dialog.getByLabel("Password", { exact: true }).fill(user.password);
+    await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(dialog.getByLabel("Name", { exact: true })).toBeVisible();
+  }
+
+  function dialogButton(page: Page, name: string) {
+    return page.getByRole("dialog").getByRole("button", { name, exact: true });
+  }
+
+  test("a change cancelled while offline is not made later", async ({
+    browser,
+  }) => {
+    const user = await createRoleUser({ role: "Staff" });
+    const { context, page } = await newSignedInPage(browser, user);
+
+    try {
+      await openMockedSecurityTab(page, user);
+
+      await test.step("Revoke a passkey", async () => {
+        await chooseRowAction(page, "Ward laptop", "Revoke");
+        await page
+          .getByRole("dialog")
+          .getByLabel("Password", { exact: true })
+          .fill(user.password);
+        const goOnline = await goOffline(page);
+        await dialogButton(page, "Revoke passkey").click();
+        await dialogButton(page, "Cancel").click();
+        expect(await goOnline()).toEqual([]);
+        await expect(page.getByRole("dialog")).toBeHidden();
+      });
+
+      await test.step("Create a passkey, with the dialog open again", async () => {
+        await openCreateStep(page, user);
+        const goOnline = await goOffline(page);
+        await dialogButton(page, "Create passkey").click();
+        await dialogButton(page, "Cancel").click();
+        const dialog = await openAddPasskeyDialog(page);
+        await expect(
+          dialog.getByLabel("Password", { exact: true }),
+        ).toBeVisible();
+        expect(await goOnline()).toEqual([]);
+      });
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("a change that finishes after Cancel leaves the next dialog open", async ({
+    browser,
+  }) => {
+    const user = await createRoleUser({ role: "Staff" });
+    const { context, page } = await newSignedInPage(browser, user);
+
+    /** Cancels a sent change, and lets it finish once `openNext` has run. */
+    async function finishLate({
+      path,
+      submit,
+      openNext,
+      toast,
+    }: {
+      path: string;
+      submit: string;
+      openNext: () => Promise<unknown>;
+      toast: string;
+    }) {
+      let finish = () => {};
+      const finished = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      const url = `${PASSKEY_URL}${path}`;
+      await page.route(url, async (route) => {
+        await finished;
+        await route.fulfill({ json: {} });
+      });
+      const sent = page.waitForRequest(url);
+      await dialogButton(page, submit).click();
+      await sent;
+      await dialogButton(page, "Cancel").click();
+      await expect(page.getByRole("dialog")).toBeHidden();
+
+      await openNext();
+      finish();
+      await expectToast(page, toast);
+      // Not `toBeVisible`: a dialog is still visible while it animates out.
+      await expect(page.getByRole("dialog")).toHaveAttribute("data-open");
+      await dialogButton(page, "Cancel").click();
+      await expect(page.getByRole("dialog")).toBeHidden();
+    }
+
+    try {
+      await openMockedSecurityTab(page, user);
+
+      await test.step("Rename a passkey", async () => {
+        await chooseRowAction(page, "Ward laptop", "Rename");
+        await finishLate({
+          path: "/laptop/",
+          submit: "Rename passkey",
+          openNext: () => chooseRowAction(page, "Ward phone", "Rename"),
+          toast: "Passkey renamed",
+        });
+      });
+
+      await test.step("Revoke a passkey", async () => {
+        await chooseRowAction(page, "Ward laptop", "Revoke");
+        await page
+          .getByRole("dialog")
+          .getByLabel("Password", { exact: true })
+          .fill(user.password);
+        await finishLate({
+          path: "/laptop/revoke/",
+          submit: "Revoke passkey",
+          openNext: () => chooseRowAction(page, "Ward phone", "Revoke"),
+          toast: "Passkey revoked",
+        });
+      });
+
+      await test.step("Add a passkey", async () => {
+        await openCreateStep(page, user);
+        await finishLate({
+          path: "/register/verify/",
+          submit: "Create passkey",
+          openNext: () => openAddPasskeyDialog(page),
+          toast: "Passkey added",
         });
       });
     } finally {

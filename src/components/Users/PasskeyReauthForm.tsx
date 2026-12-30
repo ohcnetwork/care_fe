@@ -62,12 +62,16 @@ export function PasskeyReauthForm({
     error,
     reset,
   } = useMutation({
-    mutationFn: async () =>
-      onConfirm(
+    // Offline, this waits for the connection. By then the dialog can be closed,
+    // or open again for another change, so the signal comes from the submit.
+    mutationFn: async (signal: AbortSignal | undefined) => {
+      signal?.throwIfAborted();
+      return onConfirm(
         usePasskey
-          ? await reauthenticateWithPasskey(openSignal.current)
+          ? await reauthenticateWithPasskey(signal)
           : { password, code },
-      ),
+      );
+    },
   });
 
   const passwordMissing = !password;
@@ -79,7 +83,7 @@ export function PasskeyReauthForm({
       setShowMissing(true);
       return;
     }
-    confirm();
+    confirm(openSignal.current);
   };
 
   return (

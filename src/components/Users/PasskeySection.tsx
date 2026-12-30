@@ -74,6 +74,13 @@ function readSessionPasskeyId() {
     ?.passkey_id;
 }
 
+/**
+ * Closes the dialog of `passkey`. A request can finish after the user cancelled
+ * and opened the dialog of another passkey, which then stays open.
+ */
+const closeFor = (passkey: PasskeyRead) => (shown?: PasskeyRead) =>
+  shown?.id === passkey.id ? undefined : shown;
+
 /** The signed-in user's passkeys, in the Security tab. */
 export function PasskeySection() {
   const { t } = useTranslation();
@@ -109,7 +116,7 @@ export function PasskeySection() {
       silent: true,
     })(proof);
     toast.success(t("passkey_revoked"));
-    setToRevoke(undefined);
+    setToRevoke(closeFor(passkey));
     if (passkey.id === sessionPasskeyId) {
       await signOut();
       return;
@@ -257,7 +264,7 @@ export function PasskeySection() {
           {toRename && (
             <RenamePasskeyForm
               passkey={toRename}
-              onClose={() => setToRename(undefined)}
+              onClose={() => setToRename(closeFor(toRename))}
             />
           )}
         </DialogContent>

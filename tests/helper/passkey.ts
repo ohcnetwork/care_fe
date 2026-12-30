@@ -1,5 +1,5 @@
 import { apiBaseUrl } from "tests/helper/questionnaireV2";
-import { type CDPSession, type Page } from "tests/test";
+import { type CDPSession, type JSHandle, type Page } from "tests/test";
 
 /** Whether the backend under test has passkeys (`WEBAUTHN_ENABLED`). */
 export async function backendHasPasskeys(): Promise<boolean> {
@@ -52,6 +52,52 @@ export class VirtualAuthenticator {
 }
 
 /**
+ * Runs `trigger` in the page. Returns the passkey prompts and requests that
+ * the page starts in reaction, without the ones that only read (GET).
+ */
+function passkeyActivityAfter(trigger: JSHandle<() => void>) {
+  return trigger.evaluate(async (trigger) => {
+    const { fetch } = window;
+    const { credentials } = navigator;
+    const { create, get } = credentials;
+    const started: string[] = [];
+    window.fetch = (...args) => {
+      const url = String(args[0]);
+      const isRead = args[1]?.method === "GET";
+      if (url.includes("/passkey/") && !isRead) started.push(url);
+      return fetch(...args);
+    };
+    credentials.create = (options) => {
+      started.push("create prompt");
+      return create.call(credentials, options);
+    };
+    credentials.get = (options) => {
+      started.push("get prompt");
+      return get.call(credentials, options);
+    };
+    trigger();
+    // The page reacts in microtasks, which all run before this timer.
+    await new Promise((resolve) => setTimeout(resolve));
+    window.fetch = fetch;
+    Object.assign(credentials, { create, get });
+    return started;
+  });
+}
+
+/**
+ * Tells the page that it is offline. The returned function tells it that it is
+ * online again, and returns the passkey prompts and requests that it then
+ * starts.
+ */
+export async function goOffline(page: Page) {
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  const online = await page.evaluateHandle(
+    () => () => void window.dispatchEvent(new Event("online")),
+  );
+  return () => passkeyActivityAfter(online);
+}
+
+/**
  * Holds back the answer to the page's next passkey prompt, to test an answer
  * that comes just after the user closed the dialog.
  */
@@ -80,19 +126,7 @@ export async function holdPasskeyPrompt(page: Page, method: "create" | "get") {
     /** Waits until the authenticator has answered. The app doesn't know yet. */
     answered: () => held.evaluate(({ answered }) => answered),
     /** Gives the app the answer. Returns the passkey requests it then sends. */
-    release: () =>
-      held.evaluate(async ({ release }) => {
-        const { fetch } = window;
-        const sent: string[] = [];
-        window.fetch = (...args) => {
-          sent.push(String(args[0]));
-          return fetch(...args);
-        };
-        release();
-        // The app reacts in microtasks, which all run before this timer.
-        await new Promise((resolve) => setTimeout(resolve));
-        window.fetch = fetch;
-        return sent.filter((url) => url.includes("/passkey/"));
-      }),
+    release: async () =>
+      passkeyActivityAfter(await held.getProperty("release")),
   };
 }
