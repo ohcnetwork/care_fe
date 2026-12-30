@@ -10,7 +10,7 @@ import {
   SquareArrowOutUpRight,
   XIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -246,12 +246,10 @@ export function CreateInvoicePage({
     createMutation.mutate(payload);
   };
 
-  const getBaseComponent = (item: ChargeItemRead) => {
-    return item.unit_price_components?.find(
-      (c) => c.monetary_component_type === MonetaryComponentType.base,
-    );
-  };
-
+  const handleEditChargeItem = useCallback((item: ChargeItemRead) => {
+    setSelectedChargeItem(item);
+    setIsEditDialogOpen(true);
+  }, []);
   const handleLoadMore = () => {
     fetchNextPage();
   };
@@ -315,8 +313,6 @@ export function CreateInvoicePage({
   }, [canAddChargeItems, autoOpenPicker, hasPendingItem, chargeItems.length]);
 
   const tableHeadClass = "border-r border-gray-200 font-semibold text-center";
-  const tableCellClass =
-    "border-r border-gray-200 font-medium text-gray-950 text-sm";
 
   return (
     <div className="space-y-8 relative">
@@ -448,83 +444,21 @@ export function CreateInvoicePage({
                           </TableCell>
                         </TableRow>
                       ) : (
-                        chargeItems.map((item) => {
-                          const baseComponent = getBaseComponent(item);
-                          const baseAmount = baseComponent?.amount || "0";
-
-                          return (
-                            <TableRow
-                              key={item.id}
-                              className="border-b border-gray-200 hover:bg-muted/50"
-                            >
-                              <TableCell
-                                className={cn(tableCellClass, "align-middle")}
-                              >
-                                <div className="flex items-center p-1">
-                                  <Checkbox
-                                    checked={selection.isSelected(item.id)}
-                                    onCheckedChange={() =>
-                                      selection.toggle(item.id)
-                                    }
-                                  />
-                                </div>
-                              </TableCell>
-                              <TableCell
-                                className={cn(
-                                  tableCellClass,
-                                  "font-semibold min-w-40",
-                                )}
-                              >
-                                <div className="font-medium text-base">
-                                  {item.title}
-                                </div>
-                                <div className="text-xs text-gray-500">
-                                  {formatName(item.created_by)}
-                                  {" · "}
-                                  {formatDateTime(
-                                    item.created_date,
-                                    "hh:mm a - DD MMM, YYYY",
-                                  )}
-                                </div>
-                              </TableCell>
-                              <TableCell
-                                className={cn(tableCellClass, "text-center")}
-                              >
-                                {round(item.quantity)}
-                              </TableCell>
-                              <TableCell
-                                className={cn(tableCellClass, "text-right")}
-                              >
-                                <MonetaryDisplay amount={baseAmount} />
-                              </TableCell>
-                              <TableCell
-                                className={cn(
-                                  tableCellClass,
-                                  "max-w-32 whitespace-pre-wrap",
-                                )}
-                              >
-                                {formatName(item.performer_actor)}
-                              </TableCell>
-                              <TableCell className="text-right">
-                                <MonetaryDisplay
-                                  amount={item.total_price}
-                                  hideCurrency
-                                />
-                              </TableCell>
-                              <TableCell className="text-center">
-                                <ChargeItemActionsMenu
-                                  item={item}
-                                  facilityId={facilityId}
-                                  accountId={accountId}
-                                  onEdit={(item) => {
-                                    setSelectedChargeItem(item);
-                                    setIsEditDialogOpen(true);
-                                  }}
-                                />
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })
+                        chargeItems.map((item) => (
+                          <InvoiceChargeRow
+                            key={item.id}
+                            item={item}
+                            checked={selection.isSelected(item.id)}
+                            toggle={selection.toggle}
+                            accountId={accountId}
+                            facilityId={facilityId}
+                            onEdit={handleEditChargeItem}
+                            createdLabel={formatDateTime(
+                              item.created_date,
+                              "hh:mm a - DD MMM, YYYY",
+                            )}
+                          />
+                        ))
                       )}
                     </TableBody>
                   </Table>
@@ -919,3 +853,67 @@ export function CreateInvoicePage({
 }
 
 export default CreateInvoicePage;
+
+interface InvoiceChargeRowProps {
+  item: ChargeItemRead;
+  checked: boolean;
+  toggle: (id: string) => void;
+  accountId: string;
+  facilityId: string;
+  onEdit: (item: ChargeItemRead) => void;
+  createdLabel: string;
+}
+
+const InvoiceChargeRow = memo(function InvoiceChargeRow({
+  item,
+  checked,
+  toggle,
+  accountId,
+  facilityId,
+  onEdit,
+  createdLabel,
+}: InvoiceChargeRowProps) {
+  const tableCellClass =
+    "border-r border-gray-200 font-medium text-gray-950 text-sm";
+  const baseAmount =
+    item.unit_price_components?.find(
+      (c) => c.monetary_component_type === MonetaryComponentType.base,
+    )?.amount || "0";
+  return (
+    <TableRow className="border-b border-gray-200 hover:bg-muted/50">
+      <TableCell className={cn(tableCellClass, "align-middle")}>
+        <div className="flex items-center p-1">
+          <Checkbox checked={checked} onCheckedChange={() => toggle(item.id)} />
+        </div>
+      </TableCell>
+      <TableCell className={cn(tableCellClass, "font-semibold min-w-40")}>
+        <div className="font-medium text-base">{item.title}</div>
+        <div className="text-xs text-gray-500">
+          {formatName(item.created_by)}
+          {" · "}
+          {createdLabel}
+        </div>
+      </TableCell>
+      <TableCell className={cn(tableCellClass, "text-center")}>
+        {round(item.quantity)}
+      </TableCell>
+      <TableCell className={cn(tableCellClass, "text-right")}>
+        <MonetaryDisplay amount={baseAmount} />
+      </TableCell>
+      <TableCell className={cn(tableCellClass, "max-w-32 whitespace-pre-wrap")}>
+        {formatName(item.performer_actor)}
+      </TableCell>
+      <TableCell className="text-right">
+        <MonetaryDisplay amount={item.total_price} hideCurrency />
+      </TableCell>
+      <TableCell className="text-center">
+        <ChargeItemActionsMenu
+          item={item}
+          facilityId={facilityId}
+          accountId={accountId}
+          onEdit={onEdit}
+        />
+      </TableCell>
+    </TableRow>
+  );
+});

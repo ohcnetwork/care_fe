@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { ChargeItemRead } from "@/types/billing/chargeItem/chargeItem";
 
@@ -27,13 +27,16 @@ export function useChargeItemSelection(chargeItems: ChargeItemRead[]) {
 
   const isSelected = (id: string) => !excludedIds.has(id);
 
-  const toggle = (id: string) =>
-    setExcludedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const toggle = useCallback(
+    (id: string) =>
+      setExcludedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    [],
+  );
 
   // Only the items in the list change: a search can hide others, and those
   // keep their state.
