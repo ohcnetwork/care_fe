@@ -1,10 +1,5 @@
 import { faker } from "@faker-js/faker";
-import {
-  expect,
-  type Locator,
-  type Page,
-  type Request,
-} from "@playwright/test";
+import { expect, type Locator, type Page, type Request } from "tests/test";
 
 import { adminApiHeaders, apiBaseUrl } from "./questionnaireV2";
 import { expectAndDismissToast } from "./ui";
@@ -20,6 +15,8 @@ export interface StudioQuestion {
   repeats?: boolean;
   answer_option?: { value: string }[];
   enable_when?: { question: string; operator: string; answer: unknown }[];
+  /** `containerClasses` holds a group's sub-question layout preset. */
+  styling_metadata?: { classes?: string; containerClasses?: string };
   questions?: StudioQuestion[];
 }
 

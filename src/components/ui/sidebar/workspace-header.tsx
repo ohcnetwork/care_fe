@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { InputGroup } from "@/components/ui/input-group";
 import { Separator } from "@/components/ui/separator";
 import { useAppSidebar } from "@/components/ui/sidebar/app-sidebar-provider";
-import { FacilitySwitcher } from "@/components/ui/sidebar/facility/facility-switcher";
 import { OrganizationSwitcher } from "@/components/ui/sidebar/organization-switcher";
 import { PatientSwitcher } from "@/components/ui/sidebar/patient-switcher";
 import { ResponsibilitySwitcher } from "@/components/ui/sidebar/responsibility-switcher";
@@ -56,7 +55,9 @@ export function WorkspaceHeader({
     >
       <AppSidebarToggle />
       <Separator orientation="vertical" />
-      <div className="min-w-0 max-w-[min(20rem,65vw)]">
+      <div
+        className={cn("min-w-0 max-w-[min(20rem,65vw)]", patient && "ml-auto")}
+      >
         {patient ? (
           <PatientSwitcher />
         ) : responsibilityId ? (
@@ -66,13 +67,10 @@ export function WorkspaceHeader({
             organizations={user?.organizations ?? []}
             selectedOrganization={organization}
           />
-        ) : facility ? (
-          <FacilitySwitcher
-            facilities={user?.facilities ?? []}
-            selectedFacility={facility}
-          />
         ) : (
-          <span className="truncate text-sm font-medium">{t("care")}</span>
+          <span className="block truncate text-sm font-medium">
+            {facility?.name ?? t("care")}
+          </span>
         )}
       </div>
       {onSearch && (

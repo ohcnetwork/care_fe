@@ -1,8 +1,10 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type APIResponse } from "@playwright/test";
+import { SEEDED_MEDICINES } from "tests/helper/inventory";
+import { findSeededMedicine } from "tests/helper/medication";
 import { createQuestionnaireEncounter } from "tests/helper/questionnaire";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
+import { expect, test, type APIResponse } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -63,15 +65,22 @@ test("auto-selects the earliest purchased lot when lots share an expiry date", a
       );
       expect(pharmacy, "The test facility must have a Pharmacy").toBeDefined();
 
+      // Filtered by the medicine: specs add products, which can push the
+      // fixture's past the first page.
+      const paracetamol = await findSeededMedicine(
+        SEEDED_MEDICINES.paracetamol,
+        facilityId,
+      );
       const products = await responseData<{ results: ProductRead[] }>(
         await page.request.get(
-          `${apiUrl}/api/v1/facility/${facilityId}/product/?limit=100`,
+          `${apiUrl}/api/v1/facility/${facilityId}/product/?product_knowledge=${encodeURIComponent(paracetamol.slug)}&ordering=created_date&limit=100`,
           { headers },
         ),
       );
       const reference = products.results.find(
         ({ product_knowledge, charge_item_definition }) =>
-          product_knowledge.name === "Paracetamol" && charge_item_definition,
+          SEEDED_MEDICINES.paracetamol.name.test(product_knowledge.name) &&
+          charge_item_definition,
       );
       expect(
         reference,

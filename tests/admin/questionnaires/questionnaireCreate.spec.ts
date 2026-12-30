@@ -1,10 +1,10 @@
 import { faker } from "@faker-js/faker";
-import { expect, test, type Page } from "@playwright/test";
 import { atPath, expectHistoryIndex } from "tests/helper/history";
 import {
   QUESTIONNAIRE_DETAIL_URL,
   adminApiHeaders,
   apiBaseUrl,
+  countQuestionnairesViaApi,
   isQuestionnaireCreateRequest,
   questionnaireStatusRadio,
   questionnaireSubjectTypeRadio,
@@ -12,6 +12,7 @@ import {
 } from "tests/helper/questionnaireV2";
 import { withSearch } from "tests/helper/searchParams";
 import { expectToast } from "tests/helper/ui";
+import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
@@ -32,15 +33,6 @@ async function fetchQuestionnaire(id: string) {
   });
   expect(res.ok).toBe(true);
   return (await res.json()) as Record<string, unknown>;
-}
-
-async function countQuestionnairesTitled(title: string) {
-  const res = await fetch(
-    `${apiBaseUrl()}/api/v1/questionnaire/?${new URLSearchParams({ title })}`,
-    { headers: adminApiHeaders() },
-  );
-  expect(res.ok).toBe(true);
-  return ((await res.json()) as { count: number }).count;
 }
 
 /**
@@ -227,7 +219,7 @@ test.describe("Questionnaire v2 create (admin)", () => {
       await cancel.click();
       await expect(page).toHaveURL(atPath(LIST_PATH));
       expect(posts).toHaveLength(0);
-      expect(await countQuestionnairesTitled(titleText)).toBe(0);
+      expect(await countQuestionnairesViaApi({ title: titleText })).toBe(0);
     });
   });
 

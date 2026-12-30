@@ -49,6 +49,7 @@ import { usePermissions } from "@/context/PermissionContext";
 import { useShortcutSubContext } from "@/context/ShortcutContext";
 import { navigate } from "@/lib/router/navigate";
 import { cn } from "@/lib/utils";
+import { useFacilityVisitSearch } from "@/pages/Encounters/encounter-search/EncounterSearch";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
 import {
   getPartialId,
@@ -104,6 +105,7 @@ function PatientSearchPage({
   >(undefined);
   const [verificationOpen, setVerificationOpen] = useState(false);
   const { t } = useTranslation();
+  const visitSearch = useFacilityVisitSearch(facilityId);
 
   const [lookup, setLookup] = useState(initialLookup);
   const phoneNumber =
@@ -247,6 +249,7 @@ function PatientSearchPage({
                         />
                       ),
                   }}
+                  textSearch={visitSearch}
                   onSelect={(patientId) => {
                     if (patientId) {
                       navigate({
