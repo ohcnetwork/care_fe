@@ -474,6 +474,7 @@ export default function ReferralAvailabilitySettings({
             <ReferralAvailabilityForm
               key="new"
               scope={scope}
+              department={departmentQuery.data}
               onSaved={() => setEditingId(null)}
               onCancel={() => setEditingId(null)}
             />
@@ -495,6 +496,7 @@ export default function ReferralAvailabilitySettings({
               <ReferralAvailabilityForm
                 key={detailQuery.data.id}
                 scope={scope}
+                department={departmentQuery.data}
                 availability={detailQuery.data}
                 onSaved={() => setEditingId(null)}
                 onCancel={() => setEditingId(null)}
