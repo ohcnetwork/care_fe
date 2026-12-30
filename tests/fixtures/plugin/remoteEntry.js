@@ -112,6 +112,13 @@ export const get = (name) => {
               "Order action " + serviceRequestId,
             ),
         },
+        facilitySettingsNavItems: [
+          {
+            id: "care_test_plugin.settings",
+            name: "Test plugin settings",
+            url: "settings/test-plugin",
+          },
+        ],
       },
     };
   });
