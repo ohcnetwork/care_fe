@@ -448,7 +448,7 @@ test.describe("Admin organization lists", () => {
     if (rootOrgName) await deleteRootOrganization(rootOrgName);
   });
 
-  test("should open govt, suppliers, and responsibilities list routes", async ({
+  test("shows the correct directory for each organization type", async ({
     page,
   }) => {
     for (const type of ORGANIZATION_TYPES) {
@@ -458,14 +458,6 @@ test.describe("Admin organization lists", () => {
         page.getByRole("heading", { name: typeHeadingPattern(type) }),
       ).toBeVisible();
       if (type !== "govt") await expect(searchInput(page, type)).toBeVisible();
-    }
-  });
-
-  test("should show govt cards or flat sidebar rows per org type", async ({
-    page,
-  }) => {
-    for (const type of ORGANIZATION_TYPES) {
-      await gotoOrgTypeList(page, type);
 
       if (type === "govt") {
         await openGovtOrgDetailByName(page, rootOrgName, type);

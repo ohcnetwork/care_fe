@@ -231,9 +231,10 @@ test.describe("Department/Team Creation", () => {
 
     await createOrganization(page, departmentName, "Department", description);
 
-    await page
-      .getByRole("searchbox", { name: "Search departments..." })
-      .fill(departmentName);
+    const search = page.getByRole("searchbox", {
+      name: "Search departments...",
+    });
+    await search.fill(departmentName);
     await page
       .getByRole("list", { name: "Search departments..." })
       .getByRole("button", { name: departmentName })
@@ -242,16 +243,9 @@ test.describe("Department/Team Creation", () => {
     await expect(
       page.getByRole("heading", { name: departmentName }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("searchbox", { name: "Search departments..." }),
-    ).toHaveValue("");
-  });
+    await expect(search).toHaveValue("");
 
-  test("Tree search shows a message when nothing matches", async ({ page }) => {
-    await page
-      .getByRole("searchbox", { name: "Search departments..." })
-      .fill(faker.string.uuid());
-
+    await search.fill(faker.string.uuid());
     await expect(page.getByText("No departments found")).toBeVisible();
   });
 
