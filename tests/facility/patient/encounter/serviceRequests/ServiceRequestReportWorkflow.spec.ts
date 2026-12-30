@@ -383,6 +383,48 @@ test.describe("Service request report workflow", () => {
     });
   }
 
+  test("shares report creation between the inline panel and Results", async ({
+    page,
+  }) => {
+    await mockTestPlugin(page);
+    const fixture = await mockReportWorkflow(page, { hasReportCode: true });
+    let finish = () => {};
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await page.route(fixture.reportCollectionUrl, async (route) => {
+      await pending;
+      await route.fallback();
+    });
+    const create = page.getByRole("button", {
+      name: "Create Report",
+      exact: true,
+    });
+    try {
+      await test.step("Create from the inline panel and disable both forms while waiting", async () => {
+        await page.goto(`${fixture.url}?inlineReport=true`);
+        await expect(create).toHaveCount(2);
+        await expect(create.last()).toBeEnabled();
+        const creating = page.waitForRequest(fixture.reportCollectionUrl);
+        await create.first().click();
+        await creating;
+        await expect(create.first()).toBeDisabled();
+        await expect(create.last()).toBeDisabled();
+      });
+    } finally {
+      finish();
+    }
+
+    await test.step("Show the new report in both editors", async () => {
+      await expect(create).toHaveCount(0);
+      for (const name of ["Report", "Conclusion"]) {
+        await expect(
+          page.getByRole("textbox", { name, exact: true }),
+        ).toHaveText(fixture.report.conclusion);
+      }
+    });
+  });
+
   test("keeps an existing report editable after its template requirements are removed", async ({
     page,
   }) => {

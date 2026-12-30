@@ -1,3 +1,4 @@
+import type { ReportPanelControls } from "@/pluginTypes";
 import { Code } from "@/types/base/code/code";
 import { Interpretation } from "@/types/base/qualifiedRange/qualifiedRange";
 import { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
@@ -9,6 +10,7 @@ import {
 } from "@/types/emr/serviceRequest/serviceRequest";
 import { SpecimenRead } from "@/types/emr/specimen/specimen";
 import { SpecimenDefinitionRead } from "@/types/emr/specimenDefinition/specimenDefinition";
+import type { Ref } from "react";
 
 export interface DiagnosticReportFormProps {
   patientId: string;
@@ -62,4 +64,15 @@ export interface DiagnosticReportItemProps {
   facilityId: string;
   isMultipleDiagnosticReport: boolean;
   onReportSaved: (report: SavedReportSignal) => void;
+}
+
+/** The order's report panel: the report form plus the panel's controls. */
+export interface ReportWorkspaceProps extends DiagnosticReportFormProps {
+  controls: ReportPanelControls;
+}
+
+/** One report open in the panel, keyed by its id. */
+export interface ReportWorkspaceEditorProps extends ReportWorkspaceProps {
+  summary: DiagnosticReportRead;
+  ref: Ref<() => void>;
 }

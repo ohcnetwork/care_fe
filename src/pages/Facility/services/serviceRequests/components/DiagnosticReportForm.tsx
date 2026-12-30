@@ -1,4 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -52,25 +56,27 @@ export function DiagnosticReportForm({
   });
 
   // Creating a new diagnostic report
-  const { mutate: createDiagnosticReport, isPending: isCreatingReport } =
-    useMutation({
-      mutationFn: mutate(diagnosticReportApi.createDiagnosticReport, {
-        pathParams: {
-          patient_external_id: patientId,
-        },
-      }),
-      onSuccess: async () => {
-        toast.success(t("diagnostic_report_created_successfully"));
-        await queryClient.invalidateQueries({
-          queryKey: ["serviceRequest", facilityId, serviceRequestId],
-        });
+  const mutationKey = ["report-create", serviceRequestId];
+  const isCreatingReport = useIsMutating({ mutationKey }) > 0;
+  const { mutate: createDiagnosticReport } = useMutation({
+    mutationKey,
+    mutationFn: mutate(diagnosticReportApi.createDiagnosticReport, {
+      pathParams: {
+        patient_external_id: patientId,
       },
-    });
+    }),
+    onSuccess: async () => {
+      toast.success(t("diagnostic_report_created_successfully"));
+      await queryClient.invalidateQueries({
+        queryKey: ["serviceRequest", facilityId, serviceRequestId],
+      });
+    },
+  });
 
   function handleCreateReport(code?: Code) {
     if (
       disableEdit ||
-      isCreatingReport ||
+      queryClient.isMutating({ mutationKey }) ||
       serviceRequestStatus === ServiceRequestStatus.completed
     )
       return;

@@ -131,7 +131,7 @@ export function useDiagnosticReportSave({
   // Resolving a new observation may require a catalog lookup. Lock both
   // Results forms for that interval as well as the batch itself.
   const { mutateAsync: resolveDefinitions } = useMutation({
-    mutationKey: [...mutationKey, "definitions"],
+    mutationKey: [...mutationKey, "results", "definitions"],
     mutationFn: () =>
       resolveDefinitionSlugs(
         queryClient,
@@ -142,8 +142,19 @@ export function useDiagnosticReportSave({
     retry: false,
   });
   const { mutate: saveReport } = useBatchRequest({
-    mutationKey,
-    onSuccess: async ({ results }) => {
+    mutationKey: [...mutationKey, "results"],
+    scope: { id: `report-save-${report.id}` },
+    // Capture the comparison against the submitted observations here. A
+    // subsequent render can replace the hook's onSuccess callback.
+    onMutate: () => draft.resetObservations,
+    onSuccess: async ({ results }, _requests, resetSubmittedObservations) => {
+      // The report update runs last so its response includes the saved observations.
+      const updated = results.find(
+        (result) => result.reference_id === "update-report",
+      )?.data as DiagnosticReportRead | undefined;
+      if (updated?.id === report.id) {
+        draft.saved(updated);
+      }
       toast.success(
         t(
           results.some(
@@ -161,16 +172,20 @@ export function useDiagnosticReportSave({
           queryKey: ["diagnosticReport", report.id],
         }),
       ]);
-      draft.resetDraft();
+      resetSubmittedObservations();
       onSaved();
       onReportSaved({ id: report.id, savedAt: Date.now() });
     },
+    onError: () =>
+      void queryClient.invalidateQueries({
+        queryKey: ["diagnosticReport", report.id],
+      }),
   });
   const isReadOnly =
     disableEdit ||
-    !fullReport ||
     isSubmitting ||
-    fullReport.status === DiagnosticReportStatus.final;
+    report.status === DiagnosticReportStatus.final ||
+    fullReport?.status !== DiagnosticReportStatus.preliminary;
 
   async function handleSubmit() {
     if (isReadOnly || queryClient.isMutating({ mutationKey })) return;
@@ -201,8 +216,7 @@ export function useDiagnosticReportSave({
         report.id,
       ]);
       if (
-        !currentReport ||
-        currentReport.status === DiagnosticReportStatus.final ||
+        currentReport?.status !== DiagnosticReportStatus.preliminary ||
         queryClient.isMutating({ mutationKey })
       )
         return;

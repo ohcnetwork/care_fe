@@ -117,12 +117,20 @@ export type ServiceRequestComponentType = React.FC<{
   serviceRequestId: string;
 }>;
 
+export interface ReportPanelControls {
+  reportId?: string;
+  selectReport: (id: string) => void;
+  /** Supply an existing plugin action to open the report in a sheet. Omit to embed it inline. */
+  sheetTrigger?: React.ReactElement;
+}
+
 /** Order-level actions, mounted once even before a diagnostic report exists. */
 export type ServiceRequestActionsComponentType = React.FC<{
   serviceRequestId: string;
   facilityId: string;
   patientId: string;
   readOnly: boolean;
+  renderReport?: (controls: ReportPanelControls) => React.ReactNode;
 }>;
 
 export type NoteMessageInputComponentType = React.FC<{

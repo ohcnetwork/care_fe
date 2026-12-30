@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -135,12 +136,15 @@ function getReviewText(
   report: DiagnosticReportRead,
   fullReport: DiagnosticReportRead | undefined,
   draft: ReturnType<typeof useConclusionDraft>["draft"],
+  resultDraft: ReturnType<typeof useConclusionDraft>["resultDraft"],
 ) {
   const conclusion =
     draft?.text ?? fullReport?.conclusion ?? report.conclusion ?? "";
   const unsavedResults =
-    draft?.source === "results" &&
-    draft.text !== (fullReport?.conclusion ?? "");
+    !!resultDraft?.observations ||
+    (!!draft &&
+      draft.source !== "review" &&
+      draft.text !== (fullReport?.conclusion ?? ""));
 
   return { conclusion, unsavedResults };
 }
@@ -155,7 +159,8 @@ export function useDiagnosticReportReview({
 }: UseDiagnosticReportReviewProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { draft, setConclusion } = useConclusionDraft(report.id, "review");
+  const { draft, resultDraft, setConclusion, saved, discard } =
+    useConclusionDraft(report.id, "review");
   const {
     data: fullReport,
     isPending: isLoadingReport,
@@ -173,10 +178,20 @@ export function useDiagnosticReportReview({
     enabled: isExpanded,
   });
 
+  // Review observes every report, even when its editor is closed.
+  const locked =
+    report.status === DiagnosticReportStatus.final ||
+    (!!fullReport && fullReport.status !== DiagnosticReportStatus.preliminary);
+  useEffect(() => {
+    if (locked && (draft || resultDraft)) discard(report.id);
+  }, [locked, draft, resultDraft, discard, report.id]);
+
   const mutationKey = ["report-save", report.id];
   const isUpdatingReport = useIsMutating({ mutationKey }) > 0;
+  const readOnly = locked || disableEdit || isUpdatingReport;
   const { mutate: updateDiagnosticReport } = useMutation({
-    mutationKey,
+    mutationKey: [...mutationKey, "approve"],
+    scope: { id: `report-save-${report.id}` },
     mutationFn: mutate(diagnosticReportApi.updateDiagnosticReport, {
       pathParams: {
         patient_external_id: patientId,
@@ -185,8 +200,7 @@ export function useDiagnosticReportReview({
     }),
     onSuccess: (updatedReport: DiagnosticReportRead) => {
       toast.success(t("diagnostic_report_approved_successfully"));
-      queryClient.setQueryData(["diagnosticReport", report.id], updatedReport);
-      setConclusion();
+      saved(updatedReport);
       queryClient.invalidateQueries({
         queryKey: ["serviceRequest", facilityId, serviceRequestId],
       });
@@ -207,6 +221,7 @@ export function useDiagnosticReportReview({
     report,
     fullReport,
     draft,
+    resultDraft,
   );
   const {
     files,
@@ -224,11 +239,9 @@ export function useDiagnosticReportReview({
   );
   const canApprove =
     !!fullReport &&
-    fullReport.status === DiagnosticReportStatus.preliminary &&
+    !readOnly &&
     !isReportError &&
     !isFetchingReport &&
-    !disableEdit &&
-    !isUpdatingReport &&
     !unsavedResults &&
     verified &&
     hasContent;
@@ -254,9 +267,11 @@ export function useDiagnosticReportReview({
     refetchReport,
     files,
     isFilesFetched,
-    isUpdatingReport,
+    readOnly,
     conclusion,
-    onConclusionChange: setConclusion,
+    onConclusionChange: (text: string) => {
+      if (fullReport) setConclusion(text, fullReport.conclusion ?? "");
+    },
     unsavedResults,
     missingImages,
     retryFiles,
