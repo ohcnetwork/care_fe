@@ -31,6 +31,7 @@ npm run playwright:test:ui                              # Interactive Playwright
 - CI uses Playwright's built-in `--shard=N/16` with `fullyParallel: true` to distribute tests across 16 runners. To change the count, update both `TEST_SHARDS` and the `shard` matrix in `.github/workflows/playwright.yaml`.
 - The setup project runs independent login and fixture setup tasks in parallel while preserving facility → patient → account dependencies.
 - Shard artifacts use Playwright's blob reporter; the report job merges them into one HTML report.
+- Each shard restores its own PostgreSQL database. For the published backend, CI caches the default fixtures by image digest, runner configuration and clinic day (Asia/Kolkata). On a miss, shards load fixtures in parallel from the migrated snapshot. Shard 2 caches its result before test setup. Backend overrides built from source always load fresh fixtures.
 - Use `--shard=N/TOTAL` to split a local run across shards.
 - Run specific test directories to iterate faster: `npx playwright test tests/auth/`
 - Set `PLAYWRIGHT_PORT` (default 4000) to serve the preview build on another port. With `REACT_CARE_API_URL`, `POSTGRES_DB` and `PLAYWRIGHT_DB_SNAPSHOT` set for each checkout, several checkouts can run against their own backend and database at the same time. Pass `--project=chromium` in each checkout: the `vite-modules` dev server always uses port 4100, and a local run reuses a server that already listens there, so a second checkout would load the first checkout's source modules.
