@@ -29,6 +29,9 @@ interface OrgSelectorProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
   isLoading?: boolean;
+  loadMoreRef?: (node: Element | null) => void;
+  isFetchingNextPage?: boolean;
+  onRetry?: () => void;
   organizations?: {
     results: Array<{
       id: string;
@@ -47,6 +50,9 @@ export function OrgSelector({
   searchQuery,
   onSearchChange,
   isLoading,
+  loadMoreRef,
+  isFetchingNextPage,
+  onRetry,
   organizations,
   className,
   triggerClassName,
@@ -82,16 +88,23 @@ export function OrgSelector({
         className="text-base sm:text-sm"
       />
       <CommandList className="scrollbar-gutter-auto">
-        <CommandEmpty>{t("no_organizations_found")}</CommandEmpty>
+        {!isLoading && !onRetry && (
+          <CommandEmpty>{t("no_organizations_found")}</CommandEmpty>
+        )}
         <CommandGroup>
           {isLoading ? (
             <div className="flex items-center justify-center py-6">
               <Spinner className="size-6 animate-spin" />
             </div>
           ) : (
-            organizations?.results.map((org) => (
+            organizations?.results.map((org, i) => (
               <CommandItem
                 key={org.id}
+                ref={
+                  open && i === organizations.results.length - 1
+                    ? loadMoreRef
+                    : undefined
+                }
                 value={org.id}
                 onSelect={() => onToggle(org.id)}
               >
@@ -109,6 +122,16 @@ export function OrgSelector({
             ))
           )}
         </CommandGroup>
+        {isFetchingNextPage && (
+          <div role="status" className="py-2 text-center text-sm">
+            {t("loading")}
+          </div>
+        )}
+        {onRetry && (
+          <CommandItem value="retry-organizations" onSelect={onRetry}>
+            {t("organizations_fetch_error")} {t("try_again")}
+          </CommandItem>
+        )}
       </CommandList>
     </Command>
   );
