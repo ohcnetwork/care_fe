@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Building, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +10,8 @@ import useAuthUser from "@/hooks/useAuthUser";
 import organizationApi from "@/types/organization/organizationApi";
 import { WorkspaceOrganizationRead } from "@/types/workspace/workspace";
 import query from "@/Utils/request/query";
+
+const PAGE_SIZE = 50;
 
 interface WorkspaceInstanceOrganizationSelectorProps {
   value: string[];
@@ -27,13 +29,18 @@ export function WorkspaceInstanceOrganizationSelector({
   const { t } = useTranslation();
   const user = useAuthUser();
   const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["workspace-organization-options", user.id, search],
-    // One debounced page: the list can hold every organization of a state.
-    // Selected organizations come from `organizations`, not from this page.
+    queryKey: ["workspace-organization-options", user.id, search, limit],
+    // The list can hold every organization of a state, so fetch a page at a
+    // time; "Load More" raises the limit. Selected organizations come from
+    // `organizations`, not from this list.
+    // ponytail: refetches the whole list on each "Load More"; switch to
+    // useInfiniteQuery with offsets if people page past a few hundred.
     queryFn: query.debounced(organizationApi.list, {
-      queryParams: { name: search || undefined, limit: 50 },
+      queryParams: { name: search || undefined, limit },
     }),
+    placeholderData: keepPreviousData,
   });
   const removeOrganization = (id: string) => {
     if (disabled) return;
@@ -48,9 +55,17 @@ export function WorkspaceInstanceOrganizationSelector({
       <OrgSelector
         selected={value}
         searchQuery={search}
-        onSearchChange={setSearch}
+        onSearchChange={(next) => {
+          setSearch(next);
+          setLimit(PAGE_SIZE);
+        }}
         isLoading={isLoading}
         organizations={data}
+        onLoadMore={
+          data && data.count > data.results.length
+            ? () => setLimit((current) => current + PAGE_SIZE)
+            : undefined
+        }
         onToggle={(id) => {
           if (disabled) return;
           if (value.includes(id)) {

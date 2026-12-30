@@ -1355,6 +1355,45 @@ test("instance organization access searches, replaces, and clears grants while p
   });
 });
 
+test("instance organization search loads more than one page of matches", async ({
+  page,
+}) => {
+  const record = workspace("instance");
+  const api = await mockWorkspaceApi(page, { records: [record] });
+  const sharedName = `Shared ${faker.string.alphanumeric(8)}`;
+  const matches = Array.from({ length: 51 }, (_, index) => ({
+    ...api.roleOrganizations[0],
+    id: faker.string.uuid(),
+    name: `${sharedName} ${String(index + 1).padStart(2, "0")}`,
+  }));
+  api.roleOrganizations.push(...matches);
+  const last = matches[matches.length - 1];
+  const access = page.getByRole("region", {
+    name: "Organizations with access",
+    exact: true,
+  });
+  const matchOptions = page.getByRole("option", { name: sharedName });
+  const loadMore = page.getByRole("option", { name: "Load More", exact: true });
+
+  await page.goto(`/admin/workspaces/${record.data.id}/edit`);
+  await openGeneralSettings(page);
+  await access.getByRole("button", { name: /^Search Organizations$/i }).click();
+  await page
+    .getByPlaceholder("Search Organizations", { exact: true })
+    .fill(sharedName);
+  await expect(matchOptions).toHaveCount(50);
+  await expect(page.getByRole("option", { name: last.name })).toHaveCount(0);
+
+  await loadMore.click();
+  await expect(matchOptions).toHaveCount(51);
+  await expect(loadMore).toHaveCount(0);
+  await page.getByRole("option", { name: last.name, exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(
+    access.getByRole("button", { name: `Remove ${last.name}`, exact: true }),
+  ).toBeVisible();
+});
+
 test("facility configuration stays scoped and saves department access separately", async ({
   page,
 }) => {

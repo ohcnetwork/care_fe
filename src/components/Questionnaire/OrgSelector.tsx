@@ -36,6 +36,8 @@ interface OrgSelectorProps {
       description?: string;
     }>;
   };
+  /** Shown as a "Load More" item after the results when given. */
+  onLoadMore?: () => void;
   className?: string;
   triggerClassName?: string;
 }
@@ -48,6 +50,7 @@ export function OrgSelector({
   onSearchChange,
   isLoading,
   organizations,
+  onLoadMore,
   className,
   triggerClassName,
 }: OrgSelectorProps) {
@@ -107,6 +110,15 @@ export function OrgSelector({
                 {selected.includes(org.id) && <Check className="size-4" />}
               </CommandItem>
             ))
+          )}
+          {!isLoading && onLoadMore && (
+            <CommandItem
+              value="load-more"
+              onSelect={onLoadMore}
+              className="justify-center text-primary-700"
+            >
+              {t("load_more")}
+            </CommandItem>
           )}
         </CommandGroup>
       </CommandList>

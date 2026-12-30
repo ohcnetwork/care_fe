@@ -348,12 +348,14 @@ export const readFileAsDataURL = async (file: File) => {
   return result_base64 as string;
 };
 
-export function deepFreeze<T>(obj: T): T {
-  // Skipping frozen objects also stops cycles: obj is frozen before recursing.
-  if (!obj || typeof obj !== "object" || Object.isFrozen(obj)) return obj;
+export function deepFreeze<T>(obj: T, seen = new WeakSet<object>()): T {
+  // `seen` stops cycles. A frozen object is still walked: it can be a shallow
+  // freeze with mutable children.
+  if (!obj || typeof obj !== "object" || seen.has(obj)) return obj;
 
+  seen.add(obj);
   Object.freeze(obj);
-  Object.values(obj).forEach(deepFreeze);
+  Object.values(obj).forEach((value) => deepFreeze(value, seen));
   return obj;
 }
 
