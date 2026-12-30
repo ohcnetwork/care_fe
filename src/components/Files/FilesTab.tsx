@@ -7,7 +7,11 @@ import { FilesPage } from "@/components/Files/FileSubTab";
 import { getPermissions } from "@/common/Permissions";
 
 import { usePermissions } from "@/context/PermissionContext";
-import { useCareAppTabs } from "@/hooks/useCareApps";
+import {
+  CareAppTab,
+  useCareAppTabKey,
+  useCareAppTabs,
+} from "@/hooks/useCareApps";
 import { useQueryParams } from "@/lib/router/queryParams";
 import { fileListSearch } from "@/lib/router/search/patient";
 import {
@@ -59,6 +63,12 @@ export const FilesTab = ({
   const canEdit =
     !readOnly &&
     (type === FileType.ENCOUNTER ? canWriteCurrentEncounter : canWritePatient);
+
+  const pluginTabKey = useCareAppTabKey(patient, encounter, [
+    type,
+    readOnly,
+    canEdit,
+  ]);
 
   const associatingId =
     {
@@ -114,14 +124,13 @@ export const FilesTab = ({
           />
         </TabsContent>
 
-        {Object.entries(pluginTabs).map(([pluginName, Component]) => {
+        {Object.entries(pluginTabs).map(([pluginName, tab]) => {
           return (
             <TabsContent key={pluginName} value={pluginName}>
-              <Component
-                type={type}
-                patient={patient}
-                encounter={encounter}
-                readOnly={readOnly}
+              <CareAppTab
+                key={pluginTabKey}
+                tab={tab}
+                tabProps={{ type, patient, encounter, readOnly }}
               />
             </TabsContent>
           );

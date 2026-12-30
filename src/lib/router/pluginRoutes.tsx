@@ -4,7 +4,7 @@ import {
   useParams,
   useRouter,
 } from "@tanstack/react-router";
-import { useLayoutEffect, useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 
 import { getOrganizationTabRoutes, useCareApps } from "@/hooks/useCareApps";
 
@@ -203,27 +203,55 @@ export function PluginRouteAttacher() {
   const careApps = useCareApps();
   const router = useRouter();
 
-  const definitions = useMemo(
+  const sources = useMemo(
     () =>
-      careApps.flatMap((app) =>
-        app.isLoading
-          ? []
-          : Object.entries({
-              ...app.routes,
-              ...getOrganizationTabRoutes(app),
-            }).map(([path, render]) => ({
-              plugin: app.slug,
-              path,
-              render: render as PluginRouteRender,
-            })),
-      ),
+      careApps
+        .filter((app) => !app.isLoading)
+        .filter(
+          (app) =>
+            app.organizationTabs?.length ||
+            Object.keys(app.routes ?? {}).length,
+        ),
     [careApps],
   );
+  const previous = useRef<{
+    router: typeof router;
+    sources: typeof sources;
+  } | null>(null);
 
   useLayoutEffect(() => {
-    if (definitions.length === 0 && !hasAttached) return;
+    // A manifest can finish loading without contributing any routes. Compare
+    // before creating organization renderers, which are new functions each time.
+    const last = previous.current;
+    if (
+      last?.router === router &&
+      last.sources.length === sources.length &&
+      sources.every((app, i) => {
+        const other = last.sources[i];
+        return (
+          app.slug === other.slug &&
+          app.routes === other.routes &&
+          app.organizationTabs === other.organizationTabs
+        );
+      })
+    ) {
+      return;
+    }
+    previous.current = { router, sources };
+    if (sources.length === 0 && !hasAttached) return;
+
+    const definitions = sources.flatMap((app) =>
+      Object.entries({
+        ...app.routes,
+        ...getOrganizationTabRoutes(app),
+      }).map(([path, render]) => ({
+        plugin: app.slug,
+        path,
+        render: render as PluginRouteRender,
+      })),
+    );
     attachPluginRoutes(router, definitions);
-  }, [router, definitions]);
+  }, [router, sources]);
 
   return null;
 }
