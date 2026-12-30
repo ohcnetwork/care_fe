@@ -454,10 +454,13 @@ test.describe("Patient Files", () => {
     page,
   }) => {
     const inputFileName = faker.system.fileName();
+    let markCompleteCalls = 0;
 
     await page.route(
       "**/api/v1/files/*/mark_upload_completed/",
       async (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        markCompleteCalls += 1;
         await route.fulfill({
           status: 500,
           contentType: "application/json",
@@ -466,18 +469,10 @@ test.describe("Patient Files", () => {
       },
     );
 
-    await page.getByRole("button", { name: "Add Files" }).click();
-    await expect(page.locator('input[type="file"]')).toBeAttached();
-    await page
-      .locator('input[type="file"]')
-      .setInputFiles(`tests/fixtures/images/${fileName}`);
-
-    await expect(
-      page.getByRole("textbox", { name: "File Name" }).first(),
-    ).toBeVisible();
-    await page
+    await openFilesTab(page);
+    const dialog = await chooseFilesToUpload(page, FILE_FIXTURES.png);
+    await dialog
       .getByRole("textbox", { name: "File Name" })
-      .first()
       .fill(inputFileName);
 
     const markCompletePromise = page.waitForResponse(
@@ -486,13 +481,17 @@ test.describe("Patient Files", () => {
         response.request().method() === "POST",
     );
 
-    await page.getByRole("button", { name: "Upload" }).click();
+    const uploadButton = dialog.getByRole("button", { name: "Upload" });
+    await uploadButton.click();
     const response = await markCompletePromise;
     expect(response.status()).toBe(500);
+    expect(markCompleteCalls).toBe(1);
 
-    await expect(
-      page.getByText("Error while marking file upload as complete"),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Upload" })).toBeEnabled();
+    const errorToast = toastRegion(page).getByText(
+      "Error while marking file upload as complete",
+    );
+    await expect(errorToast).toHaveCount(1);
+    await expect(errorToast).toBeVisible();
+    await expect(uploadButton).toBeEnabled();
   });
 });
