@@ -34,8 +34,9 @@ type RouteFunction<T extends string> = (
 
 /**
  * Plugin pages: a path pattern (`/a/:id`, `/a/*`) maps to a render function
- * that gets the path params. The host attaches each one as a route under the
- * signed-in layout (`src/lib/router/pluginRoutes.tsx`).
+ * that gets the path params. The host attaches `routes` under the signed-in
+ * layout and `publicRoutes` under the public layout
+ * (`src/lib/router/pluginRoutes.tsx`).
  */
 export type AppRoutes = {
   [K in string]: RouteFunction<K>;
@@ -324,6 +325,12 @@ type SupportedPluginExtensions =
 export type PluginManifest = {
   plugin: string;
   routes?: AppRoutes;
+  /**
+   * Pages for signed-out users and patients, like the core sign-in pages
+   * (`src/routes/_public/`). They render without the staff shell, and a
+   * signed-in staff user goes to `/`.
+   */
+  publicRoutes?: AppRoutes;
   extends?: readonly SupportedPluginExtensions[];
   navItems?: NavigationLink[];
   billingNavItems?: NavigationLink[];

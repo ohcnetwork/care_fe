@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import {
   type AnyRoute,
   createRoute,
@@ -13,13 +14,20 @@ import { PluginErrorBoundary } from "@/components/Common/PluginErrorBoundary";
 import { foldLayoutFlags } from "@/lib/router/layoutFlags";
 import type { RouteStaticData } from "@/lib/router/staticData";
 
-/** Parent for plugin routes: the signed-in layout (`src/routes/_app.tsx`). */
-const PLUGIN_PARENT_ROUTE_ID = "/_app";
+/**
+ * Parents for plugin routes: the signed-in layout (`src/routes/_app.tsx`)
+ * for manifest `routes`, the public layout (`src/routes/_public.tsx`) for
+ * `publicRoutes`.
+ */
+const PLUGIN_PARENT_ROUTE_IDS = { app: "/_app", public: "/_public" } as const;
+
+type PluginRouteArea = keyof typeof PLUGIN_PARENT_ROUTE_IDS;
 
 type PluginRouteRender = (params: Record<string, string>) => React.ReactNode;
 
 export interface PluginRouteDefinition {
   plugin: string;
+  area: PluginRouteArea;
   path: string;
   render: PluginRouteRender;
 }
@@ -48,20 +56,21 @@ function hasChildren(route: AnyRoute) {
 }
 
 /**
- * The deepest core layout route (a route with children) whose path is a
- * prefix of the plugin path. For example, the settings layout for
+ * The deepest core layout route (a route with children) below `parent` whose
+ * path is a prefix of the plugin path. For example, the settings layout for
  * `/facility/$facilityId/settings/encounter`. A route param matches any
  * segment.
  */
 function findLayoutRoute(
   routes: readonly AnyRoute[],
+  parent: AnyRoute,
   fullPath: string,
 ): AnyRoute | undefined {
   const segments = pathSegments(fullPath);
   let layout: AnyRoute | undefined;
   let depth = -1;
   for (const route of routes) {
-    if (!hasChildren(route)) continue;
+    if (!hasChildren(route) || !route.id.startsWith(`${parent.id}/`)) continue;
     const prefix = pathSegments(route.fullPath);
     if (prefix.length >= segments.length || prefix.length <= depth) continue;
     const matches = prefix.every((segment, index) =>
@@ -106,6 +115,18 @@ function inheritedGuards(layout: AnyRoute | undefined, parent: AnyRoute) {
 const baseChildren = new WeakMap<AnyRoute, AnyRoute[]>();
 const attachedPluginRoutes = new WeakMap<AnyRoute, Set<AnyRoute>>();
 let hasAttached = false;
+/** Every enabled plugin's manifest has loaded and its routes are attached. */
+let pluginRoutesReady = false;
+
+/**
+ * True while an unknown path (the `_app/$` splat) can still become a plugin
+ * page. The `_app` guard then holds a signed-out user on the loading screen,
+ * instead of sending them to the sign-in, so a plugin's public page opens
+ * when its manifest loads.
+ */
+export function isAwaitingPluginRoute(matches: readonly { routeId: string }[]) {
+  return !pluginRoutesReady && matches.at(-1)?.routeId === "/_app/$";
+}
 
 function PluginRouteComponent({
   plugin,
@@ -132,17 +153,24 @@ export function attachPluginRoutes(
   router: ReturnType<typeof useRouter>,
   definitions: PluginRouteDefinition[],
 ) {
-  const parent = router.routesById[PLUGIN_PARENT_ROUTE_ID] as
-    AnyRoute | undefined;
-  if (!parent) {
-    console.error(`Plugin route parent "${PLUGIN_PARENT_ROUTE_ID}" not found`);
-    return;
+  const parents = {} as Record<PluginRouteArea, AnyRoute>;
+  for (const [area, id] of Object.entries(PLUGIN_PARENT_ROUTE_IDS)) {
+    const parent = router.routesById[id] as AnyRoute | undefined;
+    if (!parent) {
+      console.error(`Plugin route parent "${id}" not found`);
+      return;
+    }
+    if (!baseChildren.has(parent)) {
+      baseChildren.set(parent, [...((parent.children as AnyRoute[]) ?? [])]);
+    }
+    parents[area as PluginRouteArea] = parent;
   }
 
-  if (!baseChildren.has(parent)) {
-    baseChildren.set(parent, [...((parent.children as AnyRoute[]) ?? [])]);
-  }
-  const previous = attachedPluginRoutes.get(parent) ?? new Set();
+  const previous = new Set(
+    Object.values(parents).flatMap((parent) => [
+      ...(attachedPluginRoutes.get(parent) ?? []),
+    ]),
+  );
   const corePaths = new Set(
     Object.keys(router.routesByPath).filter((fullPath) => {
       const route = router.routesByPath[fullPath] as AnyRoute;
@@ -153,9 +181,12 @@ export function attachPluginRoutes(
     (route) => !previous.has(route),
   );
 
-  const pluginRoutes: AnyRoute[] = [];
+  const pluginRoutes = new Map<AnyRoute, AnyRoute[]>(
+    Object.values(parents).map((parent) => [parent, []]),
+  );
   const seen = new Set<string>();
-  for (const { plugin, path, render } of definitions) {
+  for (const { plugin, area, path, render } of definitions) {
+    const parent = parents[area];
     const routerPath = toRouterPath(path);
     const fullPath = routeFullPath(routerPath);
     if (corePaths.has(fullPath)) {
@@ -167,9 +198,9 @@ export function attachPluginRoutes(
     if (seen.has(fullPath)) continue;
     seen.add(fullPath);
 
-    const layout = findLayoutRoute(coreRoutes, fullPath);
+    const layout = findLayoutRoute(coreRoutes, parent, fullPath);
     const guards = inheritedGuards(layout, parent);
-    pluginRoutes.push(
+    pluginRoutes.get(parent)!.push(
       createRoute({
         getParentRoute: () => parent,
         path: routerPath,
@@ -186,8 +217,10 @@ export function attachPluginRoutes(
     );
   }
 
-  parent.addChildren([...(baseChildren.get(parent) ?? []), ...pluginRoutes]);
-  attachedPluginRoutes.set(parent, new Set(pluginRoutes));
+  for (const [parent, routes] of pluginRoutes) {
+    parent.addChildren([...(baseChildren.get(parent) ?? []), ...routes]);
+    attachedPluginRoutes.set(parent, new Set(routes));
+  }
   hasAttached = true;
   router.setRoutes(router.buildRouteTree());
   void router.invalidate();
@@ -195,28 +228,37 @@ export function attachPluginRoutes(
 
 /**
  * Mount once inside the router. Each time the set of loaded plugin manifests
- * changes, their `routes` and `organizationTabs` pages are attached to the
- * TanStack tree. Until then, the `_app/$` splat shows a spinner for an
- * unknown path.
+ * changes, their `routes`, `organizationTabs` and `publicRoutes` pages are
+ * attached to the TanStack tree. Until then, the `_app/$` splat shows a
+ * spinner for an unknown staff path, and the loading screen for a signed-out
+ * user.
  */
 export function PluginRouteAttacher() {
   const careApps = useCareApps();
   const router = useRouter();
+  // Observes the list query of `PluginEngine`; it does not fetch.
+  const { isPending } = useQuery({
+    queryKey: ["enabled-plugins"],
+    enabled: false,
+  });
+  const ready = !isPending && careApps.every((app) => !app.isLoading);
 
   const definitions = useMemo(
     () =>
-      careApps.flatMap((app) =>
-        app.isLoading
-          ? []
-          : Object.entries({
-              ...app.routes,
-              ...getOrganizationTabRoutes(app),
-            }).map(([path, render]) => ({
-              plugin: app.slug,
-              path,
-              render: render as PluginRouteRender,
-            })),
-      ),
+      careApps.flatMap((app) => {
+        if (app.isLoading) return [];
+        const define = (area: PluginRouteArea, routes: object) =>
+          Object.entries(routes).map(([path, render]) => ({
+            plugin: app.slug,
+            area,
+            path,
+            render: render as PluginRouteRender,
+          }));
+        return [
+          ...define("app", { ...app.routes, ...getOrganizationTabRoutes(app) }),
+          ...define("public", { ...app.publicRoutes }),
+        ];
+      }),
     [careApps],
   );
 
@@ -224,6 +266,13 @@ export function PluginRouteAttacher() {
     if (definitions.length === 0 && !hasAttached) return;
     attachPluginRoutes(router, definitions);
   }, [router, definitions]);
+
+  // Runs after the attach above, so the guards see the plugin routes.
+  useLayoutEffect(() => {
+    if (pluginRoutesReady === ready) return;
+    pluginRoutesReady = ready;
+    void router.invalidate();
+  }, [router, ready]);
 
   return null;
 }
