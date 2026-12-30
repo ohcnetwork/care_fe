@@ -104,10 +104,7 @@ function resolveInteractiveHosts(shortcutId: string): HTMLElement[] {
 
 // Only the topmost (last-rendered) open overlay can receive a shortcut. Actions
 // chosen from the command dialog skip it and run against what's underneath.
-function resolveBestHost(
-  hosts: HTMLElement[],
-  skipCommandDialog = false,
-): HTMLElement | undefined {
+function resolveShortcutScope(skipCommandDialog: boolean) {
   const isActiveOverlay = (overlay: Element) =>
     !skipCommandDialog || !overlay.querySelector(COMMAND_DIALOG_SELECTOR);
 
@@ -115,21 +112,38 @@ function resolveBestHost(
     .filter(isActiveOverlay)
     .at(-1);
 
-  if (topOverlay) {
-    return hosts.filter((host) => topOverlay.contains(host)).at(-1);
-  }
+  if (topOverlay) return topOverlay;
 
   const hasBlockingOverlay = [
     ...document.querySelectorAll(MOUNTED_OVERLAY_SELECTOR),
   ].some(isActiveOverlay);
 
-  return hasBlockingOverlay ? undefined : hosts[0];
+  return hasBlockingOverlay ? null : document;
 }
 
-export function canRunFromCommandDialog(shortcutId: string) {
-  return (
-    resolveBestHost(resolveInteractiveHosts(shortcutId), true) !== undefined
-  );
+function resolveBestHost(hosts: HTMLElement[], skipCommandDialog: boolean) {
+  const scope = resolveShortcutScope(skipCommandDialog);
+  if (!scope) return undefined;
+  if (scope === document) return hosts[0];
+  return hosts.filter((host) => scope.contains(host)).at(-1);
+}
+
+// All actions in a single menu build see the same page. Only keep the IDs,
+// and resolve the live target again when an action is actually invoked.
+export function getCommandDialogActionIds() {
+  const ids = new Set<string>();
+  const scope = resolveShortcutScope(true);
+  if (!scope) return ids;
+
+  for (const badge of document.querySelectorAll("[data-shortcut-id]")) {
+    const id = badge.getAttribute("data-shortcut-id");
+    if (!id || ids.has(id)) continue;
+    const host = badge.closest<HTMLElement>(INTERACTIVE_HOST_SELECTOR);
+    if (host && scope.contains(host) && isRenderedAndEnabled(host)) {
+      ids.add(id);
+    }
+  }
+  return ids;
 }
 
 export function shortcutActionHandler(

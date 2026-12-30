@@ -46,6 +46,9 @@ interface ShortcutContextType {
 
 const ShortcutContext = createContext<ShortcutContextType | null>(null);
 
+// Only badges that depend on Alt/Option need to update when it changes.
+export const OptionPressedContext = createContext(false);
+
 interface ShortcutProviderProps {
   children: React.ReactNode;
   /**
@@ -130,7 +133,7 @@ export function ShortcutProvider({
   }, [subContext, isMobile]);
 
   // Set up facility shortcuts
-  useKeyboardShortcuts(
+  const { isOptionPressed } = useKeyboardShortcuts(
     ["global", ...expandShortcutContext(subContext || "")],
     handlers,
     subContext,
@@ -152,7 +155,9 @@ export function ShortcutProvider({
 
   return (
     <ShortcutContext.Provider value={value}>
-      {children}
+      <OptionPressedContext.Provider value={isOptionPressed}>
+        {children}
+      </OptionPressedContext.Provider>
     </ShortcutContext.Provider>
   );
 }
