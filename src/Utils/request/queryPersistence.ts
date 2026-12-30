@@ -8,7 +8,13 @@ import {
 export async function persistQueryCache(
   options: PersistQueryClientRootOptions,
 ) {
-  await persistQueryClientRestore(options);
+  try {
+    await persistQueryClientRestore(options);
+  } catch {
+    // TanStack discards an unreadable snapshot and rethrows. Still subscribe
+    // so the next cache change can save a fresh snapshot in this session.
+    console.warn("Failed to restore the query cache");
+  }
 
   // TanStack throttles storage writes after scanning the cache. Coalesce
   // synchronous changes before that scan, including bulk invalidation at login.
