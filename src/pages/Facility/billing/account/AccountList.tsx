@@ -288,8 +288,11 @@ export function AccountList({
     tags: selectedTags,
   });
 
+  // Scoped by facility and patient, so one patient's list never shows
+  // another's cached accounts; a tag save refreshes this same entry.
+  const accountsQueryKey = ["accounts", facilityId, patientId, qParams];
   const { data: response, isLoading } = useQuery({
-    queryKey: ["accounts", qParams],
+    queryKey: accountsQueryKey,
     queryFn: query.debounced(accountApi.listAccount, {
       pathParams: { facilityId },
       queryParams: {
@@ -356,9 +359,7 @@ export function AccountList({
       facilityId={facilityId}
       currentTags={account.tags ?? []}
       onUpdate={() => {
-        queryClient.invalidateQueries({
-          queryKey: ["accounts", qParams],
-        });
+        queryClient.invalidateQueries({ queryKey: accountsQueryKey });
       }}
       patientId={account.patient.id}
       trigger={
