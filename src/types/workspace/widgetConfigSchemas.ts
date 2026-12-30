@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import { z } from "zod";
 
 import { Classification } from "@/types/emr/activityDefinition/activityDefinition";
+import { DiagnosticReportStatus } from "@/types/emr/diagnosticReport/diagnosticReport";
 import {
   ENCOUNTER_CLASS,
   EncounterStatus,
@@ -290,6 +291,15 @@ export const detectedIssuesConfigSchema = z.strictObject({
   limit: widgetLimitSchema,
 });
 
+export const diagnosticReportsConfigSchema = z.strictObject({
+  // The server no longer accepts reports in the modified status.
+  status: z
+    .enum(DiagnosticReportStatus)
+    .exclude([DiagnosticReportStatus.modified])
+    .optional(),
+  limit: widgetLimitSchema,
+});
+
 // These validators use only object, string, boolean, integer, array, and enum
 // keywords, all supported by CARE's JSON Schema form contract.
 function toJsonSchema(schema: z.ZodType): JSONSchema2020 {
@@ -302,6 +312,7 @@ const responsesJsonSchema = toJsonSchema(responsesConfigSchema);
 const serviceRequestsJsonSchema = toJsonSchema(serviceRequestsConfigSchema);
 const referralsJsonSchema = toJsonSchema(referralsConfigSchema);
 const detectedIssuesJsonSchema = toJsonSchema(detectedIssuesConfigSchema);
+const diagnosticReportsJsonSchema = toJsonSchema(diagnosticReportsConfigSchema);
 const vitalsJsonSchema = toJsonSchema(vitalsConfigSchema);
 const outstandingOrdersJsonSchema = toJsonSchema(outstandingOrdersConfigSchema);
 const currentMedicationsJsonSchema = toJsonSchema(
@@ -634,6 +645,25 @@ function detectedIssuesSchema(t: TFunction): JSONSchema2020 {
   };
 }
 
+function diagnosticReportsSchema(t: TFunction): JSONSchema2020 {
+  const properties = diagnosticReportsJsonSchema.properties!;
+  return {
+    ...diagnosticReportsJsonSchema,
+    title: t("workspace_test_results"),
+    properties: {
+      status: {
+        ...titledEnum(properties.status, (status) => t(status)),
+        title: t("workspace_widget_report_status"),
+        description: t("workspace_widget_report_status_hint"),
+      },
+      limit: {
+        ...limitProperty(properties.limit, t),
+        description: t("workspace_widget_test_results_limit_hint"),
+      },
+    },
+  };
+}
+
 const coreConfigSchemas = {
   allergies: noConfigSchema,
   symptoms: noConfigSchema,
@@ -647,6 +677,7 @@ const coreConfigSchemas = {
   recent_encounters: recentEncountersSchema,
   referrals: referralsSchema,
   detected_issues: detectedIssuesSchema,
+  diagnostic_reports: diagnosticReportsSchema,
   quick_actions: noConfigSchema,
   favorite_forms: noConfigSchema,
   draft_forms: noConfigSchema,

@@ -65,6 +65,11 @@ export const encounterServiceRequestListSearch = z.object({
 /** The diagnostic reports tab, of an encounter or in the patient history. */
 export const diagnosticReportListSearch = z.object({
   reportId: searchString(),
+  /**
+   * The test whose reports the list shows, as `system|code`, or `all` for
+   * every report. Without it, the list shows one entry per test.
+   */
+  test: searchString(),
   /** The title of a service request; the list shows its reports. */
   activityDefinition: searchString(),
 });

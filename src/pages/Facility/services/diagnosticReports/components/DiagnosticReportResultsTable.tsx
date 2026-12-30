@@ -57,7 +57,7 @@ function rangeLine(key: number, label?: string, range = "") {
   );
 }
 
-function renderReferenceRange(
+export function renderReferenceRange(
   referenceRange?: ObservationReferenceRange[],
   qualifiedRanges?: QualifiedRange[],
 ): ReactNode {
@@ -107,7 +107,7 @@ function renderReferenceRange(
   );
 }
 
-function interpretationLabel(interpretation?: Interpretation) {
+export function interpretationLabel(interpretation?: Interpretation) {
   return interpretation?.code?.display || interpretation?.display;
 }
 

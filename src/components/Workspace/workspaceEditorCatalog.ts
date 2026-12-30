@@ -26,6 +26,7 @@ import {
   Star,
   Stethoscope,
   Tags,
+  TestTubes,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -98,6 +99,13 @@ export const CORE_WIDGET_CATALOG: WorkspaceWidgetCatalogItem[] = [
     labelKey: "workspace_outstanding_orders",
     descriptionKey: "workspace_outstanding_orders_description",
     icon: FlaskConical,
+    group: "clinical",
+  },
+  {
+    type: "diagnostic_reports",
+    labelKey: "workspace_test_results",
+    descriptionKey: "workspace_test_results_description",
+    icon: TestTubes,
     group: "clinical",
   },
   {
