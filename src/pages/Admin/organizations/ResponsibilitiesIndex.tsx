@@ -322,6 +322,40 @@ function DetailPanel({
   );
 }
 
+// Keep keystrokes local so the directory only rerenders for a new query.
+function ResponsibilitySearch({
+  onSearch,
+}: {
+  onSearch: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState("");
+  const searchInputId = useId();
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => onSearch(search), 500);
+    return () => window.clearTimeout(timeoutId);
+  }, [onSearch, search]);
+
+  return (
+    <div className="border-b border-gray-200 p-3">
+      <div className="relative">
+        <Label htmlFor={searchInputId} className="sr-only">
+          {t("responsibility_search")}
+        </Label>
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+        <Input
+          id={searchInputId}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t("responsibility_search")}
+          className="h-9 pl-8 text-sm"
+        />
+      </div>
+    </div>
+  );
+}
+
 /** Searchable directory of responsibilities shown beside the detail panel. */
 function ResponsibilityList({
   selectedId,
@@ -333,14 +367,7 @@ function ResponsibilityList({
   mobile?: boolean;
 }) {
   const { t } = useTranslation();
-  const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const searchInputId = useId();
-
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => setDebouncedSearch(search), 500);
-    return () => window.clearTimeout(timeoutId);
-  }, [search]);
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ["organization", "list", OrgType.ROLE, debouncedSearch],
@@ -443,22 +470,7 @@ function ResponsibilityList({
         mobile ? "" : "h-full shadow-sm",
       )}
     >
-      <div className="border-b border-gray-200 p-3">
-        <div className="relative">
-          <Label htmlFor={searchInputId} className="sr-only">
-            {t("responsibility_search")}
-          </Label>
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
-          <Input
-            id={searchInputId}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("responsibility_search")}
-            className="h-9 pl-8 text-sm"
-          />
-        </div>
-      </div>
-
+      <ResponsibilitySearch onSearch={setDebouncedSearch} />
       <div className="flex-1 overflow-y-auto">{listBody}</div>
     </div>
   );
