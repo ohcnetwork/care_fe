@@ -60,6 +60,7 @@ import query from "@/Utils/request/query";
 import { formatName } from "@/Utils/utils";
 import { Code } from "@/types/base/code/code";
 import {
+  MEDICATION_HISTORY_STATUSES,
   MedicationRequestCreate,
   MedicationRequestDosageInstruction,
   MedicationRequestRead,
@@ -447,8 +448,7 @@ export function MedicationStatementQuestion({
                   queryParams: {
                     limit,
                     offset,
-                    status:
-                      "active,on_hold,draft,unknown,ended,completed,cancelled",
+                    status: MEDICATION_HISTORY_STATUSES.join(","),
                   },
                 })({ signal });
                 return response as PaginatedResponse<MedicationRequestRead>;
