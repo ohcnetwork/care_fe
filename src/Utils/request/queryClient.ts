@@ -51,6 +51,9 @@ persistQueryCache({
   queryClient,
   persister: localStoragePersister,
   buster: localStorage.getItem("app-version") ?? "0.0.0",
+  dehydrateOptions: {
+    shouldDehydrateQuery: ({ meta }) => meta?.persist === true,
+  },
 });
 
 export function clearQueryPersistenceCache() {
