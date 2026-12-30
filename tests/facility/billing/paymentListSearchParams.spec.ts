@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "tests/test";
 
+import { createLocation } from "tests/helper/locations";
 import {
   applyOptionFilter,
+  clearSelectedMultiFilter,
   expectNoSelectedMultiFilters,
   expectSelectedMultiFilter,
 } from "tests/helper/multiFilter";
@@ -69,6 +71,36 @@ test.describe("Payment list search params", () => {
 
     await expectStatusFilter(page, /cancelled/i);
     await expect(page).toHaveURL(/[?&]status=cancelled(&|$)/);
+  });
+
+  test("restores the location filter from a reloaded URL and clears it", async ({
+    page,
+    request,
+  }) => {
+    const location = await createLocation(request, facilityId);
+
+    await test.step("The location in the URL shows in the toolbar", async () => {
+      const filtered = paymentListRequest(
+        page,
+        (params) => params.get("location") === location.id,
+      );
+      await page.goto(listUrl({ location: location.id }));
+      await filtered;
+
+      await expectSelectedMultiFilter(page, /^location$/i, location.name);
+    });
+
+    await test.step("Clearing it removes it from the next request", async () => {
+      const unfiltered = paymentListRequest(
+        page,
+        (params) => !params.has("location"),
+      );
+      await clearSelectedMultiFilter(page, /^location$/i);
+      await unfiltered;
+
+      await expect(page).not.toHaveURL(/[?&]location=/);
+      await expectNoSelectedMultiFilters(page);
+    });
   });
 
   test("ignores invalid filters in a bookmarked URL", async ({ page }) => {
