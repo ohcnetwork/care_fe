@@ -1,5 +1,5 @@
 import { createFacility } from "tests/helper/facilitySeed";
-import { getFacilityId, getFacilityName } from "tests/support/facilityId";
+import { getFacilityId } from "tests/support/facilityId";
 import { expect, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -10,7 +10,6 @@ test("doesn't show the previous facility's services after switching facility", a
   page,
   request,
 }) => {
-  const facilityName = await getFacilityName(request);
   const other = await createFacility(request);
 
   await page.goto(`/facility/${getFacilityId()}/services`);
@@ -29,8 +28,11 @@ test("doesn't show the previous facility's services after switching facility", a
   );
 
   // Switch inside the app: a page load would empty the query cache.
-  await page.getByRole("button", { name: facilityName, exact: true }).click();
-  await page.getByRole("menuitem", { name: other.name, exact: true }).click();
+  await page.getByRole("link", { name: "View Dashboard", exact: true }).click();
+  await page
+    .getByRole("tabpanel", { name: "Facilities" })
+    .getByRole("link", { name: `${other.name} View facility details` })
+    .click();
   await expect(page).toHaveURL(new RegExp(`/facility/${other.id}/overview$`));
   await page
     .locator('[data-sidebar="sidebar"]')
