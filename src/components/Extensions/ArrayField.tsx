@@ -5,6 +5,7 @@ import {
   Path,
   useController,
   useFieldArray,
+  useFormContext,
   useWatch,
 } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -317,9 +318,18 @@ function PrimitiveArrayField<TFieldValues extends FieldValues>({
     basePath ? `${basePath}.${metadata.name}` : metadata.name
   ) as Path<TFieldValues>;
   const { field } = useController({ control, name: fieldPath });
-  // Include indexed child edits before adding or removing an array item.
-  const currentValue = useWatch({ control, name: fieldPath });
-  const values: unknown[] = Array.isArray(currentValue) ? currentValue : [];
+  const { getValues } = useFormContext<TFieldValues>();
+  // Individual inputs already watch their own values. The list only needs
+  // the length for rendering, and reads the latest edits on add or remove.
+  const length = useWatch({
+    control,
+    name: fieldPath,
+    compute: (value) => (Array.isArray(value) ? value.length : 0),
+  });
+  const getItems = (): unknown[] => {
+    const items = getValues(fieldPath);
+    return Array.isArray(items) ? items : [];
+  };
   const itemMeta = metadata.itemMetadata;
 
   const append = () => {
@@ -338,7 +348,7 @@ function PrimitiveArrayField<TFieldValues extends FieldValues>({
     } else if (itemMeta?.type === "array") {
       value = [];
     }
-    field.onChange([...values, value]);
+    field.onChange([...getItems(), value]);
   };
 
   return (
@@ -355,8 +365,7 @@ function PrimitiveArrayField<TFieldValues extends FieldValues>({
           onClick={append}
           disabled={
             metadata.readOnly ||
-            (metadata.maxItems !== undefined &&
-              values.length >= metadata.maxItems)
+            (metadata.maxItems !== undefined && length >= metadata.maxItems)
           }
         >
           <Plus className="h-4 w-4 mr-1" />
@@ -366,13 +375,13 @@ function PrimitiveArrayField<TFieldValues extends FieldValues>({
       {metadata.description && (
         <p className="text-sm text-muted-foreground">{metadata.description}</p>
       )}
-      {values.length === 0 ? (
+      {length === 0 ? (
         <div className="border rounded-md p-8 text-center text-muted-foreground">
           {t("no_items_added_yet")}
         </div>
       ) : (
         <div className="space-y-3">
-          {values.map((_, index) => (
+          {Array.from({ length }, (_, index) => (
             <div key={index} className="flex items-start gap-2">
               <SchemaField
                 metadata={{
@@ -395,14 +404,14 @@ function PrimitiveArrayField<TFieldValues extends FieldValues>({
                 onClick={() => {
                   if (!metadata.readOnly) {
                     field.onChange(
-                      values.filter((_, itemIndex) => itemIndex !== index),
+                      getItems().filter((_, itemIndex) => itemIndex !== index),
                     );
                   }
                 }}
                 disabled={
                   metadata.readOnly ||
                   (metadata.minItems !== undefined &&
-                    values.length <= metadata.minItems)
+                    length <= metadata.minItems)
                 }
               >
                 <Trash2 className="h-4 w-4 text-red-500" />
@@ -411,7 +420,7 @@ function PrimitiveArrayField<TFieldValues extends FieldValues>({
           ))}
         </div>
       )}
-      {metadata.minItems !== undefined && values.length < metadata.minItems && (
+      {metadata.minItems !== undefined && length < metadata.minItems && (
         <p className="text-sm text-red-500">
           {t("array_min_items_required", { count: metadata.minItems })}
         </p>
