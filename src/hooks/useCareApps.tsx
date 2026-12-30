@@ -1,7 +1,11 @@
 import { Spinner } from "@/components/ui/spinner";
+import { useAuthContext } from "@/hooks/useAuthUser";
 import { PluginManifest, PluginManifestWithMeta } from "@/pluginTypes";
+import type { EncounterRead } from "@/types/emr/encounter/encounter";
+import type { PatientRead } from "@/types/emr/patient/patient";
+import { useParams } from "@tanstack/react-router";
 import { CableIcon } from "lucide-react";
-import { Suspense, createContext, useContext } from "react";
+import { Suspense, createContext, useContext, useMemo } from "react";
 
 import { PluginErrorBoundary } from "@/components/Common/PluginErrorBoundary";
 import OrganizationLayout from "@/pages/Organization/components/OrganizationLayout";
@@ -42,6 +46,7 @@ const withSuspense = <T extends object>(
     return (
       <PluginErrorBoundary
         pluginName={pluginName}
+        resetKey={props}
         fallback={
           <div className="flex items-center justify-center gap-2 py-6">
             <CableIcon
@@ -74,25 +79,55 @@ const withSuspense = <T extends object>(
   };
 };
 
+// Tabs may hold drafts. Never reuse their state across records, sessions,
+// route scopes or changes in access, even when the plugin stays loaded.
+export function useCareAppTabKey(
+  patient: PatientRead | undefined,
+  encounter: EncounterRead | undefined,
+  context: readonly (string | boolean | undefined)[],
+) {
+  const { user, patientToken } = useAuthContext();
+  const params = useParams({ strict: false });
+  return JSON.stringify([
+    params,
+    user?.id,
+    user?.is_superuser,
+    user?.permissions,
+    patientToken?.createdAt,
+    patient?.id,
+    patient?.permissions,
+    encounter?.id,
+    encounter?.facility?.id,
+    encounter?.status,
+    encounter?.permissions,
+    ...context,
+  ]);
+}
+
 export const useCareAppTabs = <T extends object>(key: keyof PluginManifest) => {
   const careApps = useCareApps();
 
-  return careApps.reduce<Record<string, React.FC<T>>>((acc, app) => {
-    if (app.isLoading) {
-      return acc;
-    }
+  // Rebuilding these component types on every render remounts the active
+  // tab, losing edits and restarting its requests. Callers key the tab by record.
+  return useMemo(() => {
+    return careApps.reduce<Record<string, React.FC<T>>>((acc, app) => {
+      if (app.isLoading) {
+        return acc;
+      }
 
-    const tabs = app[key] as Record<string, React.ComponentType<T>> | undefined;
-    if (!tabs) {
-      return acc;
-    }
+      const tabs = app[key] as
+        Record<string, React.ComponentType<T>> | undefined;
+      if (!tabs) {
+        return acc;
+      }
 
-    const appTabs = Object.entries(tabs).reduce((acc, [key, Component]) => {
-      return { ...acc, [key]: withSuspense(Component, app.plugin) };
+      const appTabs = Object.entries(tabs).reduce((acc, [key, Component]) => {
+        return { ...acc, [key]: withSuspense(Component, app.plugin) };
+      }, {});
+
+      return { ...acc, ...appTabs };
     }, {});
-
-    return { ...acc, ...appTabs };
-  }, {});
+  }, [careApps, key]);
 };
 
 /**
