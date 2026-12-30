@@ -9,6 +9,7 @@ import PrintLoading from "@/CAREUI/misc/PrintLoading";
 
 import "react-pdf/dist/Page/TextLayer.css";
 
+import { getScrollParent } from "@/Utils/getScrollParent";
 import "@/lib/pdfWorker";
 
 const MAX_PAGE_WIDTH = 900;
@@ -16,13 +17,17 @@ const MAX_PAGE_WIDTH = 900;
 function PreviewPage({
   pageNumber,
   width,
+  scrollParent,
   shortDocument,
 }: {
   pageNumber: number;
   width: number;
+  scrollParent: HTMLElement | null;
   shortDocument: boolean;
 }) {
   const { ref, inView } = useInView({
+    // The desktop shell clips pages before the viewport margin can see them.
+    root: scrollParent,
     rootMargin: "1200px 0px",
     skip: shortDocument,
     initialInView: pageNumber === 1,
@@ -50,15 +55,17 @@ function PreviewPage({
 export default function PdfPages({ url }: { url: string }) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
+  const [scrollParent, setScrollParent] = useState<HTMLElement | null>(null);
   const [width, setWidth] = useState<number>();
   const [pageCount, setPageCount] = useState(0);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setWidth(entry.contentRect.width),
-    );
+    const observer = new ResizeObserver(([entry]) => {
+      setWidth(entry.contentRect.width);
+      setScrollParent(getScrollParent(container));
+    });
     observer.observe(container);
     return () => observer.disconnect();
   }, []);
@@ -82,6 +89,7 @@ export default function PdfPages({ url }: { url: string }) {
               key={i}
               pageNumber={i + 1}
               width={Math.min(width, MAX_PAGE_WIDTH)}
+              scrollParent={scrollParent}
               shortDocument={pageCount <= 3}
             />
           ))}

@@ -17,6 +17,7 @@ import {
   PERMISSION_CREATE_ORGANIZATION,
 } from "@/common/Permissions";
 
+import { getScrollParent } from "@/Utils/getScrollParent";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { usePermissions } from "@/context/PermissionContext";
@@ -141,18 +142,6 @@ function DotSeparator() {
       aria-hidden="true"
     />
   );
-}
-
-function getScrollParent(node: HTMLElement | null): HTMLElement | null {
-  let el = node?.parentElement;
-  while (el) {
-    const { overflowY } = getComputedStyle(el);
-    if (overflowY === "auto" || overflowY === "scroll") {
-      return el;
-    }
-    el = el.parentElement;
-  }
-  return null;
 }
 
 export default function RoleOrganizationConnections({ organization }: Props) {
