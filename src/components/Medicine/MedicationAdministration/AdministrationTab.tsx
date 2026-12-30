@@ -746,6 +746,7 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
 
       {selectedMedication && administrationRequest && (
         <MedicineAdminDialog
+          key={selectedMedication.id}
           open={dialogOpen}
           onOpenChange={(open) => {
             setDialogOpen(open);

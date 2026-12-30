@@ -8,20 +8,7 @@ import {
   getTimingBounds,
   MedicationRequestDosageInstruction,
 } from "@/types/emr/medicationRequest/medicationRequest";
-import { decimal, round, roundUp } from "@/Utils/decimal";
-
-/**
- * Round to accounting precision for dosage/medication display.
- * If the fractional part is all zeros (e.g. "5.00"), the decimal portion is omitted.
- */
-function roundDosage(value: string | number | Decimal): string {
-  const fixed = round(value);
-  const [intPart, fracPart] = fixed.split(".");
-  if (fracPart && /^0+$/.test(fracPart)) {
-    return intPart;
-  }
-  return fixed;
-}
+import { decimal, isEqual, roundUp } from "@/Utils/decimal";
 
 /**
  * Unit codes that can be dispensed as whole, billable items. Any other unit
@@ -31,28 +18,56 @@ function roundDosage(value: string | number | Decimal): string {
  */
 const DISPENSABLE_UNIT_CODES = ["{tbl}", "{count}"];
 
+// Retain all clinical decimal places. The request form also pads whole doses.
+function formatDoseValue(
+  value: string | Decimal,
+  mode: "compact" | "input" = "compact",
+): string {
+  const dose = decimal(value);
+  if (mode === "compact" && dose.isInteger()) return dose.toFixed();
+  return dose.toFixed(Math.max(2, dose.decimalPlaces()));
+}
+
+/** A single prescribed or recorded dose. */
+export function formatDoseQuantity(
+  dose?: DosageQuantity,
+  mode: "compact" | "input" = "compact",
+) {
+  if (!dose?.value) return "";
+  return `${formatDoseValue(dose.value, mode)} ${dose.unit?.display || dose.unit?.code || ""}`.trim();
+}
+
 // Helper function to format dosage in Rx style
 export function formatDosage(instruction?: MedicationRequestDosageInstruction) {
   if (!instruction?.dose_and_rate) return "";
 
   const { dose_range, dose_quantity } = instruction.dose_and_rate;
   if (dose_range) {
-    return `${roundDosage(dose_range.low.value)} ${dose_range.low.unit.display} -> ${roundDosage(dose_range.high.value)} ${dose_range.high.unit.display}`;
-  } else if (dose_quantity) {
-    return `${roundDosage(dose_quantity.value)} ${dose_quantity.unit.display}`;
+    return `${formatDoseQuantity(dose_range.low)} -> ${formatDoseQuantity(dose_range.high)}`;
   }
-  return "";
+  return formatDoseQuantity(dose_quantity);
 }
 
-/** A single recorded dose, such as "0.5 tablets". */
-export function formatDoseQuantity(dose?: DosageQuantity) {
-  if (!dose?.value) return "";
-  return `${roundDosage(dose.value)} ${dose.unit?.display ?? ""}`.trim();
+/** Collapse the unit label only when both endpoints use the same unit. */
+export function formatDoseForInput(
+  doseAndRate: MedicationRequestDosageInstruction["dose_and_rate"],
+) {
+  const { dose_range, dose_quantity } = doseAndRate ?? {};
+  if (!dose_range) return formatDoseQuantity(dose_quantity, "input");
+  const { low, high } = dose_range;
+  if (!low?.value || !high?.value) return "";
+  const sameUnit =
+    low.unit?.code &&
+    low.unit.code === high.unit?.code &&
+    low.unit.system === high.unit.system;
+  const start = sameUnit
+    ? formatDoseValue(low.value, "input")
+    : formatDoseQuantity(low, "input");
+  return `${start} → ${formatDoseQuantity(high, "input")}`;
 }
 
 /**
- * Whether a dosage should be highlighted — true for dose ranges and for
- * quantities whose rounded display value is not exactly 1.
+ * Highlight dose ranges and quantities that are not exactly one unit.
  */
 export function isNonUnitDose(
   instruction?: MedicationRequestDosageInstruction,
@@ -63,7 +78,7 @@ export function isNonUnitDose(
   const { dose_range, dose_quantity } = doseAndRate;
   if (dose_range) return true;
   if (dose_quantity?.value == null) return false;
-  return roundDosage(dose_quantity.value) !== roundDosage(1);
+  return !isEqual(dose_quantity.value, 1);
 }
 
 // Helper function to format dosage instructions in Rx style
@@ -150,6 +165,18 @@ export function formatAdditionalInstructions(
   );
 }
 
+// Repeating fractions from separate courses can sum to e.g.
+// 3.0000000000000000001. Drop the last two working digits of a computed
+// sum before display or ceiling, always keeping clinical six-place inputs.
+function courseTotal(value: Decimal) {
+  return value.decimalPlaces() > 6
+    ? value.toSignificantDigits(
+        Math.max(1, Decimal.precision - 2),
+        Decimal.ROUND_HALF_UP,
+      )
+    : value;
+}
+
 export function formatTotalUnits(
   dosageInstructions: MedicationRequestDosageInstruction[] | undefined,
   unitText: string,
@@ -161,38 +188,33 @@ export function formatTotalUnits(
   // Check if any instruction is PRN
   const prnInstruction = dosageInstructions.find((di) => di.as_needed_boolean);
   if (prnInstruction) {
-    const dose = prnInstruction.dose_and_rate?.dose_quantity?.value;
-    const doseUnit =
-      prnInstruction.dose_and_rate?.dose_quantity?.unit?.display || unitText;
-    return dose ? `${roundDosage(dose)} ${doseUnit} (PRN)` : "PRN";
+    const dose = prnInstruction.dose_and_rate?.dose_quantity;
+    const doseUnit = dose?.unit?.display || dose?.unit?.code || unitText;
+    return dose?.value
+      ? `${formatDoseValue(dose.value)} ${doseUnit} (PRN)`
+      : "PRN";
   }
 
-  // Sum total dose across all instructions
-  let totalValue = 0;
-  let doseUnit = unitText;
+  const totals = new Map<string, { label: string; value: Decimal }>();
   let hasTapered = false;
-  let hasAnyDose = false;
-
   for (const instruction of dosageInstructions) {
-    const doseValue = instruction.dose_and_rate?.dose_quantity?.value;
-    if (!doseValue) continue;
-    hasAnyDose = true;
-
-    doseUnit =
-      instruction.dose_and_rate?.dose_quantity?.unit?.display || unitText;
+    const dose = instruction.dose_and_rate?.dose_quantity;
+    if (!dose?.value) continue;
     if (instruction.dose_and_rate?.dose_range) hasTapered = true;
 
-    const total = computeTotalDoseQuantity(instruction);
-    if (total) {
-      totalValue += parseFloat(String(total));
-    } else {
-      totalValue += parseFloat(doseValue);
-    }
+    const unit = dose.unit;
+    const label = unit?.display || unit?.code || unitText;
+    const key = unit?.code ? `${unit.system}|${unit.code}` : label;
+    const previous = totals.get(key)?.value ?? decimal(0);
+    const amount = computeTotalDoseQuantity(instruction) ?? dose.value;
+    totals.set(key, { label, value: previous.plus(amount) });
   }
 
-  if (!hasAnyDose) return "";
-
-  return `${roundDosage(String(totalValue))} ${doseUnit}${hasTapered ? " (tapered)" : ""}`;
+  const display = Array.from(
+    totals.values(),
+    ({ label, value }) => `${formatDoseValue(courseTotal(value))} ${label}`,
+  ).join(" + ");
+  return hasTapered ? `${display} (tapered)` : display;
 }
 
 /**
@@ -243,5 +265,5 @@ export function computeMedicationDispenseQuantity(
     decimal(0),
   );
 
-  return total.greaterThan(0) ? roundUp(total) : null;
+  return total.greaterThan(0) ? roundUp(courseTotal(total)) : null;
 }

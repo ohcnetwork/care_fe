@@ -34,7 +34,7 @@ test.describe("Update or retire an observation definition", () => {
       rules: [
         {
           title: "Adult range",
-          ranges: [{ display: "Normal", min: 1, max: 10 }],
+          ranges: [{ display: "Normal", min: 0.004001, max: 0.004999 }],
         },
       ],
     });
@@ -84,7 +84,7 @@ test.describe("Update or retire an observation definition", () => {
           'input[name="qualified_ranges.1.ranges.0.interpretation.display"]',
         )
         .fill("High");
-      await range.getByPlaceholder("Min", { exact: true }).fill("10");
+      await range.getByPlaceholder("Min", { exact: true }).fill("0.005001");
       await range.getByPlaceholder("Max", { exact: true }).fill("20");
       await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(
@@ -120,12 +120,13 @@ test.describe("Update or retire an observation definition", () => {
         "Interpretation #1 — Adult range",
         "Interpretation #2 — High range",
       ]);
-      // The form saves range bounds with two decimals.
       await expect(
-        page.getByText(/^Normal when value is between 1(\.00)? and 10(\.00)?$/),
+        page.getByText("Normal when value is between 0.004001 and 0.004999", {
+          exact: true,
+        }),
       ).toBeVisible();
       await expect(
-        page.getByText(/^High when value is between 10(\.00)? and 20(\.00)?$/),
+        page.getByText(/^High when value is between 0\.005001 and 20(\.0+)?$/),
       ).toBeVisible();
       const saved = await getObservationDefinition(facilityId, seeded.slug);
       expect(saved.slug_config.slug_value).toBe(seeded.slugValue);

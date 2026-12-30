@@ -12,7 +12,13 @@ import {
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
-import React, { useEffect, useEffectEvent, useState } from "react";
+import React, {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -61,12 +67,17 @@ import { DosageFrequencyInput } from "@/components/Medicine/DosageFrequencyInput
 import { DosageInstructionList } from "@/components/Medicine/DosageInstructionList";
 import { DurationInput } from "@/components/Medicine/DurationInput";
 import InstructionsPopover from "@/components/Medicine/InstructionsPopover";
-import { formatDuration, formatFrequency } from "@/components/Medicine/utils";
+import {
+  formatDoseForInput,
+  formatDuration,
+  formatFrequency,
+} from "@/components/Medicine/utils";
 import { AddToTemplateDialog } from "@/components/Questionnaire/AddToTemplateDialog";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import MedicationValueSetSelect from "@/components/Questionnaire/MedicationValueSetSelect";
 import { FieldError } from "@/components/Questionnaire/QuestionTypes/FieldError";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
+import { usePendingAnswer } from "@/components/QuestionnaireV2/form/pendingAnswers";
 
 import useAuthUser from "@/hooks/useAuthUser";
 import useBreakpoints from "@/hooks/useBreakpoints";
@@ -113,20 +124,15 @@ import {
   validateFields,
 } from "@/types/questionnaire/validation";
 import { UserReadMinimal } from "@/types/user/user";
-import { isPositive, round } from "@/Utils/decimal";
+import { isPositive } from "@/Utils/decimal";
 import mutate from "@/Utils/request/mutate";
-import query from "@/Utils/request/query";
+import query, { callApi } from "@/Utils/request/query";
 import { formatName } from "@/Utils/utils";
 
 import { filterStructuredQuestionnaireSlugs } from "@/components/Questionnaire/data/StructuredFormData";
 import ManageResponseTemplatesSheet from "@/components/Questionnaire/ManageResponseTemplatesSheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Question } from "@/types/questionnaire/question";
-
-function formatDoseRange(range?: DoseRange): string {
-  if (!range?.high?.value) return "";
-  return `${round(range.low?.value)} → ${round(range.high?.value)} ${range.high?.unit?.display}`;
-}
 
 /**
  * Builds a medication object suitable for storing in a template.
@@ -178,33 +184,24 @@ function getPeriodBoundIndexes(
 async function fetchProductAndBuildMedication(
   med: MedicationRequestTemplateSpec,
   currentUser: UserReadMinimal,
+  signal: AbortSignal,
 ): Promise<MedicationRequestCreate> {
-  let productKnowledge: ProductKnowledgeBase | undefined;
+  // Templates store a product slug. The request needs the corresponding UUID.
+  const slug = med.requested_product;
+  if (slug && med.medication) {
+    throw new Error("Template medication contains conflicting identifiers");
+  }
+  const productKnowledge = slug
+    ? await callApi(productKnowledgeApi.retrieveProductKnowledge, {
+        pathParams: { slug },
+        signal,
+      })
+    : undefined;
 
-  // Templates store SLUG in requested_product (not UUID)
-  const requestedProduct =
-    typeof med.requested_product === "string"
-      ? med.requested_product
-      : undefined;
-
-  if (requestedProduct) {
-    try {
-      productKnowledge = await query(
-        productKnowledgeApi.retrieveProductKnowledge,
-        {
-          pathParams: { slug: requestedProduct },
-        },
-      )({ signal: new AbortController().signal });
-    } catch (error) {
-      console.warn(
-        `Failed to fetch product knowledge for slug: ${requestedProduct}`,
-        error,
-      );
-    }
+  if (slug ? !productKnowledge?.id : !med.medication?.code) {
+    throw new Error("Template medication is missing its identifier");
   }
 
-  // Use product knowledge ID (UUID) for the actual medication request
-  const productId = productKnowledge?.id;
   const dosageInstruction = med.dosage_instruction ?? [
     { as_needed_boolean: false },
   ];
@@ -218,7 +215,7 @@ async function fetchProductAndBuildMedication(
     unconfirmed_period_indexes: getPeriodBoundIndexes(dosageInstruction),
     authored_on: new Date().toISOString(),
     requester: currentUser,
-    requested_product: productId,
+    requested_product: productKnowledge?.id,
     requested_product_internal: productKnowledge,
     dirty: true, // Mark as dirty so it gets sent to the API
   };
@@ -425,7 +422,7 @@ export function MedicationRequestQuestion({
   patientId,
   encounterId,
   errors,
-  questionnaireId: _questionnaireId,
+  questionnaireId,
   questionnaireSlug,
 }: MedicationRequestQuestionProps) {
   const authUser = useAuthUser();
@@ -892,32 +889,104 @@ export function MedicationRequestQuestion({
     toast.success(t("requester_applied_to_all"));
   };
 
-  // Handler for adding a single medication from a template
-  const handleAddSingleMedication = async (med: MedicationRequestCreate) => {
-    const medicationToAdd = await fetchProductAndBuildMedication(
-      med,
-      currentUser,
-    );
+  // Keep Save waiting even when the template sheet closes. Removing this
+  // question or switching prescriptions invalidates all its pending additions.
+  const [pendingTemplates, setPendingTemplates] = useState(0);
+  usePendingAnswer(pendingTemplates > 0);
+  const templateLookups = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    const controller = new AbortController();
+    templateLookups.current = controller;
+    return () => controller.abort();
+  }, [
+    patientId,
+    encounterId,
+    prescriptionId,
+    questionnaireId,
+    questionnaireResponse.question_id,
+  ]);
 
-    const newMedications: MedicationRequestCreate[] = [
-      ...medications,
-      {
-        ...medicationToAdd,
-        dispense_status: undefined,
+  // The writer replaces the list and its path can move when an earlier
+  // repeat row is removed. Resolve both against the latest committed render.
+  const prescriptionState = {
+    medications,
+    prescriptionNote,
+    write: updateQuestionnaireResponseCB,
+  };
+  const latestPrescription = useRef(prescriptionState);
+  useLayoutEffect(() => {
+    latestPrescription.current = prescriptionState;
+  });
+
+  const appendTemplateMedications = (additions: MedicationRequestCreate[]) => {
+    const {
+      medications: current,
+      prescriptionNote: note,
+      write,
+    } = latestPrescription.current;
+    const next: MedicationRequestCreate[] = [
+      ...current,
+      ...additions.map((med) => ({
+        ...med,
         create_prescription: {
           status: PrescriptionStatus.active,
           alternate_identifier: "",
-          note: prescriptionNote || undefined,
+          note: note || undefined,
         },
-      },
+      })),
     ];
 
-    updateQuestionnaireResponseCB(
-      [{ type: "medication_request", value: newMedications }],
+    write(
+      [{ type: "medication_request", value: next }],
       questionnaireResponse.question_id,
     );
+    // Another selection can finish before the response re-renders.
+    latestPrescription.current.medications = next;
 
-    setExpandedMedicationIndex(medications.length);
+    // On mobile, expand the first copy whose dates need confirmation.
+    setExpandedMedicationIndex(
+      current.length + Math.max(findFirstCopiedPeriodIssue(additions), 0),
+    );
+  };
+
+  const addTemplateMedications = async (
+    entries: MedicationRequestTemplateSpec[],
+    template?: QuestionnaireResponseTemplateReadSpec,
+  ) => {
+    const scope = templateLookups.current!.signal;
+    const lookup = new AbortController();
+    const cancel = () => lookup.abort();
+    scope.addEventListener("abort", cancel);
+    // A stalled lookup must not hold Save indefinitely.
+    const timer = setTimeout(cancel, 10_000);
+    setPendingTemplates((count) => count + 1);
+    try {
+      // Resolve the entire selection before changing the prescription.
+      const additions = await Promise.all(
+        entries.map((med) =>
+          fetchProductAndBuildMedication(med, currentUser, lookup.signal),
+        ),
+      );
+      if (lookup.signal.aborted) throw new Error("Template lookup cancelled");
+      appendTemplateMedications(additions);
+      toast.success(
+        template
+          ? t("template_applied_medications", {
+              count: entries.length,
+              name: template.name,
+            })
+          : t("medication_added"),
+      );
+    } catch (error) {
+      if (!scope.aborted) toast.error(t("failed_to_apply_template"));
+      // Only Apply awaits a result before marking the template applied.
+      if (template) throw error;
+    } finally {
+      clearTimeout(timer);
+      scope.removeEventListener("abort", cancel);
+      lookup.abort();
+      setPendingTemplates((count) => count - 1);
+    }
   };
 
   const handleApplyTemplate = async (
@@ -929,52 +998,7 @@ export function MedicationRequestQuestion({
       throw new Error("Template has no medications");
     }
 
-    try {
-      // Fetch product knowledge for each medication using the stored slug
-      const medicationsWithProductKnowledge = await Promise.all(
-        templateMedications.map((med) =>
-          fetchProductAndBuildMedication(med, currentUser),
-        ),
-      );
-
-      const newMedications: MedicationRequestCreate[] = [
-        ...medications,
-        ...medicationsWithProductKnowledge.map((med) => ({
-          ...med,
-          dispense_status: undefined,
-          create_prescription: {
-            status: PrescriptionStatus.active,
-            alternate_identifier: "",
-            note: prescriptionNote || undefined,
-          },
-        })),
-      ];
-
-      updateQuestionnaireResponseCB(
-        [{ type: "medication_request", value: newMedications }],
-        questionnaireResponse.question_id,
-      );
-
-      toast.success(
-        t("template_applied_medications", {
-          count: templateMedications.length,
-          name: template.name,
-        }),
-      );
-
-      // Open the first one whose copied dates need the prescriber: on a
-      // phone, only the expanded card shows its fields.
-      setExpandedMedicationIndex(
-        medications.length +
-          Math.max(
-            findFirstCopiedPeriodIssue(medicationsWithProductKnowledge),
-            0,
-          ),
-      );
-    } catch (error) {
-      toast.error(t("failed_to_apply_template"));
-      throw error;
-    }
+    await addTemplateMedications(templateMedications, template);
   };
 
   const newMedicationSheetContent = (
@@ -1237,7 +1261,7 @@ export function MedicationRequestQuestion({
                 questionnaireSlug={questionnaireSlug}
                 facilityId={facilityId}
                 onTemplateSelect={handleApplyTemplate}
-                onMedicationSelect={handleAddSingleMedication}
+                onMedicationSelect={(med) => addTemplateMedications([med])}
                 disabled={disabled || isPreview}
                 currentMedications={medications}
                 key_filter="medication_request"
@@ -1462,14 +1486,9 @@ export function MedicationRequestQuestion({
                                             );
                                           return (
                                             <div key={dIdx}>
-                                              {di?.dose_and_rate
-                                                ?.dose_quantity &&
-                                                `${round(di.dose_and_rate.dose_quantity.value)} ${di.dose_and_rate.dose_quantity.unit?.display || ""}`}
-
-                                              {di?.dose_and_rate?.dose_range &&
-                                                formatDoseRange(
-                                                  di.dose_and_rate.dose_range,
-                                                )}
+                                              {formatDoseForInput(
+                                                di.dose_and_rate,
+                                              )}
 
                                               {freq && ` · ${freq}`}
 
@@ -1824,10 +1843,21 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
     setShowDosageDialog(dosageIndex);
   };
 
+  // Share desktop row heights so a wrapped dose stays aligned with its
+  // frequency, dates and instructions across all dosage steps.
+  const stepColumn =
+    "p-1 lg:grid lg:grid-cols-1 lg:grid-rows-subgrid lg:border-r border-gray-200 overflow-hidden";
   return (
     <div
+      style={
+        desktopLayout
+          ? {
+              gridTemplateRows: `repeat(${Math.max(1, medication.dosage_instruction.length)}, auto)`,
+            }
+          : undefined
+      }
       className={cn(
-        "grid grid-cols-1 border-b border-gray-200 hover:bg-gray-50/50 space-y-3 lg:space-y-0",
+        "grid grid-cols-1 border-b border-gray-200 hover:bg-gray-50/50 space-y-3 lg:space-y-0 lg:[&>*]:row-span-full",
         showAdvancedFields
           ? "lg:grid-cols-[280px_220px_180px_200px_40px_300px_180px_250px_180px_160px_220px_280px_180px_48px]"
           : "lg:grid-cols-[280px_220px_180px_200px_40px_180px_48px]",
@@ -1868,7 +1898,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
         </div>
       )}
       {/* Dosage */}
-      <div className="p-1 lg:py-1 lg:border-r border-gray-200 overflow-hidden">
+      <div className={stepColumn}>
         <Label className="mb-1.5 block text-sm lg:hidden">
           {t("dosage")}
           <span className="text-red-500 ml-0.5">*</span>
@@ -1884,16 +1914,18 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
               <div className="flex items-center justify-between gap-1">
                 <div className="flex-1 min-w-0">
                   {di?.dose_and_rate?.dose_range ? (
-                    <Input
-                      readOnly
-                      value={formatDoseRange(di.dose_and_rate.dose_range)}
+                    <Button
+                      variant="outline"
+                      type="button"
                       onClick={() => setShowDosageDialog(dIdx)}
                       className={cn(
-                        "text-sm cursor-pointer",
+                        "h-auto min-h-10 w-full justify-start whitespace-normal wrap-anywhere px-2 py-0.5 text-left text-sm leading-4 font-normal",
                         hasError(fieldKey) && "border-red-500",
                       )}
                       disabled={disabled || isReadOnly}
-                    />
+                    >
+                      {formatDoseForInput(di.dose_and_rate)}
+                    </Button>
                   ) : (
                     <>
                       <div
@@ -1998,7 +2030,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
         })}
       </div>
       {/* Frequency */}
-      <div className="lg:px-2 lg:py-1 p-1 lg:border-r border-gray-200 overflow-hidden">
+      <div className={cn(stepColumn, "lg:px-2")}>
         <Label className="mb-1.5 block text-sm lg:hidden">
           {t("frequency")}
           <span className="text-red-500 ml-0.5">*</span>
@@ -2029,7 +2061,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
         })}
       </div>
       {/* Duration */}
-      <div className="lg:px-2 p-1 lg:py-1 lg:border-r border-gray-200 overflow-hidden">
+      <div className={cn(stepColumn, "lg:px-2")}>
         <Label className="mb-1.5 block text-sm lg:hidden">
           {t("duration")}
         </Label>
@@ -2169,7 +2201,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
       {showAdvancedFields && desktopLayout && (
         <>
           {/* Instructions */}
-          <div className="lg:px-2 lg:py-1 p-1 lg:border-r border-gray-200 overflow-hidden">
+          <div className={cn(stepColumn, "lg:px-2")}>
             {medication.dosage_instruction.map((di, dIdx) => (
               <div key={dIdx}>
                 {medication.dosage_instruction.length > 1 && dIdx > 0 && (
@@ -2211,7 +2243,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
             ))}
           </div>
           {/* Route */}
-          <div className="lg:px-2 lg:py-1 p-1 lg:border-r border-gray-200 overflow-hidden">
+          <div className={cn(stepColumn, "lg:px-2")}>
             {medication.dosage_instruction.map((di, dIdx) => (
               <div key={dIdx}>
                 {medication.dosage_instruction.length > 1 && dIdx > 0 && (
@@ -2230,7 +2262,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
             ))}
           </div>
           {/* Site */}
-          <div className="lg:px-2 lg:py-1 p-1 lg:border-r border-gray-200 overflow-hidden">
+          <div className={cn(stepColumn, "lg:px-2")}>
             {medication.dosage_instruction.map((di, dIdx) => (
               <div key={dIdx}>
                 {medication.dosage_instruction.length > 1 && dIdx > 0 && (
@@ -2249,7 +2281,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
             ))}
           </div>
           {/* Method */}
-          <div className="lg:px-2 lg:py-1 p-1 lg:border-r border-gray-200 overflow-hidden">
+          <div className={cn(stepColumn, "lg:px-2")}>
             {medication.dosage_instruction.map((di, dIdx) => (
               <div key={dIdx}>
                 {medication.dosage_instruction.length > 1 && dIdx > 0 && (

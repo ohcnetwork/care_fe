@@ -121,6 +121,7 @@ export function NumericRangeEditor<
                             <Input
                               {...field}
                               type="number"
+                              step="any"
                               value={min}
                               placeholder={t("min")}
                               className="h-8 text-xs"
@@ -147,6 +148,7 @@ export function NumericRangeEditor<
                             <Input
                               {...field}
                               type="number"
+                              step="any"
                               value={max}
                               placeholder={t("max")}
                               className="h-8 text-xs"

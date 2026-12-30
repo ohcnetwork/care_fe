@@ -45,6 +45,7 @@ import {
   effectiveBounds,
   interpretationSeverity,
   matchQualifiedRange,
+  mostSevereHighlight,
   normalBand,
   type RangeSubject,
   resolveReadingReference,
@@ -189,22 +190,13 @@ function readingValue(observation: ObservationListRead) {
 // FHIR ObservationInterpretation codes encode direction (H, HH, HU / L, LL,
 // LU); anything else that the backend highlighted is abnormal without one.
 function readingFlag(observation: ObservationListRead) {
-  const interpretation = [
-    observation.interpretation,
-    ...(observation.component?.map((component) => component.interpretation) ??
-      []),
-  ].find((item) => item?.highlight);
+  const interpretation = mostSevereHighlight(observation);
   if (!interpretation) return undefined;
-  const code = interpretation.code?.code?.toUpperCase() ?? "";
-  const flag: ReadingFlag = code.startsWith("H")
-    ? "high"
-    : code.startsWith("L")
-      ? "low"
-      : "abnormal";
+  const { severity, direction } = interpretationSeverity(interpretation);
   return {
-    flag,
+    flag: direction ?? ("abnormal" as const),
     interpretation: interpretation.display,
-    critical: interpretationSeverity(interpretation).severity === "critical",
+    critical: severity === "critical",
   };
 }
 

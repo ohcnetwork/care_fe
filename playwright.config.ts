@@ -20,6 +20,7 @@ const PREVIEW_URL = `http://localhost:${PREVIEW_PORT}`;
 const VITE_DEV_PORT = 4100;
 const VITE_DEV_URL = `http://localhost:${VITE_DEV_PORT}`;
 const VITE_MODULE_SPECS = [
+  /components\/clinical.*\.spec\.ts$/,
   /fill\/fillScribeActions\.spec\.ts$/,
   /questionnaires\/questionnaireGroupValidation\.spec\.ts$/,
 ];

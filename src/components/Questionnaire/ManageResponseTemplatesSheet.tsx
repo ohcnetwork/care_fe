@@ -125,7 +125,7 @@ interface MedicationsPreviewProps {
         requested_product_internal?: { name?: string };
       })
   )[];
-  onMedicationSelect?: (medication: MedicationRequestCreate) => void;
+  onMedicationSelect?: (medication: MedicationRequestTemplateSpec) => void;
   onMedicationRemove?: (index: number) => void;
   showAddButton?: boolean;
   variant?: "compact" | "form";
@@ -223,8 +223,7 @@ function MedicationsPreview({
               variant="ghost"
               onClick={() => {
                 if (showAddButton && onMedicationSelect) {
-                  onMedicationSelect(med as MedicationRequestCreate);
-                  toast.success(t("medication_added"));
+                  onMedicationSelect(med);
                 }
               }}
               disabled={!showAddButton || !onMedicationSelect}
@@ -400,7 +399,7 @@ interface TemplateCardProps {
   onApply?: (template: QuestionnaireResponseTemplateReadSpec) => void;
   onEdit: (template: QuestionnaireResponseTemplateReadSpec) => void;
   onDelete: (template: QuestionnaireResponseTemplateReadSpec) => void;
-  onMedicationSelect?: (medication: MedicationRequestCreate) => void;
+  onMedicationSelect?: (medication: MedicationRequestTemplateSpec) => void;
   onActivityDefinitionSelect?: (
     activityDefinition: ActivityDefinitionTemplateSpec,
   ) => void;
@@ -570,7 +569,7 @@ interface ManageResponseTemplatesSheetProps {
   onTemplateSelect?: (
     template: QuestionnaireResponseTemplateReadSpec,
   ) => void | Promise<void>;
-  onMedicationSelect?: (medication: MedicationRequestCreate) => void;
+  onMedicationSelect?: (medication: MedicationRequestTemplateSpec) => void;
   onActivityDefinitionSelect?: (
     activityDefinition: ActivityDefinitionTemplateSpec,
   ) => void;
