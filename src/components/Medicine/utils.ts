@@ -8,19 +8,17 @@ import {
   getTimingBounds,
   MedicationRequestDosageInstruction,
 } from "@/types/emr/medicationRequest/medicationRequest";
-import { decimal, round, roundUp } from "@/Utils/decimal";
+import { decimal, roundUp } from "@/Utils/decimal";
+
+/** Decimal places the backend stores for a dose. */
+const DOSAGE_PRECISION = 6;
 
 /**
- * Round to accounting precision for dosage/medication display.
- * If the fractional part is all zeros (e.g. "5.00"), the decimal portion is omitted.
+ * Format a dosage value for display, without trailing zeros (e.g. "5.00" is "5").
+ * Accounting precision is too coarse here: it would show 0.125 mg as 0.13 mg.
  */
-function roundDosage(value: string | number | Decimal): string {
-  const fixed = round(value);
-  const [intPart, fracPart] = fixed.split(".");
-  if (fracPart && /^0+$/.test(fracPart)) {
-    return intPart;
-  }
-  return fixed;
+export function roundDosage(value: string | number | Decimal): string {
+  return new Decimal(value).toDecimalPlaces(DOSAGE_PRECISION).toFixed();
 }
 
 /**

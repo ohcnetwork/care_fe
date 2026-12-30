@@ -61,7 +61,12 @@ import { DosageFrequencyInput } from "@/components/Medicine/DosageFrequencyInput
 import { DosageInstructionList } from "@/components/Medicine/DosageInstructionList";
 import { DurationInput } from "@/components/Medicine/DurationInput";
 import InstructionsPopover from "@/components/Medicine/InstructionsPopover";
-import { formatDuration, formatFrequency } from "@/components/Medicine/utils";
+import {
+  formatDoseQuantity,
+  formatDuration,
+  formatFrequency,
+  roundDosage,
+} from "@/components/Medicine/utils";
 import { AddToTemplateDialog } from "@/components/Questionnaire/AddToTemplateDialog";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
 import MedicationValueSetSelect from "@/components/Questionnaire/MedicationValueSetSelect";
@@ -113,7 +118,7 @@ import {
   validateFields,
 } from "@/types/questionnaire/validation";
 import { UserReadMinimal } from "@/types/user/user";
-import { isPositive, round } from "@/Utils/decimal";
+import { isPositive } from "@/Utils/decimal";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { formatName } from "@/Utils/utils";
@@ -125,7 +130,7 @@ import { Question } from "@/types/questionnaire/question";
 
 function formatDoseRange(range?: DoseRange): string {
   if (!range?.high?.value) return "";
-  return `${round(range.low?.value)} → ${round(range.high?.value)} ${range.high?.unit?.display}`;
+  return `${roundDosage(range.low?.value)} → ${formatDoseQuantity(range.high)}`;
 }
 
 /**
@@ -1464,7 +1469,10 @@ export function MedicationRequestQuestion({
                                             <div key={dIdx}>
                                               {di?.dose_and_rate
                                                 ?.dose_quantity &&
-                                                `${round(di.dose_and_rate.dose_quantity.value)} ${di.dose_and_rate.dose_quantity.unit?.display || ""}`}
+                                                formatDoseQuantity(
+                                                  di.dose_and_rate
+                                                    .dose_quantity,
+                                                )}
 
                                               {di?.dose_and_rate?.dose_range &&
                                                 formatDoseRange(

@@ -417,9 +417,7 @@ test.describe("Medication Request Questionnaire", () => {
         .click();
       await range.getByRole("button", { name: "Save", exact: true }).click();
       await expect(range).toBeHidden();
-      await expect(
-        page.locator('input[value="2.00 → 4.00 tablets"]'),
-      ).toBeVisible();
+      await expect(page.locator('input[value="2 → 4 tablets"]')).toBeVisible();
     });
 
     const duration = page.getByRole("textbox", { name: "Duration" });
