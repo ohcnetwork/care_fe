@@ -1264,14 +1264,25 @@ test("report authors can pair and separate ordinary report attachments", async (
   });
 
   await test.step("Keep captions when pairing and stacking", async () => {
+    const captions = files.map((file) => ({
+      field: entry
+        .locator(`[data-report-figure="${file.id}"]`)
+        .getByRole("textbox", { name: "Image caption", exact: true }),
+      text: `${file.name} view`,
+    }));
+    for (const { field, text } of captions) {
+      await field.fill(text);
+      await field.blur();
+    }
     await entry.getByRole("button", { name: "Pair with next" }).click();
     await expect(entry.locator('[data-report-row="2"]')).toHaveCount(1);
-    await expect(
-      entry.getByRole("textbox", { name: "Image caption" }),
-    ).toHaveCount(2);
+    for (const { field, text } of captions)
+      await expect(field).toHaveValue(text);
     await entry.getByRole("button", { name: "Stack", exact: true }).click();
     await expect(entry.locator('[data-report-row="2"]')).toHaveCount(0);
     await expect(entry.locator("[data-report-figure]")).toHaveCount(2);
+    for (const { field, text } of captions)
+      await expect(field).toHaveValue(text);
   });
 });
 
@@ -1336,12 +1347,19 @@ test("requires a decodable attachment before approving an illustrated report", a
   page,
 }) => {
   const { fixture, file, retry, approve } =
-    await test.step("Open an illustrated report with an unreadable attachment", async () => {
+    await test.step("Open an illustrated report with a BMP mislabeled as PNG", async () => {
       const report = createReport();
       const file = {
         ...createImageFile(report.id),
-        read_signed_url: "data:image/png;base64,AA==",
+        // A 1×1 BMP that Chromium can decode but the PDF compiler cannot use.
+        read_signed_url:
+          "data:image/png;base64,Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AA==",
       };
+      await page.evaluate(async (url) => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+      }, file.read_signed_url);
       report.conclusion = `![Evidence](care-report-image:${file.id}/100/center)`;
       const fixture = await mockReviewPage(page, report);
       await page.route("**/api/v1/files/?*", (route) =>
@@ -1368,9 +1386,18 @@ test("requires a decodable attachment before approving an illustrated report", a
       return { fixture, file, retry, approve };
     });
 
-  await test.step("Require a successful retry before approval", async () => {
-    await expect(retry).toBeVisible();
+  await test.step("Reject the BMP and a truncated PNG with a valid signature", async () => {
+    await expect(retry).toBeEnabled();
     await expect(approve).toBeDisabled();
+    file.read_signed_url = "data:image/png;base64,iVBORw0KGgo=";
+    const response = page.waitForResponse(`**/api/v1/files/${file.id}/`);
+    await retry.click();
+    await response;
+    await expect(retry).toBeEnabled();
+    await expect(approve).toBeDisabled();
+  });
+
+  await test.step("Require a successful retry before approval", async () => {
     file.read_signed_url = imageUrl;
     await retry.click();
     await expect(
