@@ -9,6 +9,7 @@ import { ResourceCategoryResourceType } from "@/types/base/resourceCategory/reso
 import {
   ProductKnowledgeBase,
   ProductKnowledgeStatus,
+  ProductKnowledgeType,
 } from "@/types/inventory/productKnowledge/productKnowledge";
 import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
 
@@ -30,6 +31,8 @@ interface ProductKnowledgeSelectProps {
   hideClearButton?: boolean;
   alignContent?: "start" | "center" | "end";
   defaultOpen?: boolean;
+  /** List only products of this type. Favorites are not filtered by type. */
+  productType?: ProductKnowledgeType;
 }
 
 export function ProductKnowledgeSelect({
@@ -43,6 +46,7 @@ export function ProductKnowledgeSelect({
   hideClearButton = false,
   alignContent = "start",
   defaultOpen = false,
+  productType,
 }: ProductKnowledgeSelectProps) {
   const { t } = useTranslation();
   const { facilityId } = useCurrentFacility();
@@ -73,6 +77,7 @@ export function ProductKnowledgeSelect({
         queryParams: {
           facility: facilityId,
           status: ProductKnowledgeStatus.active,
+          ...(productType && { product_type: productType }),
         },
       }}
       mapper={productKnowledgeMapper}

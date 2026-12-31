@@ -53,6 +53,7 @@ import resourceCategoryApi from "@/types/base/resourceCategory/resourceCategoryA
 import {
   ProductKnowledgeBase,
   ProductKnowledgeStatus,
+  ProductKnowledgeType,
 } from "@/types/inventory/productKnowledge/productKnowledge";
 import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
 import query from "@/Utils/request/query";
@@ -73,6 +74,8 @@ interface Props {
   drawerChildren?: React.ReactNode;
   /** Always render the drawer, even at widths where this would be a popover. */
   drawerOnly?: boolean;
+  /** List only products of this type. All types, unless set. */
+  productType?: ProductKnowledgeType;
 }
 
 type TabType = "product" | "valueset";
@@ -91,6 +94,7 @@ export default function MedicationValueSetSelect({
   mobileTrigger,
   drawerChildren,
   drawerOnly = false,
+  productType,
 }: Props) {
   const { t } = useTranslation();
   const { facilityId } = useCurrentFacilitySilently();
@@ -130,7 +134,13 @@ export default function MedicationValueSetSelect({
   });
 
   const { data: productKnowledge, isFetching: isProductLoading } = useQuery({
-    queryKey: ["productKnowledge", "medication", currentCategory, search],
+    queryKey: [
+      "productKnowledge",
+      "medication",
+      currentCategory,
+      search,
+      productType,
+    ],
     queryFn: query.debounced(productKnowledgeApi.listProductKnowledge, {
       queryParams: {
         facility: facilityId,
@@ -139,6 +149,7 @@ export default function MedicationValueSetSelect({
         alternate_names: search,
         category: search ? undefined : currentCategory,
         status: ProductKnowledgeStatus.active,
+        product_type: productType,
       },
     }),
   });

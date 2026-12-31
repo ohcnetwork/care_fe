@@ -215,9 +215,10 @@ test.describe("Print the drug chart", () => {
       await expect(
         page.getByText("No medications to administer"),
       ).toBeVisible();
+      // A medicine can be given without a prescription.
       await expect(
         page.getByRole("button", { name: "Administer Medicine" }),
-      ).toBeDisabled();
+      ).toBeEnabled();
       await expect(
         page.getByRole("link", { name: "View Drug Chart" }),
       ).toHaveAttribute("aria-disabled", "true");

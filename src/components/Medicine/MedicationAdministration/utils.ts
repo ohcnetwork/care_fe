@@ -1,5 +1,6 @@
-import { format } from "date-fns";
+import { format, startOfMinute } from "date-fns";
 
+import { clinicalCodeKey, Code } from "@/types/base/code/code";
 import {
   MedicationAdministrationRead,
   MedicationAdministrationRequest,
@@ -11,6 +12,11 @@ import {
   MedicationActiveWindow,
   MedicationRequestRead,
 } from "@/types/emr/medicationRequest/medicationRequest";
+import {
+  type AdministrableProductType,
+  type ProductKnowledgeBase,
+  ProductKnowledgeType,
+} from "@/types/inventory/productKnowledge/productKnowledge";
 
 // Types for grouped medications
 export interface GroupedMedication {
@@ -21,6 +27,27 @@ export interface GroupedMedication {
   hasPRN: boolean;
   routes: string[];
   lastAdministeredTime?: string;
+}
+
+/**
+ * What is given without a prescription: a medication by code, or a medication
+ * or nutritional product by its product knowledge.
+ */
+export interface UnprescribedProduct {
+  productId: string;
+  productName: string;
+  medication?: Code;
+  product?: ProductKnowledgeBase;
+}
+
+/** Administrations recorded without a prescription, grouped by product. */
+export interface UnprescribedMedicationGroup extends UnprescribedProduct {
+  administrations: MedicationAdministrationRead[];
+  /**
+   * The most recent dose given, for the row summary and repeats. Absent when
+   * every dose was refused, cancelled or voided.
+   */
+  latestAdministration?: MedicationAdministrationRead;
 }
 
 // Constants
@@ -42,6 +69,13 @@ export const STATUS_COLORS = {
 export const LAST_ADMINISTERED_STATUSES: MedicationAdministrationStatus[] = [
   "completed",
   "in_progress",
+];
+
+/** Nothing was given, so there is no dose to ask for. */
+export const NOT_GIVEN_STATUSES: MedicationAdministrationStatus[] = [
+  "not_done",
+  "cancelled",
+  "entered_in_error",
 ];
 
 // Utility Functions
@@ -94,6 +128,121 @@ export function createMedicationAdministrationRequest(
       };
     })(),
   };
+}
+
+export function createUnprescribedAdministrationRequest(
+  { medication, product }: UnprescribedProduct,
+  encounterId: string,
+): MedicationAdministrationRequest {
+  const now = startOfMinute(new Date()).toISOString();
+  return {
+    encounter: encounterId,
+    medication,
+    administered_product: product?.id,
+    occurrence_period_start: now,
+    occurrence_period_end: now,
+    note: "",
+    status: "completed",
+    // The amount is entered by the user; a product starts with its own unit.
+    dosage: product && { dose: { value: "", unit: product.base_unit } },
+  };
+}
+
+/**
+ * A new administration of an unprescribed medicine, carrying over the dose and
+ * route last given so a repeat dose only needs confirming.
+ */
+export function createRepeatAdministrationRequest(
+  group: UnprescribedMedicationGroup,
+  encounterId: string,
+): MedicationAdministrationRequest {
+  const request = createUnprescribedAdministrationRequest(group, encounterId);
+  if (!group.latestAdministration) return request;
+  const { site, route, method, dose } = group.latestAdministration.dosage ?? {};
+  return { ...request, dosage: { site, route, method, dose } };
+}
+
+/** Leaves out a dose with no amount, as when nothing was given. */
+export function omitEmptyDose(
+  request: MedicationAdministrationRequest,
+): MedicationAdministrationRequest {
+  if (!request.dosage?.dose || request.dosage.dose.value) return request;
+  return { ...request, dosage: { ...request.dosage, dose: undefined } };
+}
+
+/** Key that identifies a medication code across code systems. */
+export function getMedicationCodeKey(code: Code) {
+  return `${code.system}|${clinicalCodeKey(code)}`;
+}
+
+export function unprescribedFromCode(medication: Code): UnprescribedProduct {
+  return {
+    productId: getMedicationCodeKey(medication),
+    productName: medication.display || medication.code,
+    medication,
+  };
+}
+
+export function unprescribedFromProduct(
+  product: ProductKnowledgeBase,
+): UnprescribedProduct {
+  return { productId: product.id, productName: product.name, product };
+}
+
+/** What an administration recorded without a prescription was given. */
+export function getUnprescribedProduct(
+  admin: MedicationAdministrationRead,
+): UnprescribedProduct | undefined {
+  if (admin.request) return undefined;
+  if (admin.administered_product) {
+    return unprescribedFromProduct(admin.administered_product);
+  }
+  return admin.medication?.code
+    ? unprescribedFromCode(admin.medication)
+    : undefined;
+}
+
+/**
+ * Groups administrations of the given product type that have no prescription
+ * by what was given, most recently administered first.
+ */
+export function groupUnprescribedAdministrations(
+  administrations: MedicationAdministrationRead[],
+  productType: AdministrableProductType,
+): UnprescribedMedicationGroup[] {
+  const groups = new Map<string, UnprescribedMedicationGroup>();
+  const latestFirst = [...administrations].sort(
+    (a, b) =>
+      new Date(b.occurrence_period_start).getTime() -
+      new Date(a.occurrence_period_start).getTime(),
+  );
+
+  for (const admin of latestFirst) {
+    const item = getUnprescribedProduct(admin);
+    // A medication recorded by code has no product to take a type from
+    const itemType =
+      item?.product?.product_type ?? ProductKnowledgeType.medication;
+    if (!item || itemType !== productType) continue;
+
+    const group = groups.get(item.productId) ?? {
+      ...item,
+      administrations: [],
+    };
+    groups.set(item.productId, group);
+    group.administrations.push(admin);
+    if (LAST_ADMINISTERED_STATUSES.includes(admin.status)) {
+      group.latestAdministration ??= admin;
+    }
+  }
+
+  const latestTime = (group: UnprescribedMedicationGroup) =>
+    new Date(
+      (group.latestAdministration ?? group.administrations[0])
+        .occurrence_period_start,
+    ).getTime();
+  return Array.from(groups.values()).sort(
+    (a, b) => latestTime(b) - latestTime(a),
+  );
 }
 
 export function isTimeInSlot(
@@ -174,6 +323,7 @@ export function groupMedicationsByProduct(
       const requestIds = new Set(group.requests.map((r) => r.id));
       const groupAdministrations = administrations.filter(
         (a) =>
+          !!a.request &&
           LAST_ADMINISTERED_STATUSES.includes(a.status) &&
           requestIds.has(a.request),
       );
@@ -235,7 +385,7 @@ export function getGroupAdministrationsForTimeSlot(
   const requestIds = new Set(group.requests.map((r) => r.id));
 
   return administrations.filter((admin) => {
-    if (!requestIds.has(admin.request)) return false;
+    if (!admin.request || !requestIds.has(admin.request)) return false;
 
     const adminDate = new Date(admin.occurrence_period_start);
     return isTimeInSlot(adminDate, { date: slotDate, start, end });

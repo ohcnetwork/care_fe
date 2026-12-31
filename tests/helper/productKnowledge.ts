@@ -68,13 +68,13 @@ const ORAL_TABLET = {
 /**
  * Creates a product knowledge in a category, Active unless `status` says
  * otherwise. By default it is a medication counted in tablets with the
- * dosage form "Oral tablet"; a consumable is counted in "count" and has no
- * product definition. `names` are alternate names, for example a trade name.
+ * dosage form "Oral tablet"; a consumable is counted in "count" and a
+ * nutritional product in "mL", with no product definition. `names` are alternate names, for example a trade name.
  */
 export function seedProductKnowledge(opts: {
   category: string;
   status?: ProductKnowledgeStatus;
-  productType?: "medication" | "consumable";
+  productType?: "medication" | "consumable" | "nutritional_product";
   name?: string;
   names?: {
     name_type: "trade_name" | "alias" | "original_name" | "preferred";
@@ -83,30 +83,26 @@ export function seedProductKnowledge(opts: {
   facilityId?: string;
 }): Promise<SeededProductKnowledge & { status: ProductKnowledgeStatus }> {
   const stamp = faker.string.alphanumeric(10).toLowerCase();
-  const consumable = opts.productType === "consumable";
+  const productType = opts.productType ?? "medication";
+  const [code, display] = {
+    medication: ["{tbl}", "tablets"],
+    consumable: ["{count}", "count"],
+    nutritional_product: ["mL", "milliliter"],
+  }[productType];
   return apiRequest("POST", `/api/v1/product_knowledge/`, {
     status: opts.status ?? "active",
-    product_type: consumable ? "consumable" : "medication",
+    product_type: productType,
     name: opts.name ?? `E2E Catalog item ${stamp}`,
     slug_value: `e2e-pk-${stamp}`,
     facility: opts.facilityId ?? getFacilityId(),
     category: opts.category,
-    base_unit: consumable
-      ? {
-          system: "http://unitsofmeasure.org",
-          code: "{count}",
-          display: "count",
-        }
-      : {
-          system: "http://unitsofmeasure.org",
-          code: "{tbl}",
-          display: "tablets",
-        },
+    base_unit: { system: "http://unitsofmeasure.org", code, display },
     names: opts.names ?? [],
     storage_guidelines: [],
-    definitional: consumable
-      ? null
-      : { dosage_form: ORAL_TABLET, intended_routes: [] },
+    definitional:
+      productType === "medication"
+        ? { dosage_form: ORAL_TABLET, intended_routes: [] }
+        : null,
   });
 }
 

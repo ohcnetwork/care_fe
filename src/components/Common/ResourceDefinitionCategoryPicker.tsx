@@ -195,7 +195,13 @@ export function ResourceDefinitionCategoryPicker<T>({
   // Fetch definitions for current category
   const { data: definitionsResponse, isLoading: isLoadingDefinitions } =
     useQuery({
-      queryKey: ["definitions", facilityId, currentParent, searchQuery],
+      queryKey: [
+        "definitions",
+        facilityId,
+        currentParent,
+        searchQuery,
+        listDefinitions.queryParams,
+      ],
       queryFn: query.debounced(listDefinitions.queryFn, {
         pathParams: { facilityId, ...listDefinitions.pathParams },
         queryParams: {

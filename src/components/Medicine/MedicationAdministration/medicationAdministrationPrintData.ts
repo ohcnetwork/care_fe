@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import type { TFunction } from "i18next";
 
+import type { UnprescribedMedicationGroup } from "@/components/Medicine/MedicationAdministration/utils";
 import {
   formatDosage,
   formatDoseQuantity,
@@ -35,11 +36,17 @@ export interface TimeSlot {
   end: number;
 }
 
-/** Administrations by request ID, date (`yyyy-MM-dd`) and time slot label. */
+/**
+ * Administrations by request ID (or by what was given when there is no
+ * prescription), date (`yyyy-MM-dd`) and time slot label.
+ */
 export type AdministrationIndex = Record<
   string,
   Record<string, Record<string, MedicationAdministrationRead[]>>
 >;
+
+type PrintRow =
+  MedicationAdministrationPrintContent["sections"][number]["ranges"][number]["rows"][number];
 
 export interface MedicationAdministrationPrintContent {
   labels: Record<string, string>;
@@ -73,6 +80,7 @@ export interface MedicationAdministrationPrintContent {
 export function buildMedicationAdministrationPrintContent({
   encounter,
   groupedMedications,
+  unprescribedGroups,
   dateRanges,
   adminIndex,
   timeSlots,
@@ -85,6 +93,7 @@ export function buildMedicationAdministrationPrintContent({
     regular: GroupedMedication[];
     prn: GroupedMedication[];
   };
+  unprescribedGroups: UnprescribedMedicationGroup[];
   dateRanges: Date[][];
   adminIndex: AdministrationIndex;
   timeSlots: TimeSlot[];
@@ -99,6 +108,59 @@ export function buildMedicationAdministrationPrintContent({
       ),
     );
 
+  // Administrations per day and slot, day by day, for the given index keys.
+  const collectAdministrations = (dates: Date[], keys: string[]) =>
+    dates.flatMap((date) => {
+      const dateKey = format(date, "yyyy-MM-dd");
+      return timeSlots.map((slot) =>
+        keys.flatMap((key) => adminIndex[key]?.[dateKey]?.[slot.label] ?? []),
+      );
+    });
+
+  const buildRow = (
+    row: Pick<PrintRow, "name" | "summaries" | "orders">,
+    administrations: MedicationAdministrationRead[][],
+  ): PrintRow => {
+    const sorted = administrations.map((admins) =>
+      [...admins].sort(
+        (a, b) =>
+          new Date(a.occurrence_period_start).getTime() -
+          new Date(b.occurrence_period_start).getTime(),
+      ),
+    );
+    return {
+      ...row,
+      counts: sorted.map((admins) => admins.length),
+      times: sorted.map((admins) =>
+        admins.map((admin) =>
+          format(new Date(admin.occurrence_period_start), "HH:mm"),
+        ),
+      ),
+      amounts: sorted.map((admins) =>
+        admins.map((admin) => formatDoseQuantity(admin.dosage?.dose)),
+      ),
+    };
+  };
+
+  // One chart per week; weeks without rows are left out.
+  const buildRanges = (
+    buildRows: (dates: Date[], weekEnd: number) => PrintRow[],
+  ) =>
+    dateRanges
+      .map((dates) => {
+        const weekEnd = new Date(dates[dates.length - 1]);
+        weekEnd.setHours(23, 59, 59, 999);
+        return {
+          label: `${format(dates[0], "dd MMM yyyy")} – ${format(dates[dates.length - 1], "dd MMM yyyy")}`,
+          days: dates.map((date) => ({
+            weekday: format(date, "EEE"),
+            date: format(date, "dd/MM"),
+          })),
+          rows: buildRows(dates, weekEnd.getTime()),
+        };
+      })
+      .filter((range) => range.rows.length > 0);
+
   const buildSection = (
     title: string,
     groups: GroupedMedication[],
@@ -106,40 +168,22 @@ export function buildMedicationAdministrationPrintContent({
   ) => ({
     title,
     prn,
-    ranges: dateRanges
-      .map((dates) => ({
-        label: `${format(dates[0], "dd MMM yyyy")} – ${format(dates[dates.length - 1], "dd MMM yyyy")}`,
-        days: dates.map((date) => ({
-          weekday: format(date, "EEE"),
-          date: format(date, "dd/MM"),
-        })),
-        rows: groups.flatMap((group) => {
-          const instructions = group.requests[0].dosage_instruction;
-          const administrations = dates.flatMap((date) => {
-            const dateKey = format(date, "yyyy-MM-dd");
-            return timeSlots.map((slot) =>
-              group.requests
-                .flatMap(
-                  (request) =>
-                    adminIndex[request.id]?.[dateKey]?.[slot.label] ?? [],
-                )
-                .sort(
-                  (a, b) =>
-                    new Date(a.occurrence_period_start).getTime() -
-                    new Date(b.occurrence_period_start).getTime(),
-                ),
-            );
-          });
-          // Hide the row for weeks that end before the medication started.
-          const weekEnd = new Date(dates[dates.length - 1]);
-          weekEnd.setHours(23, 59, 59, 999);
-          if (
-            startOf(group) > weekEnd.getTime() &&
-            administrations.every((admins) => admins.length === 0)
-          ) {
-            return [];
-          }
-          return [
+    ranges: buildRanges((dates, weekEnd) =>
+      groups.flatMap((group) => {
+        const administrations = collectAdministrations(
+          dates,
+          group.requests.map((request) => request.id),
+        );
+        // Hide the row for weeks that end before the medication started.
+        if (
+          startOf(group) > weekEnd &&
+          administrations.every((admins) => admins.length === 0)
+        ) {
+          return [];
+        }
+        const instructions = group.requests[0].dosage_instruction;
+        return [
+          buildRow(
             {
               name: group.productName,
               summaries: instructions
@@ -157,20 +201,45 @@ export function buildMedicationAdministrationPrintContent({
                 group.requests.length > 1
                   ? `(${group.requests.length} ${t("orders")})`
                   : null,
-              counts: administrations.map((admins) => admins.length),
-              times: administrations.map((admins) =>
-                admins.map((admin) =>
-                  format(new Date(admin.occurrence_period_start), "HH:mm"),
-                ),
-              ),
-              amounts: administrations.map((admins) =>
-                admins.map((admin) => formatDoseQuantity(admin.dosage?.dose)),
-              ),
             },
-          ];
-        }),
-      }))
-      .filter((range) => range.rows.length > 0),
+            administrations,
+          ),
+        ];
+      }),
+    ),
+  });
+
+  const buildUnprescribedSection = () => ({
+    title: isMedication
+      ? t("not_prescribed_medications")
+      : t("not_prescribed_nutritional_products"),
+    prn: false,
+    ranges: buildRanges((dates) =>
+      unprescribedGroups.flatMap((group) => {
+        const administrations = collectAdministrations(dates, [
+          group.productId,
+        ]);
+        // Nothing is due without a prescription, so only list weeks with a dose
+        if (administrations.every((admins) => admins.length === 0)) return [];
+        const dosage = group.latestAdministration?.dosage;
+        const summary = [
+          formatDoseQuantity(dosage?.dose),
+          dosage?.route?.display,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        return [
+          buildRow(
+            {
+              name: group.productName,
+              summaries: summary ? [summary] : [],
+              orders: null,
+            },
+            administrations,
+          ),
+        ];
+      }),
+    ),
   });
 
   const sections = [
@@ -188,6 +257,7 @@ export function buildMedicationAdministrationPrintContent({
         groupedMedications.prn,
         true,
       ),
+    unprescribedGroups.length > 0 && buildUnprescribedSection(),
   ].filter((section) => section !== false);
 
   return {

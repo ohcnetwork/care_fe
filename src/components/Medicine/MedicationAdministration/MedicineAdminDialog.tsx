@@ -22,11 +22,15 @@ import {
 } from "@/types/inventory/productKnowledge/productKnowledge";
 
 import { MedicineAdminForm } from "./MedicineAdminForm";
+import { omitEmptyDose } from "./utils";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  medication: MedicationRequestRead;
+  /** Absent when editing an administration recorded without a prescription. */
+  medication?: MedicationRequestRead;
+  /** Name of what is given when there is no prescription */
+  productName?: string;
   lastAdministeredDate?: string;
   lastAdministeredBy?: string;
   administrationRequest: MedicationAdministrationRequest;
@@ -34,6 +38,8 @@ interface Props {
   otherGroupRequests?: MedicationRequestRead[];
   productType: AdministrableProductType;
   onMedicationChange?: (medication: MedicationRequestRead) => void;
+  /** When false, the dialog only shows the administration and cannot save */
+  canWrite?: boolean;
   /**
    * Set when the order can no longer be given, such as one put on hold after
    * the dialog opened. Shown in place of saving.
@@ -45,6 +51,7 @@ export const MedicineAdminDialog = ({
   open,
   onOpenChange,
   medication,
+  productName,
   lastAdministeredDate,
   lastAdministeredBy,
   administrationRequest: initialRequest,
@@ -52,6 +59,7 @@ export const MedicineAdminDialog = ({
   otherGroupRequests,
   productType,
   onMedicationChange,
+  canWrite = true,
   blockedReason,
 }: Props) => {
   const { t } = useTranslation();
@@ -91,7 +99,7 @@ export const MedicineAdminDialog = ({
 
   const handleSubmit = () => {
     upsertAdministration({
-      datapoints: [administrationRequest],
+      datapoints: [omitEmptyDose(administrationRequest)],
     });
   };
 
@@ -114,9 +122,10 @@ export const MedicineAdminDialog = ({
 
         <div className="py-4">
           <MedicineAdminForm
-            key={medication.id}
+            key={medication?.id}
             formId="single"
             medication={medication}
+            productName={productName}
             lastAdministeredDate={lastAdministeredDate}
             lastAdministeredBy={lastAdministeredBy}
             administrationRequest={administrationRequest}
@@ -136,14 +145,16 @@ export const MedicineAdminDialog = ({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("cancel")}
+            {canWrite ? t("cancel") : t("close")}
           </Button>
-          <Button
-            onClick={handleSubmit}
-            disabled={isPending || !isFormValid || !!blockedReason}
-          >
-            {getButtonText()}
-          </Button>
+          {canWrite && (
+            <Button
+              onClick={handleSubmit}
+              disabled={isPending || !isFormValid || !!blockedReason}
+            >
+              {getButtonText()}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
