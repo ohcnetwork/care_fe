@@ -59,26 +59,36 @@ test.describe("Patient accounts tab cache", () => {
   test("does not show the previous patient's accounts while loading", async ({
     page,
   }) => {
-    const first = await seedPatientWithAccount("E2E Accounts First");
-    const second = await seedPatientWithAccount("E2E Accounts Second");
+    const { first, second } =
+      await test.step("Seed two patients with an account each", async () => ({
+        first: await seedPatientWithAccount("E2E Accounts First"),
+        second: await seedPatientWithAccount("E2E Accounts Second"),
+      }));
 
-    await page.goto(patientAccountsUrl(first.id));
-    await expect(accountListRow(page, first.account.name)).toBeVisible();
+    await test.step("Open the first patient's Accounts tab", async () => {
+      await page.goto(patientAccountsUrl(first.id));
+      await expect(accountListRow(page, first.account.name)).toBeVisible();
+    });
 
     const secondList = await holdAccountList(page, second.id);
 
-    // Switch patients inside the app, so the query cache is kept.
-    await page.evaluate((path) => {
-      history.pushState({}, "", path);
-      dispatchEvent(new PopStateEvent("popstate"));
-    }, patientAccountsUrl(second.id));
-    await secondList.held;
+    await test.step("Switch to the second patient inside the app", async () => {
+      // An in-app navigation keeps the query cache.
+      await page.evaluate((path) => {
+        history.pushState({}, "", path);
+        dispatchEvent(new PopStateEvent("popstate"));
+      }, patientAccountsUrl(second.id));
+      await secondList.held;
+    });
 
-    await expect(accountListRow(page, first.account.name)).toHaveCount(0);
+    await test.step("Does not show the first patient's account while loading", async () => {
+      await expect(accountListRow(page, first.account.name)).toHaveCount(0);
+    });
 
-    secondList.release();
-
-    await expect(accountListRow(page, second.account.name)).toBeVisible();
-    await expect(accountListRow(page, first.account.name)).toHaveCount(0);
+    await test.step("Shows only the second patient's account once loaded", async () => {
+      secondList.release();
+      await expect(accountListRow(page, second.account.name)).toBeVisible();
+      await expect(accountListRow(page, first.account.name)).toHaveCount(0);
+    });
   });
 });
