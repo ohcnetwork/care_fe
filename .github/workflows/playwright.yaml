@@ -305,17 +305,32 @@ jobs:
             exit 1
           fi
 
-      - name: Cache Playwright browsers
-        uses: actions/cache@v6
+      - name: Resolve Playwright version
+        id: playwright
+        run: node -p "'version=' + require('@playwright/test/package.json').version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Chromium
+        id: chromium
+        uses: actions/cache/restore@v6
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}-${{ hashFiles('playwright.config.ts') }}
-          restore-keys: |
-            ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}-
-            ${{ runner.os }}-playwright-
+          key: chromium-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
 
+      # Check the actual runner, even on a cache hit. Only run apt when the
+      # preinstalled libraries aren't enough to launch the pinned browser.
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps --only-shell chromium
+        run: |
+          node_modules/.bin/playwright install --only-shell chromium
+          if ! node -e "require('@playwright/test').chromium.launch({ timeout: 10000 }).then(browser => browser.close())"; then
+            node_modules/.bin/playwright install-deps chromium
+          fi
+
+      - name: Save Chromium
+        if: matrix.shard == 1 && steps.chromium.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.chromium.outputs.cache-primary-key }}
 
       - name: Wait for backend
         run: |

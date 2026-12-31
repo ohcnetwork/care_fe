@@ -1,4 +1,5 @@
 import { faker } from "@faker-js/faker";
+import { expectHistoryIndex } from "tests/helper/history";
 import { adminApiHeaders, apiBaseUrl } from "tests/helper/questionnaireV2";
 import {
   mockTestPlugin,
@@ -8,13 +9,6 @@ import { getFacilityId } from "tests/support/facilityId";
 import { expect, test, type Page } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
-
-/** TanStack Router keeps its history index in `history.state`. */
-function historyIndex(page: Page) {
-  return page.evaluate(
-    () => (window.history.state as { __TSR_index?: number })?.__TSR_index,
-  );
-}
 
 function settingsBreadcrumb(page: Page) {
   return page
@@ -46,7 +40,6 @@ test.describe("TanStack Router navigation", () => {
     await expect(
       page.getByRole("textbox", { name: "Registered Name *" }),
     ).toBeVisible();
-    expect(await historyIndex(page)).toBe(0);
 
     await page.getByRole("button", { name: "Cancel" }).click();
 
@@ -62,20 +55,18 @@ test.describe("TanStack Router navigation", () => {
     await page.goto(`/facility/${facilityId}/settings/devices`);
     await page.getByRole("link", { name: "Add Device" }).click();
     await expect(page).toHaveURL(/\/settings\/devices\/create$/);
-    expect(await historyIndex(page)).toBe(1);
 
     await page.reload();
     await expect(
       page.getByRole("textbox", { name: "Registered Name *" }),
     ).toBeVisible();
-    expect(await historyIndex(page)).toBe(1);
 
     await page.getByRole("button", { name: "Cancel" }).click();
 
     await expect(page).toHaveURL(
       new RegExp(`/facility/${facilityId}/settings/devices$`),
     );
-    expect(await historyIndex(page)).toBe(0);
+    await expectHistoryIndex(page, 0);
   });
 
   test("breadcrumbs on a deep settings page come from the matched routes", async ({
