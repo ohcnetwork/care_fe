@@ -93,6 +93,8 @@ class OverrideErrorBoundary extends Component<
   {
     children?: React.ReactNode;
     componentKey: string;
+    override: AnyComponent;
+    base: AnyComponent;
   },
   { hasError: boolean }
 > {
@@ -100,6 +102,16 @@ class OverrideErrorBoundary extends Component<
 
   static getDerivedStateFromError(): { hasError: boolean } {
     return { hasError: true };
+  }
+
+  componentDidUpdate(previous: { override: AnyComponent; base: AnyComponent }) {
+    if (
+      this.state.hasError &&
+      (previous.override !== this.props.override ||
+        previous.base !== this.props.base)
+    ) {
+      this.setState({ hasError: false });
+    }
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
@@ -178,18 +190,19 @@ export function register<P extends AnyProps>(
       // Inject __base so an override can fall through to the next override
       // that applies, or to the original component when there is none
       if (Component !== BaseComponent) {
+        const base = baseBelow(
+          key,
+          Component as AnyComponent,
+          matchingOverrides(key, overrideContext, null),
+          BaseComponent as AnyComponent,
+        );
         const overrideElement = React.createElement(Component, {
           ...props,
-          __base: baseBelow(
-            key,
-            Component as AnyComponent,
-            matchingOverrides(key, overrideContext, null),
-            BaseComponent as AnyComponent,
-          ),
+          __base: base,
         });
         return React.createElement(
           OverrideErrorBoundary,
-          { componentKey: key },
+          { componentKey: key, override: Component as AnyComponent, base },
           overrideElement,
         );
       }
@@ -214,17 +227,15 @@ export function register<P extends AnyProps>(
     // Inject __base so an override can fall through to the next override
     // that applies, or to the original component when there is none
     const isOverride = Component !== entry.base;
-    const finalProps = isOverride
-      ? {
-          ...props,
-          __base: baseBelow(
-            key,
-            Component as AnyComponent,
-            matchingOverrides(key, overrideContext, stack),
-            entry.base,
-          ),
-        }
-      : props;
+    const base = isOverride
+      ? baseBelow(
+          key,
+          Component as AnyComponent,
+          matchingOverrides(key, overrideContext, stack),
+          entry.base,
+        )
+      : entry.base;
+    const finalProps = isOverride ? { ...props, __base: base } : props;
 
     const rendered = React.createElement(Component, finalProps);
 
@@ -235,7 +246,7 @@ export function register<P extends AnyProps>(
       isOverride
         ? React.createElement(
             OverrideErrorBoundary,
-            { componentKey: key },
+            { componentKey: key, override: Component as AnyComponent, base },
             rendered,
           )
         : rendered,

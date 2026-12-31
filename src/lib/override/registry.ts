@@ -139,6 +139,34 @@ function matchValue(
 /**
  * Check if a condition matches the current context (without stack)
  */
+/** Conditions whose matcher has thrown: each is reported once. */
+const failedMatchers = new WeakSet<OverrideCondition>();
+
+/**
+ * A plugin's own matcher. One that throws does not match: it runs while the
+ * component it is registered for renders, outside any override's error
+ * boundary, so its error would take that component and the overrides that
+ * do apply down with it.
+ */
+function customMatches(
+  condition: OverrideCondition,
+  context: OverrideContextType,
+): boolean {
+  if (!condition.custom) return true;
+  try {
+    return condition.custom(context);
+  } catch (error) {
+    if (!failedMatchers.has(condition)) {
+      failedMatchers.add(condition);
+      console.error(
+        "[override] a custom condition threw and is treated as not matching:",
+        error,
+      );
+    }
+    return false;
+  }
+}
+
 export function matchCondition(
   condition: OverrideCondition | undefined,
   context: OverrideContextType,
@@ -155,7 +183,7 @@ export function matchCondition(
   if (!matchValue(context.facilityType, condition.facilityType)) return false;
 
   // Check custom matcher
-  if (condition.custom && !condition.custom(context)) return false;
+  if (!customMatches(condition, context)) return false;
 
   return true;
 }

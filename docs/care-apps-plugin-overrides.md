@@ -143,6 +143,15 @@ An override that never renders `__base` ends the chain: nothing below it is
 rendered. So an override that only adds to a component should take a higher
 priority than one that replaces it, or the replacement hides it.
 
+One app's failure is kept from the others where it can be:
+
+- A `condition.custom` matcher that throws is treated as not matching, and
+  the error is logged once. Its override is left out; the rest still apply.
+- An override that throws while rendering takes the overrides above it down
+  with it, since they render it: a notice is shown in place of the component.
+  The notice clears when the chain changes, for example when that override is
+  removed or stops matching.
+
 `__base` is a component to render, the same one on every render. It can be
 another app's override, so its output is not always the core component's.
 
