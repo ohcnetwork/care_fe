@@ -6,6 +6,7 @@
  * a minimal surface on `window.__careOverrides`:
  *
  *   window.__careOverrides.addComponent(key, { component, condition?, … })
+ *   window.__careOverrides.chaining   // overrides of one component compose
  *
  * Imported once as a side effect from `./index.ts` so the global is in
  * place before any plug manifest evaluates.
@@ -17,6 +18,13 @@ declare global {
     __careOverrides?: {
       /** Register a component override. Mirrors `addOverride` from the registry. */
       addComponent: typeof addOverride;
+      /**
+       * Overrides of one component compose: an override's `__base` is the
+       * next override that applies, not always the registered component. A
+       * plug can check this before it takes a priority above another plug's
+       * override, which a host without chaining would then never render.
+       */
+      chaining: true;
     };
   }
 }
@@ -24,5 +32,6 @@ declare global {
 if (typeof window !== "undefined") {
   window.__careOverrides = {
     addComponent: addOverride,
+    chaining: true,
   };
 }
