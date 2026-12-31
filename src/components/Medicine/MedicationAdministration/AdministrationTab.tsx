@@ -862,9 +862,9 @@ export const AdministrationTab: React.FC<AdministrationTabProps> = ({
       )}
 
       {encounterId && (
-        // Keyed by product type so a dismissed draft does not carry over to the other tab
+        // Keyed so a dismissed draft does not carry over to another encounter
         <MedicineAdminSheet
-          key={selectedProductType}
+          key={encounterId}
           open={isSheetOpen}
           onOpenChange={(open) => {
             setIsSheetOpen(open);

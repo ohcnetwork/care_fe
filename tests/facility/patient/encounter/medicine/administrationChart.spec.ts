@@ -175,7 +175,7 @@ test.describe("Medicine administration chart", () => {
       await expect(previous).toBeEnabled();
       await expect(previous).not.toHaveAttribute(
         "title",
-        "Cannot view slots before the earliest prescription date",
+        "Cannot view slots before the earliest prescription or dose",
       );
       // Shown: yesterday evening to this afternoon.
       await expect(page.getByText(SLOT_LABELS.evening)).toBeVisible();
@@ -203,7 +203,7 @@ test.describe("Medicine administration chart", () => {
       await expect(previous).toBeDisabled();
       await expect(previous).toHaveAttribute(
         "title",
-        "Cannot view slots before the earliest prescription date",
+        "Cannot view slots before the earliest prescription or dose",
       );
     });
 

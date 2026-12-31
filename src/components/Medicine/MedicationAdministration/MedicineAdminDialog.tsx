@@ -22,6 +22,7 @@ import {
 } from "@/types/inventory/productKnowledge/productKnowledge";
 
 import { MedicineAdminForm } from "./MedicineAdminForm";
+import { omitEmptyDose } from "./utils";
 
 interface Props {
   open: boolean;
@@ -98,7 +99,7 @@ export const MedicineAdminDialog = ({
 
   const handleSubmit = () => {
     upsertAdministration({
-      datapoints: [administrationRequest],
+      datapoints: [omitEmptyDose(administrationRequest)],
     });
   };
 

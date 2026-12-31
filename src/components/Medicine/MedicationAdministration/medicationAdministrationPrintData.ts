@@ -214,14 +214,13 @@ export function buildMedicationAdministrationPrintContent({
       ? t("not_prescribed_medications")
       : t("not_prescribed_nutritional_products"),
     prn: false,
-    ranges: buildRanges((dates, weekEnd) =>
+    ranges: buildRanges((dates) =>
       unprescribedGroups.flatMap((group) => {
-        const firstGiven = Math.min(
-          ...group.administrations.map((admin) =>
-            new Date(admin.occurrence_period_start).getTime(),
-          ),
-        );
-        if (firstGiven > weekEnd) return [];
+        const administrations = collectAdministrations(dates, [
+          group.productId,
+        ]);
+        // Nothing is due without a prescription, so only list weeks with a dose
+        if (administrations.every((admins) => admins.length === 0)) return [];
         const dosage = group.latestAdministration?.dosage;
         const summary = [
           formatDoseQuantity(dosage?.dose),
@@ -236,7 +235,7 @@ export function buildMedicationAdministrationPrintContent({
               summaries: summary ? [summary] : [],
               orders: null,
             },
-            collectAdministrations(dates, [group.productId]),
+            administrations,
           ),
         ];
       }),

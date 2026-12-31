@@ -45,6 +45,7 @@ import {
   createMedicationAdministrationRequest,
   createUnprescribedAdministrationRequest,
   getLatestActiveRequest,
+  omitEmptyDose,
   unprescribedFromCode,
   unprescribedFromProduct,
 } from "./utils";
@@ -298,8 +299,8 @@ export function MedicineAdminSheet({
 
   const handleSubmit = (e: React.SyntheticEvent) => {
     e.preventDefault();
-    const administrations = administrationIds.map(
-      (id) => administrationRequests[id],
+    const administrations = administrationIds.map((id) =>
+      omitEmptyDose(administrationRequests[id]),
     );
     upsertAdministrations({
       datapoints: administrations,

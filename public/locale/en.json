@@ -992,7 +992,7 @@
   "cancelled": "Cancelled",
   "cancelled_dispenses": "Cancelled Dispenses",
   "cannot_add_conclusion_without_results": "Cannot add conclusion without results",
-  "cannot_go_before_prescription_date": "Cannot view slots before the earliest prescription date",
+  "cannot_go_before_prescription_date": "Cannot view slots before the earliest prescription or dose",
   "cant_access_code": "Can't access your code?",
   "cant_access_email": "Can't access your email?",
   "cant_scan_copy_key": "Can't scan? <strong>Copy setup key</strong> <CareIcon /> to add it to your authenticator app.",

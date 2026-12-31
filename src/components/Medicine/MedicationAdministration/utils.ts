@@ -1,6 +1,6 @@
-import { format } from "date-fns";
+import { format, startOfMinute } from "date-fns";
 
-import { Code } from "@/types/base/code/code";
+import { clinicalCodeKey, Code } from "@/types/base/code/code";
 import {
   MedicationAdministrationRead,
   MedicationAdministrationRequest,
@@ -71,6 +71,13 @@ export const LAST_ADMINISTERED_STATUSES: MedicationAdministrationStatus[] = [
   "in_progress",
 ];
 
+/** Nothing was given, so there is no dose to ask for. */
+export const NOT_GIVEN_STATUSES: MedicationAdministrationStatus[] = [
+  "not_done",
+  "cancelled",
+  "entered_in_error",
+];
+
 // Utility Functions
 
 export function getDosageFromInstruction(
@@ -127,7 +134,7 @@ export function createUnprescribedAdministrationRequest(
   { medication, product }: UnprescribedProduct,
   encounterId: string,
 ): MedicationAdministrationRequest {
-  const now = format(new Date(), "yyyy-MM-dd'T'HH:mm");
+  const now = startOfMinute(new Date()).toISOString();
   return {
     encounter: encounterId,
     medication,
@@ -155,9 +162,17 @@ export function createRepeatAdministrationRequest(
   return { ...request, dosage: { site, route, method, dose } };
 }
 
+/** Leaves out a dose with no amount, as when nothing was given. */
+export function omitEmptyDose(
+  request: MedicationAdministrationRequest,
+): MedicationAdministrationRequest {
+  if (!request.dosage?.dose || request.dosage.dose.value) return request;
+  return { ...request, dosage: { ...request.dosage, dose: undefined } };
+}
+
 /** Key that identifies a medication code across code systems. */
 export function getMedicationCodeKey(code: Code) {
-  return `${code.system}|${code.code}`;
+  return `${code.system}|${clinicalCodeKey(code)}`;
 }
 
 export function unprescribedFromCode(medication: Code): UnprescribedProduct {

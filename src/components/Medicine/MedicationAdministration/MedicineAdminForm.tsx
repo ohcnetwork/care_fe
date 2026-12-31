@@ -23,7 +23,10 @@ import { Textarea } from "@/components/ui/textarea";
 
 import { ComboboxQuantityInput } from "@/components/Common/ComboboxQuantityInput";
 import { FormattedDosage } from "@/components/Medicine/FormattedDosage";
-import { getDosageFromInstruction } from "@/components/Medicine/MedicationAdministration/utils";
+import {
+  getDosageFromInstruction,
+  NOT_GIVEN_STATUSES,
+} from "@/components/Medicine/MedicationAdministration/utils";
 import { formatDuration, formatFrequency } from "@/components/Medicine/utils";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
@@ -36,6 +39,7 @@ import {
 import {
   ACTIVE_MEDICATION_STATUSES,
   displayMedicationName,
+  DOSAGE_UNITS_CODES,
   DosageQuantity,
   getMedicationActiveWindow,
   MedicationRequestRead,
@@ -210,6 +214,7 @@ interface UnprescribedDosageInputProps {
   administrationRequest: MedicationAdministrationRequest;
   onChange: (request: MedicationAdministrationRequest) => void;
   formId: string;
+  isDoseRequired: boolean;
   isDoseMissing: boolean;
 }
 
@@ -217,22 +222,31 @@ const UnprescribedDosageInput: React.FC<UnprescribedDosageInputProps> = ({
   administrationRequest,
   onChange,
   formId,
+  isDoseRequired,
   isDoseMissing,
 }) => {
   const { t } = useTranslation();
   const isEditing = !!administrationRequest.id;
   const dosage = administrationRequest.dosage;
+  const unit = dosage?.dose?.unit;
 
   return (
     <div className="grid grid-cols-1 gap-x-3 gap-y-6 sm:grid-cols-2">
       <div className="space-y-2">
         <Label htmlFor={`${formId}-dose`}>
           {t("dose")}
-          {!isEditing && <span className="text-destructive">*</span>}
+          {isDoseRequired && <span className="text-destructive">*</span>}
         </Label>
         <ComboboxQuantityInput
           id={`${formId}-dose`}
           quantity={dosage?.dose}
+          // Enter picks the first unit listed, so the current one comes first
+          units={
+            unit && [
+              unit,
+              ...DOSAGE_UNITS_CODES.filter(({ code }) => code !== unit.code),
+            ]
+          }
           onChange={(dose) =>
             onChange({
               ...administrationRequest,
@@ -377,10 +391,12 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
   };
 
   // A new unprescribed administration has no prescribed dose to fall back on
-  const isDoseMissing =
+  const isDoseRequired =
     !medication &&
     !administrationRequest.id &&
-    !(Number(administrationRequest.dosage?.dose?.value) > 0);
+    !NOT_GIVEN_STATUSES.includes(administrationRequest.status);
+  const isDoseMissing =
+    isDoseRequired && !(Number(administrationRequest.dosage?.dose?.value) > 0);
 
   // Validate and notify parent whenever times change
   useEffect(() => {
@@ -766,6 +782,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
           administrationRequest={administrationRequest}
           onChange={onChange}
           formId={formId}
+          isDoseRequired={isDoseRequired}
           isDoseMissing={isDoseMissing}
         />
       )}

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns";
+import { format, min, startOfDay } from "date-fns";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -162,13 +162,31 @@ export const PrintMedicationAdministration = (props: {
     };
   }, [medicationRequests, showDiscontinued]);
 
+  const unprescribedGroups = useMemo(
+    () =>
+      medicationAdministrations?.results
+        ? groupUnprescribedAdministrations(
+            medicationAdministrations.results,
+            productType,
+          )
+        : [],
+    [medicationAdministrations, productType],
+  );
+
   // Get date ranges for the chart - one week per range from encounter
   // start through encounter end (or today if ongoing), in chronological order.
+  // An unprescribed dose can be dated before the encounter started.
   const dateRanges = useMemo(() => {
     if (!encounter?.period?.start) return [];
 
-    const start = new Date(encounter.period.start);
-    start.setHours(0, 0, 0, 0);
+    const start = startOfDay(
+      min([
+        encounter.period.start,
+        ...unprescribedGroups.flatMap((group) =>
+          group.administrations.map((admin) => admin.occurrence_period_start),
+        ),
+      ]),
+    );
 
     const end = encounter.period.end
       ? new Date(encounter.period.end)
@@ -190,18 +208,7 @@ export const PrintMedicationAdministration = (props: {
     }
 
     return weeks;
-  }, [encounter]);
-
-  const unprescribedGroups = useMemo(
-    () =>
-      medicationAdministrations?.results
-        ? groupUnprescribedAdministrations(
-            medicationAdministrations.results,
-            productType,
-          )
-        : [],
-    [medicationAdministrations, productType],
-  );
+  }, [encounter, unprescribedGroups]);
 
   // Index administrations by request ID (or by what was given when there is no
   // prescription), date, and time slot
