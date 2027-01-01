@@ -56,3 +56,13 @@ export function navigateBackFrom(
   }
   navigate({ href: fallback, replace: true });
 }
+
+/**
+ * The in-app location of the history entry before the current one, as Back
+ * would open it. `undefined` when this session doesn't know it: the page was
+ * opened directly, reloaded, or reached from another site.
+ */
+export function previousHref(): string | undefined {
+  const index = getRouter().history.location.state.__TSR_index;
+  return index > 0 ? trail[index - 1] : undefined;
+}
