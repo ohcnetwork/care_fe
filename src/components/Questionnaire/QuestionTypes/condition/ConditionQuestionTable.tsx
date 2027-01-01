@@ -746,7 +746,7 @@ function ConditionTableRow({
 
 /** The active row's note is a field; other rows show it as "Note: …" text,
  *  which opens the field with the caret at the end. */
-function NoteField({
+export function NoteField({
   name,
   note,
   active,
