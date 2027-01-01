@@ -87,6 +87,10 @@ import FacilityOrganizationTreeSelect from "@/pages/Facility/settings/organizati
 
 import { t } from "i18next";
 import { buildMedicationForTemplate } from "./QuestionTypes/MedicationRequestQuestion";
+import {
+  templateMedications,
+  templateMetaForRanges,
+} from "./QuestionTypes/medicationRequestUtils";
 
 function MedicationName({
   medication,
@@ -211,7 +215,11 @@ function MedicationsPreview({
             .map((di) => ({
               di,
               dosage: formatDosage(di),
-              instructionText: [formatFrequency(di), formatDuration(di)]
+              // A template's range is days of the order, as it fills one.
+              instructionText: [
+                formatFrequency(di),
+                formatDuration(di, "order"),
+              ]
                 .filter(Boolean)
                 .join(" • "),
             }))
@@ -423,7 +431,7 @@ function TemplateCard({
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
 
-  const medications = template.template_data?.medication_request ?? [];
+  const medications = templateMedications(template.template_data);
   const activityDefinitions = template.template_data?.activity_definition ?? [];
   const medicationCount = medications.length;
   const activityDefinitionCount = activityDefinitions.length;
@@ -732,7 +740,7 @@ export default function ManageResponseTemplatesSheet({
       );
       setSelectedOrganizations(orgIds.length > 0 ? orgIds : null);
       setEditableMedications(
-        templateDetails.template_data?.medication_request ?? [],
+        templateMedications(templateDetails.template_data),
       );
       setEditableActivityDefinitions(
         templateDetails.template_data?.activity_definition ?? [],
@@ -771,6 +779,8 @@ export default function ManageResponseTemplatesSheet({
           template_data: {
             medication_request: editableMedications,
             activity_definition: editableActivityDefinitions,
+            // The medicines were read as ranges of the order, and are saved so.
+            meta: templateMetaForRanges(templateDetails.template_data?.meta),
           },
           users: templateDetails.users.map((u) => u.username),
           facility_organizations: selectedOrganizations ?? [],
@@ -789,6 +799,7 @@ export default function ManageResponseTemplatesSheet({
         template_data: {
           medication_request: editableMedications,
           activity_definition: editableActivityDefinitions,
+          meta: templateMetaForRanges(),
         },
         users: [currentUser.username],
         facility_organizations: selectedOrganizations ?? [],
@@ -1059,9 +1070,10 @@ export default function ManageResponseTemplatesSheet({
   );
 
   const defaultTrigger = (
-    <Button variant="outline" size="sm" disabled={disabled} className="gap-2">
-      <BookmarkIcon className="size-4" />
-      <span className="text-xs">{t("templates")}</span>
+    // The size of the History button beside it.
+    <Button variant="outline" disabled={disabled}>
+      <BookmarkIcon aria-hidden="true" data-icon="inline-start" />
+      {t("templates")}
       {hasItemsToSave && (
         <Badge variant="primary" className="py-0 text-xs px-1.5">
           {totalItemsCount}

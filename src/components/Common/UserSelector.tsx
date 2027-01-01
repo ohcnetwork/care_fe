@@ -1,8 +1,7 @@
 import { ChevronDown as CaretDownIcon, CheckIcon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/ui/button";
 import {
   Command,
   CommandEmpty,
@@ -18,6 +17,11 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
+import {
+  fieldTriggerLayout,
+  fieldTriggerSurface,
+  triggerFocus,
+} from "@/components/ui/field-trigger-styles";
 import {
   Popover,
   PopoverContent,
@@ -54,6 +58,10 @@ interface Props {
   isServiceAccount?: boolean;
   trigger?: React.ReactNode;
   onClear?: () => void;
+  /** The default trigger's id, so a `<label htmlFor>` opens the picker. */
+  id?: string;
+  /** The visible label's id: the trigger reads as the label, then its value. */
+  "aria-labelledby"?: string;
 }
 
 interface UserCommandContentProps {
@@ -171,8 +179,11 @@ export default function UserSelector({
   isServiceAccount = false,
   trigger,
   onClear,
+  id,
+  "aria-labelledby": labelledBy,
 }: Props) {
   const { t } = useTranslation();
+  const valueId = useId();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const isMobile = useBreakpoints({ default: true, sm: false });
@@ -215,12 +226,20 @@ export default function UserSelector({
 
   const renderTriggerButton = () =>
     trigger || (
-      <Button
+      // A field like the Selects and inputs beside it.
+      <button
+        id={id}
         type="button"
-        variant="outline"
         role="combobox"
-        className="min-w-60 w-full justify-start"
+        className={cn(
+          fieldTriggerLayout,
+          fieldTriggerSurface,
+          triggerFocus,
+          "min-w-60 w-full justify-start",
+          !selected && "text-placeholder-foreground",
+        )}
         disabled={disabled}
+        aria-labelledby={labelledBy && `${labelledBy} ${valueId}`}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
@@ -236,16 +255,19 @@ export default function UserSelector({
               className="size-6"
             />
             <TooltipComponent content={formatName(selected)} side="bottom">
-              <p className="font-medium text-gray-900 truncate max-w-48 sm:max-w-56 md:max-w-64">
+              <p
+                id={valueId}
+                className="font-medium text-gray-900 truncate max-w-48 sm:max-w-56 md:max-w-64"
+              >
                 {formatName(selected)}
               </p>
             </TooltipComponent>
           </div>
         ) : (
-          <span>{placeholder || t("select_user")}</span>
+          <span id={valueId}>{placeholder || t("select_user")}</span>
         )}
-        <CaretDownIcon className="ml-auto" />
-      </Button>
+        <CaretDownIcon className="text-muted-foreground ml-auto size-4 shrink-0" />
+      </button>
     );
 
   if (isMobile) {

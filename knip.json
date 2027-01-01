@@ -27,6 +27,11 @@
     "tests/fixtures/date-range-picker/main.tsx",
     "tests/fixtures/date-picker-single/main.tsx",
     "tests/fixtures/diagnosis-order/main.tsx",
+    "tests/fixtures/duration-input/main.tsx",
+    "tests/fixtures/history-focus/main.tsx",
+    "tests/fixtures/mar-backdate/main.tsx",
+    "tests/fixtures/medication-schedule/main.tsx",
+    "tests/fixtures/mobile-dose-panel/main.tsx",
     "tests/fixtures/rich-text-editor/main.tsx"
   ],
   "ignoreUnresolved": ["__federation__"],

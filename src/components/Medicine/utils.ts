@@ -1,12 +1,15 @@
 import Decimal from "decimal.js";
+import { t } from "i18next";
 
 import {
   computeTotalDoseQuantity,
   DosageQuantity,
+  DoseRange,
   formatTimingBounds,
   getFrequencyDisplayLabel,
   getTimingBounds,
   MedicationRequestDosageInstruction,
+  RangeMeaning,
 } from "@/types/emr/medicationRequest/medicationRequest";
 import { decimal, round, roundUp } from "@/Utils/decimal";
 
@@ -14,7 +17,7 @@ import { decimal, round, roundUp } from "@/Utils/decimal";
  * Round to accounting precision for dosage/medication display.
  * If the fractional part is all zeros (e.g. "5.00"), the decimal portion is omitted.
  */
-function roundDosage(value: string | number | Decimal): string {
+export function roundDosage(value: string | number | Decimal): string {
   const fixed = round(value);
   const [intPart, fracPart] = fixed.split(".");
   if (fracPart && /^0+$/.test(fracPart)) {
@@ -31,13 +34,54 @@ function roundDosage(value: string | number | Decimal): string {
  */
 const DISPENSABLE_UNIT_CODES = ["{tbl}", "{count}"];
 
+/** A dose range whose minimum is larger than its maximum (in one unit). */
+export function isDoseRangeReversed(range?: {
+  low?: Partial<DosageQuantity>;
+  high?: Partial<DosageQuantity>;
+}): boolean {
+  const { low, high } = range ?? {};
+  if (!low?.value || !high?.value) return false;
+  if (low.unit?.code && high.unit?.code && low.unit.code !== high.unit.code) {
+    return false;
+  }
+  try {
+    return decimal(low.value).greaterThan(decimal(high.value));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A dose range as it reads: "1–2 tablets", how much to give each time. One
+ * whose start is larger than its end is an old taper (before a range meant a
+ * dose each time, it was a start and an end dose): "40 mg → 10 mg (taper)".
+ */
+export function formatDoseRange(range: Partial<DoseRange>): string {
+  const { low, high } = range;
+  if (!low?.value || !high?.value) return "";
+  if (isDoseRangeReversed(range)) {
+    return t("legacy_dose_taper", {
+      start: formatDoseQuantity(low),
+      end: formatDoseQuantity(high),
+    });
+  }
+  if (low.unit?.code && high.unit?.code && low.unit.code !== high.unit.code) {
+    return `${formatDoseQuantity(low)}–${formatDoseQuantity(high)}`;
+  }
+  return t("dose_range_value", {
+    low: roundDosage(low.value),
+    high: roundDosage(high.value),
+    unit: high.unit?.display ?? "",
+  }).trim();
+}
+
 // Helper function to format dosage in Rx style
 export function formatDosage(instruction?: MedicationRequestDosageInstruction) {
   if (!instruction?.dose_and_rate) return "";
 
   const { dose_range, dose_quantity } = instruction.dose_and_rate;
   if (dose_range) {
-    return `${roundDosage(dose_range.low.value)} ${dose_range.low.unit.display} -> ${roundDosage(dose_range.high.value)} ${dose_range.high.unit.display}`;
+    return formatDoseRange(dose_range);
   } else if (dose_quantity) {
     return `${roundDosage(dose_quantity.value)} ${dose_quantity.unit.display}`;
   }
@@ -109,11 +153,17 @@ export function formatFrequency(
  * scheduling bounds — duration ("5 days"), range ("5–7 days"), and period
  * ("Jun 01, 2026 → Jun 08, 2026").
  */
+/**
+ * A step's duration as it reads. A range is how long a saved order's step
+ * lasts ("5–7 days"); pass "order" for a new order being written, where it
+ * is days of the order ("Day 4–6").
+ */
 export function formatDuration(
   instruction?: MedicationRequestDosageInstruction,
+  ranges: RangeMeaning = "length",
 ): string {
   const bounds = getTimingBounds(instruction?.timing?.repeat);
-  return bounds ? formatTimingBounds(bounds) : "";
+  return bounds ? formatTimingBounds(bounds, ranges) : "";
 }
 
 /**

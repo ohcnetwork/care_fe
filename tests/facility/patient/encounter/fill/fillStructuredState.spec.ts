@@ -501,8 +501,13 @@ test("prescription drafts stay isolated across A, B, and new-prescription query 
   );
 
   const section = questionBlock(page, "Medication Request");
-  const note = section.getByPlaceholder("Enter additional notes", {
-    exact: true,
+  // The note row of the prescription's one medicine, A's or B's: a saved
+  // note reads as a line of the table until it is clicked to edit.
+  const notePreview = section.getByRole("button", {
+    name: /Edit note, Prescription [AB] medication$/,
+  });
+  const note = section.getByRole("textbox", {
+    name: /^Note, Prescription [AB] medication$/,
   });
   const navigateInPlace = async (prescription?: string) => {
     // Exercise the router's query-only navigation without a document reload:
@@ -517,19 +522,22 @@ test("prescription drafts stay isolated across A, B, and new-prescription query 
   };
 
   await page.goto(`${fillPath}?prescription=${prescriptionA}`);
-  await expect(note).toHaveValue("Server note A");
+  await expect(notePreview).toContainText("Server note A");
+  await notePreview.click();
   await note.fill("Unsaved prescription A note");
 
   await navigateInPlace(prescriptionB);
-  await expect(note).toHaveValue("Server note B");
+  await expect(notePreview).toContainText("Server note B");
   await expect(
     section.getByText("Prescription A medication", { exact: true }),
   ).toHaveCount(0);
   await expect(page.getByText(/unsaved entry from/i)).toHaveCount(0);
+  await notePreview.click();
   await note.fill("Unsaved prescription B note");
 
   await navigateInPlace();
   await expect(note).toHaveCount(0);
+  await expect(notePreview).toHaveCount(0);
   await expect(section.getByText(/Prescription [AB] medication/)).toHaveCount(
     0,
   );
@@ -542,7 +550,9 @@ test("prescription drafts stay isolated across A, B, and new-prescription query 
     await navigateInPlace(prescription);
     await expect(page.getByText(/unsaved entry from/i)).toBeVisible();
     await page.getByRole("button", { name: /resume/i }).click();
-    await expect(note).toHaveValue(`Unsaved prescription ${label} note`);
+    await expect(notePreview).toContainText(
+      `Unsaved prescription ${label} note`,
+    );
     await expect(
       section.getByText(
         `Prescription ${label === "A" ? "B" : "A"} medication`,

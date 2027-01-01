@@ -55,6 +55,8 @@ export function DosageTextInput({
         // this only for what the user types.
         onChange(text.trim());
       }}
+      // The suggestions start over at the next opening.
+      onOpenChange={(open) => !open && setSearchQuery("")}
       placeholder={t("frequency_placeholder")}
       inputPlaceholder={t("dosage_input_placeholder")}
       disabled={disabled}

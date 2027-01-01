@@ -89,6 +89,7 @@ applyTo: "src/pages/**/*.{ts,tsx}"
 - Ensure keyboard navigation works properly
 - Provide skip links for screen readers
 - Use proper ARIA labels and roles
+- Connect every form label to its field with `htmlFor`, so a click on the label focuses or opens the field. See "Form Labels" in [`react-components.instructions.md`](react-components.instructions.md)
 - Handle focus management for dynamic content
 
 ### Testing Considerations

@@ -149,12 +149,13 @@ test.describe("Dispense medicines without a prescription", () => {
     const sheet = page.getByRole("dialog", { name: "Add Medication" });
     const add = sheet.getByRole("button", { name: /^Add Medication/ });
     const quantity = sheet.getByRole("spinbutton");
+    // The frequency field shows the short form of what is picked ("SOS").
+    const frequency = sheet.getByRole("combobox").filter({ hasText: /^SOS/ });
+    const duration = sheet.getByRole("combobox", { name: "Duration" });
 
     await test.step("It starts at 1 tablet as needed, with no duration", async () => {
-      await expect(sheet.getByText("SOS (As needed)")).toBeVisible();
-      await expect(
-        sheet.getByRole("textbox", { name: "Duration" }),
-      ).toBeDisabled();
+      await expect(frequency).toBeVisible();
+      await expect(duration).toBeDisabled();
       await expect(
         sheet.getByText("Required Quantity: 1 tablets (PRN)"),
       ).toBeVisible();
@@ -163,19 +164,15 @@ test.describe("Dispense medicines without a prescription", () => {
     });
 
     await test.step("1-0-1 for 3 days needs 6 tablets", async () => {
-      await sheet
-        .getByRole("combobox")
-        .filter({ hasText: "SOS (As needed)" })
-        .click();
+      await frequency.click();
       await page.getByPlaceholder("Type eg. 1-0-1").fill("1-0-1");
       await page.getByRole("option", { name: "1-0-1 (Twice a day)" }).click();
-      const duration = sheet.getByRole("textbox", { name: "Duration" });
       await expect(duration).toBeEnabled();
       await duration.click();
       await duration.fill("3 days");
       await page
-        .locator('[data-slot="popover-content"]')
-        .getByRole("button", { name: "3 days", exact: true })
+        .getByRole("listbox", { name: "Duration" })
+        .getByRole("option", { name: "3 days", exact: true })
         .click();
       await expect(
         sheet.getByText("Required Quantity: 6 tablets"),

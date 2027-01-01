@@ -34,6 +34,7 @@ import {
 import {
   ACTIVE_MEDICATION_STATUSES,
   displayMedicationName,
+  getCurrentDosageInstructionIndex,
   getMedicationActiveWindow,
   MedicationRequestRead,
 } from "@/types/emr/medicationRequest/medicationRequest";
@@ -69,14 +70,20 @@ function findSelectedDosageIndex(
   medication: MedicationRequestRead,
   administrationRequest: MedicationAdministrationRequest,
 ): number {
-  const idx = medication.dosage_instruction.findIndex((di) => {
-    const doseValue = di.dose_and_rate?.dose_quantity?.value;
-    const doseUnit = di.dose_and_rate?.dose_quantity?.unit?.code;
-    return (
-      doseValue === administrationRequest.dosage?.dose?.value &&
-      doseUnit === administrationRequest.dosage?.dose?.unit?.code
-    );
-  });
+  const matches = (di: MedicationRequestRead["dosage_instruction"][number]) =>
+    di.dose_and_rate?.dose_quantity?.value ===
+      administrationRequest.dosage?.dose?.value &&
+    di.dose_and_rate?.dose_quantity?.unit?.code ===
+      administrationRequest.dosage?.dose?.unit?.code;
+  // Steps can share a dose: the one in effect when it's given comes first.
+  const occurrence = new Date(administrationRequest.occurrence_period_start);
+  const current = getCurrentDosageInstructionIndex(
+    medication,
+    Number.isNaN(occurrence.getTime()) ? new Date() : occurrence,
+  );
+  const currentInstruction = medication.dosage_instruction[current];
+  if (currentInstruction && matches(currentInstruction)) return current;
+  const idx = medication.dosage_instruction.findIndex(matches);
   if (idx >= 0) return idx;
   // A saved partial amount matches no instruction exactly, so match on the unit.
   const unitCode = administrationRequest.dosage?.dose?.unit?.code;
@@ -235,6 +242,9 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
   const [dosageIndex, setDosageIndex] = useState(() =>
     findSelectedDosageIndex(medication, administrationRequest),
   );
+  // Whether the clinician chose the step or the amount. Until then, a new
+  // record's step is the one in effect when it's given, and follows its time.
+  const [doseChosen, setDoseChosen] = useState(false);
   // Amount actually administered, which can be less than the prescribed dose.
   // When left blank, the prescribed dose is recorded.
   const [amount, setAmount] = useState("");
@@ -253,6 +263,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
   const handleDosageSelect = (index: number) => {
     const instruction = medication.dosage_instruction[index];
     if (!instruction) return;
+    setDoseChosen(true);
     setDosageIndex(index);
     setAmount("");
     onChange({
@@ -263,6 +274,7 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
 
   const handleAmountChange = (value: string) => {
     if (!prescribedDose) return;
+    setDoseChosen(true);
     setAmount(value);
     onChange({
       ...administrationRequest,
@@ -274,6 +286,24 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
         },
       },
     });
+  };
+
+  /**
+   * A new record with its time changed: backdated into an earlier step (or
+   * forward into a later one), it takes that step's dose, route, site and
+   * method, unless the clinician chose the step or amount.
+   */
+  const withStepAtTime = (
+    next: MedicationAdministrationRequest,
+  ): MedicationAdministrationRequest => {
+    if (next.id || doseChosen) return next;
+    const at = new Date(next.occurrence_period_start);
+    if (Number.isNaN(at.getTime())) return next;
+    const index = getCurrentDosageInstructionIndex(medication, at);
+    const instruction = medication.dosage_instruction[index];
+    if (index === dosageIndex || !instruction) return next;
+    setDosageIndex(index);
+    return { ...next, dosage: getDosageFromInstruction(instruction) };
   };
 
   const validateDateTime = (date: Date, isStartTime: boolean): string => {
@@ -342,17 +372,19 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
       date.setMinutes(existingDate.getMinutes());
     }
 
-    onChange({
-      ...administrationRequest,
-      ...(isStartTime
-        ? {
-            occurrence_period_start: date.toISOString(),
-            occurrence_period_end: date.toISOString(),
-          }
-        : {
-            occurrence_period_end: date.toISOString(),
-          }),
-    });
+    onChange(
+      withStepAtTime({
+        ...administrationRequest,
+        ...(isStartTime
+          ? {
+              occurrence_period_start: date.toISOString(),
+              occurrence_period_end: date.toISOString(),
+            }
+          : {
+              occurrence_period_end: date.toISOString(),
+            }),
+      }),
+    );
   };
 
   const formatTime = (date: string | undefined) => {
@@ -388,27 +420,31 @@ export const MedicineAdminForm: React.FC<MedicineAdminFormProps> = ({
     currentDate.setHours(hours);
     currentDate.setMinutes(minutes);
 
-    onChange({
-      ...administrationRequest,
-      ...(isStartTime
-        ? {
-            occurrence_period_start: currentDate.toISOString(),
-            occurrence_period_end: currentDate.toISOString(),
-          }
-        : {
-            occurrence_period_end: currentDate.toISOString(),
-          }),
-    });
+    onChange(
+      withStepAtTime({
+        ...administrationRequest,
+        ...(isStartTime
+          ? {
+              occurrence_period_start: currentDate.toISOString(),
+              occurrence_period_end: currentDate.toISOString(),
+            }
+          : {
+              occurrence_period_end: currentDate.toISOString(),
+            }),
+      }),
+    );
   };
 
   const handleAdministerNow = () => {
     const now = new Date().toISOString();
-    onChange({
-      ...administrationRequest,
-      status: "completed",
-      occurrence_period_start: now,
-      occurrence_period_end: now,
-    });
+    onChange(
+      withStepAtTime({
+        ...administrationRequest,
+        status: "completed",
+        occurrence_period_start: now,
+        occurrence_period_end: now,
+      }),
+    );
     setShowAdvanced(false);
   };
 

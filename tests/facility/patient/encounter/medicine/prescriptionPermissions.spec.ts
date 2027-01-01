@@ -79,16 +79,15 @@ test.describe("Who can prescribe", () => {
 
     await test.step("Prescribe a medicine with Staff as its requester", async () => {
       await page.goto(`${encounterUrl}/questionnaire/medication_request`);
-      await addMedicineToForm(page, RX_MEDICINES.zinc);
-      await fillDoseAndFrequency(page, "1", {
+      const zinc = await addMedicineToForm(page, RX_MEDICINES.zinc);
+      await fillDoseAndFrequency(page, zinc, "1", {
         input: "1-0-1",
         display: "1-0-1 (Twice a day)",
       });
-      await page.getByTitle("Show Advanced Fields").first().click();
-      await page
-        .getByRole("combobox")
-        .filter({ hasText: "Admin User" })
-        .click();
+      const requester = page
+        .getByRole("group", { name: "Requester for all entries:" })
+        .getByRole("button");
+      await requester.click();
       // The picker lists the facility's users 50 at a time, and other tests
       // add users to the facility, so search for this one.
       await page
@@ -97,9 +96,7 @@ test.describe("Who can prescribe", () => {
       await page
         .getByRole("option", { name: `${staff.name} care-staff` })
         .click();
-      await expect(
-        page.getByRole("combobox").filter({ hasText: staff.name }),
-      ).toBeVisible();
+      await expect(requester).toContainText(staff.name);
     });
 
     await test.step("The server refuses the save", async () => {
