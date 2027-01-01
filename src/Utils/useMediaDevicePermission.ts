@@ -14,6 +14,7 @@ export const useMediaDevicePermission = () => {
   const requestPermission = useCallback(
     async (
       options: MediaStreamConstraints = { video: true },
+      isCurrent: () => boolean = () => true,
     ): Promise<MediaPermissionResult> => {
       try {
         toastShownRef.current = false;
@@ -31,7 +32,7 @@ export const useMediaDevicePermission = () => {
 
         return { hasPermission: true, mediaStream };
       } catch (_error) {
-        if (!toastShownRef.current) {
+        if (isCurrent() && !toastShownRef.current) {
           toastShownRef.current = true;
           toast.warning(
             options.video

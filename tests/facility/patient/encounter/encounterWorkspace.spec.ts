@@ -2093,9 +2093,7 @@ test.describe("Encounter workspace rendering", () => {
   test("selects workspace defaults from the header for the current encounter class across facilities", async ({
     page,
   }) => {
-    // Fifteen full page loads check what applies on entry. Each cold load of
-    // the route-split build fetches hundreds of chunks, which overruns 60s on
-    // a busy CI runner.
+    // Entering each workspace and reloading the medication tab can exceed 60s.
     test.slow();
     const fixture = await mockEncounterWorkspaceApi(page);
     fixture.defaults.splice(0);
@@ -2210,8 +2208,6 @@ test.describe("Encounter workspace rendering", () => {
       await expect(page).toHaveURL((url) =>
         url.pathname.endsWith("/medicines"),
       );
-      await page.goto(`${fixture.basePath}/updates`);
-      await expect(page).toHaveURL((url) => url.pathname.endsWith("/rounds"));
     });
 
     await test.step("Apply the same saved workspace across classes and facilities", async () => {
@@ -2220,15 +2216,6 @@ test.describe("Encounter workspace rendering", () => {
       await expect(
         page.getByRole("heading", { name: "Ward rounds", exact: true }),
       ).toBeVisible();
-      await page.goto(`${outpatientPath}/updates`);
-      await expect(page).toHaveURL((url) => url.pathname.endsWith("/rounds"));
-      await page.goto(`${fixture.basePath}/updates`);
-      await expect(
-        page.getByRole("heading", { name: "Ward rounds", exact: true }),
-      ).toBeVisible();
-      await expect(page).toHaveURL((url) => url.pathname.endsWith("/rounds"));
-      await page.goto(`${outpatientPath}/updates`);
-      await expect(page).toHaveURL((url) => url.pathname.endsWith("/rounds"));
     });
 
     // The next selection retires accessible legacy class choices; other

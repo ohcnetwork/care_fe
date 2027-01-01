@@ -17,6 +17,7 @@ export const useMediaStream = ({
   constraints,
   onError,
 }: useMediaStreamProps) => {
+  const requestId = useRef(0);
   const streamRef = useRef<MediaStream | null>(null);
   const { requestPermission } = useMediaDevicePermission();
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
@@ -40,29 +41,9 @@ export const useMediaStream = ({
     };
   }, [updateDevices]);
 
-  const startStream = useCallback(async () => {
-    try {
-      setcameraPermission("loading");
-      const { hasPermission, mediaStream } =
-        await requestPermission(constraints);
-
-      if (!hasPermission || !mediaStream) {
-        setcameraPermission("denied");
-        onError?.();
-        return;
-      }
-
-      setDevices(await getCameraDevices());
-      setcameraPermission("accepted");
-      streamRef.current = mediaStream;
-
-      return mediaStream;
-    } catch (err) {
-      console.error("Error starting stream:", err);
-    }
-  }, [constraints, onError]);
-
   const stopStream = useCallback(() => {
+    // Permission and device discovery can finish after a close or camera switch.
+    requestId.current++;
     if (!streamRef.current) return;
 
     try {
@@ -72,6 +53,43 @@ export const useMediaStream = ({
       console.error("Error stopping stream:", err);
     }
   }, []);
+
+  const startStream = useCallback(async () => {
+    stopStream();
+    const id = requestId.current;
+    const isCurrent = () => id === requestId.current;
+    try {
+      setcameraPermission("loading");
+      const { hasPermission, mediaStream } = await requestPermission(
+        constraints,
+        isCurrent,
+      );
+
+      if (!isCurrent()) {
+        mediaStream?.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      if (!hasPermission || !mediaStream) {
+        setcameraPermission("denied");
+        onError?.();
+        return;
+      }
+
+      streamRef.current = mediaStream;
+      const list = await getCameraDevices();
+      if (!isCurrent()) return;
+
+      setDevices(list);
+      setcameraPermission("accepted");
+
+      return mediaStream;
+    } catch (err) {
+      if (!isCurrent()) return;
+      stopStream();
+      console.error("Error starting stream:", err);
+    }
+  }, [constraints, onError, requestPermission, stopStream]);
 
   return {
     startStream,
