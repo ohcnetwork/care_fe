@@ -14,7 +14,6 @@ import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DatePickerSingle } from "@/components/ui/date-picker-single";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { Field, FieldLabel } from "@/components/ui/field";
 import {
@@ -31,9 +30,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { StickyAddBar } from "@/components/Questionnaire/QuestionTypes/StickyAddBar";
 import { AddConditionTrigger } from "@/components/Questionnaire/QuestionTypes/condition/AddConditionTrigger";
 import { ConditionActionsMenu } from "@/components/Questionnaire/QuestionTypes/condition/ConditionActionsMenu";
+import {
+  DatePresetPicker,
+  SettingRow,
+  datePresets,
+  shortDate,
+} from "@/components/Questionnaire/QuestionTypes/condition/DrawerPickers";
+import { formatOnsetDate } from "@/components/Questionnaire/QuestionTypes/condition/conditionDisplay";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
-import { dateQueryString, formatDateTime, parseLocalDate } from "@/Utils/utils";
+import { formatDateTime, parseLocalDate } from "@/Utils/utils";
 import { cn } from "@/lib/utils";
 import type { Code } from "@/types/base/code/code";
 import {
@@ -505,12 +511,17 @@ function AllergyCard({
   /** Receives the card's leave guard, so a swipe or Esc close is held too. */
   leaveRef: Ref<(leave: () => void) => () => void>;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const id = useId();
   const saved = !!allergy.id;
   const enteredInError = allergy.verification_status === "entered_in_error";
   const categoryRef = useRef<HTMLDivElement>(null);
   const [warned, setWarned] = useState(false);
+  const [occurrenceOpen, setOccurrenceOpen] = useState(false);
+  const occurrence = parseLocalDate(allergy.last_occurrence);
+  const occurrencePreset = datePresets(t, i18n.language).find(
+    (preset) => preset.value === allergy.last_occurrence,
+  );
   const showCategoryError = (categoryMissing || warned) && !allergy.category;
   // The first try to leave a new allergy without a category keeps the card
   // open and points at the field; a second try leaves (submit still checks).
@@ -662,27 +673,32 @@ function AllergyCard({
           render={(status) => t(status)}
         />
 
-        <div className="flex flex-col gap-1.5 border-t px-1 pt-3 pb-4">
-          <span
-            id={`${id}-occurrence`}
-            className="text-sm text-muted-foreground"
-          >
-            {t("occurrence")}
-          </span>
-          <DatePickerSingle
-            aria-labelledby={`${id}-occurrence`}
-            value={parseLocalDate(allergy.last_occurrence)}
-            onChange={(date) =>
-              onUpdate({
-                last_occurrence: date ? dateQueryString(date) : undefined,
-              })
-            }
-            placeholder={t("select_date")}
-            disableFuture
-            disabled={disabled}
-            className="w-full"
-          />
-        </div>
+        <SettingRow
+          label={t("occurrence")}
+          disabled={disabled}
+          className="mb-1"
+          value={
+            // A quick pick reads as it does in the picker: "1 week ago · 25 Dec".
+            occurrence ? (
+              occurrencePreset ? (
+                <>
+                  {occurrencePreset.label}
+                  <span className="font-normal text-muted-foreground">
+                    {" · "}
+                    {shortDate(occurrence, i18n.language)}
+                  </span>
+                </>
+              ) : (
+                formatOnsetDate(occurrence, i18n.language)
+              )
+            ) : (
+              <span className="font-normal text-placeholder-foreground">
+                {t("select_date")}
+              </span>
+            )
+          }
+          onClick={() => setOccurrenceOpen(true)}
+        />
 
         <div className="border-t px-1 pt-3">
           <Label
@@ -722,6 +738,30 @@ function AllergyCard({
           {t("done")}
         </Button>
       </div>
+
+      {/* Rendered inside the card's drawer, so it nests on top of it. */}
+      <Drawer open={occurrenceOpen} onOpenChange={setOccurrenceOpen}>
+        <DrawerContent>
+          {/* Keyed by opening, so it starts on the quick picks each time. */}
+          {occurrenceOpen && (
+            <DatePresetPicker
+              title={t("occurrence")}
+              description={allergy.code.display ?? ""}
+              value={allergy.last_occurrence}
+              currentLabel={t("allergy_occurrence_current")}
+              onPick={(last_occurrence) => {
+                onUpdate({ last_occurrence });
+                setOccurrenceOpen(false);
+              }}
+              onClear={() => {
+                onUpdate({ last_occurrence: undefined });
+                setOccurrenceOpen(false);
+              }}
+              onClose={() => setOccurrenceOpen(false)}
+            />
+          )}
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }

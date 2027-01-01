@@ -385,6 +385,48 @@ test.describe("mobile", () => {
     });
   });
 
+  test("occurrence opens quick picks in a drawer over the card", async ({
+    page,
+  }) => {
+    await page.goto(`${BASE}index.html`);
+    await list(page)
+      .getByRole("button", { name: /Peanut/ })
+      .click();
+    const card = page.getByRole("dialog", { name: "Peanut" });
+    await card.getByRole("button", { name: /^Occurrence/ }).click();
+
+    const picker = page.getByRole("dialog", { name: "Occurrence" });
+    // A stored date that isn't a quick pick is listed, shown as chosen.
+    await expect(
+      picker.getByRole("button", { name: /^Chosen date/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      picker.getByRole("button", { name: "Other date" }),
+    ).toBeVisible();
+    await picker.getByRole("button", { name: /^Yesterday/ }).click();
+    await expect(picker).toHaveCount(0);
+    await expect(card).toBeVisible();
+
+    await expect
+      .poll(async () => (await answerFor(page, "Peanut"))?.last_occurrence)
+      .toBe("2026-12-15");
+    await expect(
+      card.getByRole("button", { name: /^Occurrence/ }),
+    ).toContainText("Yesterday");
+
+    await card.getByRole("button", { name: /^Occurrence/ }).click();
+    await page
+      .getByRole("dialog", { name: "Occurrence" })
+      .getByRole("button", { name: "Clear date" })
+      .click();
+    await expect(
+      card.getByRole("button", { name: /^Occurrence/ }),
+    ).toContainText("Select date");
+    await expect
+      .poll(async () => (await answerFor(page, "Peanut"))?.last_occurrence)
+      .toBeUndefined();
+  });
+
   test("Done on a new allergy without a category warns once in the card", async ({
     page,
   }) => {
