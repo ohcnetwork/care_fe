@@ -221,6 +221,31 @@ test.describe("desktop", () => {
     ).toHaveCount(0);
   });
 
+  test("leaving a new row without a category flags it at once", async ({
+    page,
+  }) => {
+    await page.goto(`${BASE}index.html`);
+    await pickSubstance(page, "Pollen");
+    await expect(
+      page.getByRole("option", { name: "Food", exact: true }),
+    ).toBeVisible();
+    const pollen = row(page, "Pollen");
+    await expect(
+      pollen.getByText("Choose a category for this allergy"),
+    ).toHaveCount(0);
+
+    // Esc closes the list and leaves the row, back to the search.
+    await page.keyboard.press("Escape");
+    await expect(page.getByPlaceholder("Add another Allergy")).toBeFocused();
+    await expect(pollen).not.toHaveAttribute("data-active");
+    await expect(
+      pollen.getByRole("combobox", { name: /^Category/ }),
+    ).toHaveAttribute("aria-invalid", "true");
+    await expect(
+      pollen.getByText("Choose a category for this allergy"),
+    ).toBeVisible();
+  });
+
   test("occurrence edits the record", async ({ page }) => {
     await page.goto(`${BASE}index.html`);
     await row(page, "Peanut")
@@ -348,5 +373,45 @@ test.describe("mobile", () => {
     expect(await answerFor(page, "Peanut")).toMatchObject({
       verification_status: "confirmed",
     });
+  });
+
+  test("Done on a new allergy without a category warns once in the card", async ({
+    page,
+  }) => {
+    await page.goto(`${BASE}index.html`);
+    await page.getByRole("combobox", { name: "Add another Allergy" }).click();
+    await pickSubstance(page, "Penicillin");
+    const drawer = page.getByRole("dialog");
+    const categories = drawer.getByRole("radiogroup", { name: "Category" });
+    const error = drawer.getByRole("alert");
+
+    await drawer.getByRole("button", { name: "Done" }).click();
+    await expect(drawer).toBeVisible();
+    await expect(error).toHaveText("Choose a category for this allergy");
+    await expect(categories).toHaveAttribute("aria-invalid", "true");
+    await expect(categories.getByRole("radio").first()).toBeFocused();
+
+    // Choosing one clears the warning, and Done then closes.
+    await categories.getByText("Medication", { exact: true }).click();
+    await expect(error).toHaveCount(0);
+    await drawer.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("a second try leaves the card; the list keeps the row flagged", async ({
+    page,
+  }) => {
+    await page.goto(`${BASE}index.html`);
+    await page.getByRole("combobox", { name: "Add another Allergy" }).click();
+    await pickSubstance(page, "Penicillin");
+    const drawer = page.getByRole("dialog");
+
+    await page.keyboard.press("Escape");
+    await expect(drawer.getByRole("alert")).toBeVisible();
+    await drawer.getByRole("button", { name: "All allergies" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(list(page).getByRole("listitem").last()).toContainText(
+      "Choose category",
+    );
   });
 });

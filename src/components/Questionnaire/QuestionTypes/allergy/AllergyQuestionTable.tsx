@@ -128,6 +128,21 @@ export function AllergyQuestionTable({
   useEffect(() => {
     if (highlightKey) onHighlightHandled();
   }, [highlightKey, onHighlightHandled]);
+
+  // A new row left without a category is flagged at once, not only on save.
+  const [leftWithoutCategory, setLeftWithoutCategory] = useState<
+    ReadonlySet<string>
+  >(new Set());
+  const [previousActiveKey, setPreviousActiveKey] = useState(activeKey);
+  if (activeKey !== previousActiveKey) {
+    setPreviousActiveKey(activeKey);
+    const left = allergies.find((a) => allergyKey(a) === previousActiveKey);
+    if (left && !left.id && !left.category && previousActiveKey) {
+      setLeftWithoutCategory(
+        new Set(leftWithoutCategory).add(previousActiveKey),
+      );
+    }
+  }
   useEffect(() => {
     if (!pendingCategoryKey) return;
     // After the search's popup has closed and let go of focus.
@@ -328,7 +343,9 @@ export function AllergyQuestionTable({
               number={index + 1}
               allergy={allergy}
               disabled={rowDisabled(index)}
-              categoryMissing={categoryMissing(index)}
+              categoryMissing={
+                categoryMissing(index) || leftWithoutCategory.has(key)
+              }
               active={activeKey === key}
               onActivate={() => setActiveKey(key)}
               categoryOpen={categoryOpenKey === key}

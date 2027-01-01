@@ -1,5 +1,15 @@
 import { ChevronDown, ChevronLeft, ChevronUp, Lock, Plus } from "lucide-react";
-import { Fragment, type ReactNode, useEffect, useId, useState } from "react";
+import {
+  type ComponentProps,
+  Fragment,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
@@ -80,6 +90,7 @@ export function AllergyQuestionMobile({
   const { t } = useTranslation();
   // The card keeps its row until the drawer has slid away.
   const [cardKey, setCardKey] = useState(openKey);
+  const leaveRef = useRef<(leave: () => void) => () => void>(null);
   if (openKey && openKey !== cardKey) setCardKey(openKey);
   const cardIndex = allergies.findIndex((a) => allergyKey(a) === cardKey);
 
@@ -146,7 +157,10 @@ export function AllergyQuestionMobile({
       <Drawer
         open={!!openKey && cardIndex >= 0}
         onOpenChange={(open) => {
-          if (!open) onOpenKeyChange(null);
+          if (open) return;
+          const close = () => onOpenKeyChange(null);
+          if (leaveRef.current) leaveRef.current(close)();
+          else close();
         }}
         onOpenChangeComplete={(open) => {
           if (open) return;
@@ -159,6 +173,7 @@ export function AllergyQuestionMobile({
           {cardIndex >= 0 && (
             <AllergyCard
               key={cardKey}
+              leaveRef={leaveRef}
               allergy={allergies[cardIndex]}
               position={cardIndex + 1}
               total={allergies.length}
@@ -302,6 +317,25 @@ function AllergyListRow({
   );
 }
 
+function AddAnotherButton({
+  label,
+  ...props
+}: { label: string } & Omit<ComponentProps<typeof Button>, "aria-label">) {
+  const { t } = useTranslation();
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="xl"
+      aria-label={label}
+      {...props}
+    >
+      <Plus aria-hidden="true" data-icon="inline-start" />
+      {t("add_another_short")}
+    </Button>
+  );
+}
+
 function AddAllergySearch({
   placeholder,
   disabled,
@@ -326,16 +360,7 @@ function AddAllergySearch({
       drawerOnly
       mobileTrigger={
         footerButton ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="xl"
-            disabled={disabled}
-            aria-label={placeholder}
-          >
-            <Plus aria-hidden="true" data-icon="inline-start" />
-            {t("add_another_short")}
-          </Button>
+          <AddAnotherButton label={placeholder} disabled={disabled} />
         ) : (
           <AddConditionTrigger
             label={placeholder}
@@ -351,6 +376,7 @@ function AddAllergySearch({
 /** One-tap choices laid out as radio cards, as the diagnosis card's
  *  severity. */
 function ChoiceCards<T extends string>({
+  ref,
   label,
   options,
   value,
@@ -361,6 +387,7 @@ function ChoiceCards<T extends string>({
   invalid,
   error,
 }: {
+  ref?: Ref<HTMLDivElement>;
   label: string;
   options: readonly T[];
   value?: T;
@@ -373,7 +400,7 @@ function ChoiceCards<T extends string>({
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-2 border-t px-1 pt-3 pb-4">
+    <div ref={ref} className="flex flex-col gap-2 border-t px-1 pt-3 pb-4">
       <span id={`${id}-label`} className="text-sm text-muted-foreground">
         {label}
       </span>
@@ -409,7 +436,7 @@ function ChoiceCards<T extends string>({
         ))}
       </RadioGroup>
       {error && (
-        <p id={`${id}-error`} className="text-sm text-destructive">
+        <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
@@ -431,6 +458,7 @@ function AllergyCard({
   onClose,
   onUpdate,
   onRemove,
+  leaveRef,
 }: {
   allergy: AllergyIntoleranceRequest;
   position: number;
@@ -445,11 +473,30 @@ function AllergyCard({
   onClose: () => void;
   onUpdate: (updates: Partial<AllergyIntoleranceRequest>) => void;
   onRemove: () => void;
+  /** Receives the card's leave guard, so a swipe or Esc close is held too. */
+  leaveRef: Ref<(leave: () => void) => () => void>;
 }) {
   const { t } = useTranslation();
   const id = useId();
   const saved = !!allergy.id;
   const enteredInError = allergy.verification_status === "entered_in_error";
+  const categoryRef = useRef<HTMLDivElement>(null);
+  const [warned, setWarned] = useState(false);
+  const showCategoryError = (categoryMissing || warned) && !allergy.category;
+  // The first try to leave a new allergy without a category keeps the card
+  // open and points at the field; a second try leaves (submit still checks).
+  const holdForCategory =
+    !saved && !allergy.category && !enteredInError && !disabled && !warned;
+  const guard = (leave: () => void) => () => {
+    if (!holdForCategory) return leave();
+    setWarned(true);
+    const group = categoryRef.current;
+    group?.scrollIntoView({ block: "center", behavior: "smooth" });
+    group?.querySelector<HTMLElement>('[role="radio"]')?.focus({
+      preventScroll: true,
+    });
+  };
+  useImperativeHandle(leaveRef, () => guard, [holdForCategory]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -459,7 +506,7 @@ function AllergyCard({
           variant="ghost"
           size="lg"
           className="me-auto min-w-0 shrink"
-          onClick={onClose}
+          onClick={guard(onClose)}
         >
           <ChevronLeft aria-hidden="true" data-icon="inline-start" />
           <span className="truncate">{t("all_allergies")}</span>
@@ -473,7 +520,7 @@ function AllergyCard({
           size="icon-lg"
           aria-label={t("previous")}
           disabled={position <= 1}
-          onClick={() => onStep(-1)}
+          onClick={guard(() => onStep(-1))}
         >
           <ChevronUp aria-hidden="true" />
         </Button>
@@ -483,7 +530,7 @@ function AllergyCard({
           size="icon-lg"
           aria-label={t("next")}
           disabled={position >= total}
-          onClick={() => onStep(1)}
+          onClick={guard(() => onStep(1))}
         >
           <ChevronDown aria-hidden="true" />
         </Button>
@@ -535,6 +582,7 @@ function AllergyCard({
           </div>
         ) : (
           <ChoiceCards
+            ref={categoryRef}
             label={t("category")}
             options={ALLERGY_CATEGORY}
             columns={2}
@@ -542,11 +590,9 @@ function AllergyCard({
             onChange={(category) => onUpdate({ category })}
             disabled={disabled}
             render={(category) => <CategoryLabel category={category} />}
-            invalid={categoryMissing && !allergy.category}
+            invalid={showCategoryError}
             error={
-              categoryMissing && !allergy.category
-                ? t("allergy_category_required")
-                : undefined
+              showCategoryError ? t("allergy_category_required") : undefined
             }
           />
         )}
@@ -628,14 +674,22 @@ function AllergyCard({
       </div>
 
       <div className="grid shrink-0 grid-cols-2 gap-2 border-t bg-background px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-        <AddAllergySearch
-          footerButton
-          placeholder={addPlaceholder}
-          addedCodes={addedCodes}
-          disabled={searchDisabled}
-          onSelect={onAdd}
-        />
-        <Button type="button" size="xl" onClick={onClose}>
+        {holdForCategory ? (
+          <AddAnotherButton
+            label={addPlaceholder}
+            disabled={searchDisabled}
+            onClick={guard(() => {})}
+          />
+        ) : (
+          <AddAllergySearch
+            footerButton
+            placeholder={addPlaceholder}
+            addedCodes={addedCodes}
+            disabled={searchDisabled}
+            onSelect={onAdd}
+          />
+        )}
+        <Button type="button" size="xl" onClick={guard(onClose)}>
           {t("done")}
         </Button>
       </div>
