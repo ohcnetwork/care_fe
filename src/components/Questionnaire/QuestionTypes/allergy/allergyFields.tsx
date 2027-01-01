@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Indicator, type IndicatorTone } from "@/components/ui/indicator";
@@ -14,6 +15,7 @@ import {
 import { CATEGORY_ICONS } from "@/components/Patient/allergy/list";
 
 import { cn } from "@/lib/utils";
+import { type Code, clinicalCodeKey } from "@/types/base/code/code";
 import {
   ALLERGY_CATEGORY,
   ALLERGY_CLINICAL_STATUS,
@@ -38,6 +40,42 @@ export function allergyKey(
   allergy: Pick<AllergyIntoleranceRequest, "id" | "code">,
 ) {
   return allergy.id ?? `new:${allergy.code.system}|${allergy.code.code}`;
+}
+
+/** The row that picking `code` would duplicate, if any (a record entered
+ *  in error can be added again). */
+export function findDuplicateAllergy(
+  allergies: AllergyIntoleranceRequest[],
+  code: Code,
+) {
+  return allergies.find(
+    (a) =>
+      a.verification_status !== "entered_in_error" &&
+      clinicalCodeKey(a.code) === clinicalCodeKey(code),
+  );
+}
+
+/** How long a row stays lit before fading back. */
+export const ROW_FLASH_MS = 1500;
+const ROW_FADE_MS = 1000;
+
+/** A row lit up to draw the eye (a just-changed or re-picked allergy): on
+ *  at once, then fading back once `flashing` turns off. The fade applies
+ *  only then, so the row's other tints (active, hover) still change at once. */
+export function useRowFlashClassName(flashing: boolean) {
+  const [fading, setFading] = useState(false);
+  const [wasFlashing, setWasFlashing] = useState(flashing);
+  if (flashing !== wasFlashing) {
+    setWasFlashing(flashing);
+    setFading(!flashing);
+  }
+  useEffect(() => {
+    if (!fading) return;
+    const timer = setTimeout(() => setFading(false), ROW_FADE_MS);
+    return () => clearTimeout(timer);
+  }, [fading]);
+  if (flashing) return "bg-primary-100! dark:bg-primary-400/15!";
+  return fading ? "transition-colors duration-1000" : undefined;
 }
 
 /** The category's icon with its name, so the type reads without hovering. */

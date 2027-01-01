@@ -513,6 +513,7 @@
   "allergen": "Allergen",
   "allergies": "Allergies",
   "allergy": "Allergy",
+  "allergy_already_added": "{{allergy}} is already added",
   "allergy_category_locked": "saved, can't be changed",
   "allergy_category_required": "Choose a category for this allergy",
   "allergy_intolerance": "Allergy Intolerance",

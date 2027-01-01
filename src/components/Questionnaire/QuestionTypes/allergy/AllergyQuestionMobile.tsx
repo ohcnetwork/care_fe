@@ -48,6 +48,8 @@ import {
   CategoryLabel,
   StatusLabel,
   allergyKey,
+  findDuplicateAllergy,
+  useRowFlashClassName,
 } from "./allergyFields";
 
 interface AllergyQuestionMobileProps {
@@ -58,6 +60,8 @@ interface AllergyQuestionMobileProps {
   /** Key of the row shown in the card drawer, or null when closed. */
   openKey: string | null;
   onOpenKeyChange: (key: string | null) => void;
+  /** Key of a row lit up because its allergy was picked again. */
+  flashKey: string | null;
   onUpdate: (
     index: number,
     updates: Partial<AllergyIntoleranceRequest>,
@@ -81,6 +85,7 @@ export function AllergyQuestionMobile({
   disabled,
   openKey,
   onOpenKeyChange,
+  flashKey,
   onUpdate,
   onRemove,
   addPlaceholder,
@@ -110,7 +115,16 @@ export function AllergyQuestionMobile({
   }, [highlightedKeys]);
 
   const add = (code: Code) => {
-    markChanged(allergyKey({ code }));
+    const duplicate = findDuplicateAllergy(allergies, code);
+    if (duplicate && openKey) {
+      // Back to the list, where the allergy already there lights up.
+      markChanged(allergyKey(duplicate));
+      const close = () => onOpenKeyChange(null);
+      if (leaveRef.current) leaveRef.current(close)();
+      else close();
+    } else if (!duplicate) {
+      markChanged(allergyKey({ code }));
+    }
     onAdd(code);
   };
 
@@ -131,7 +145,7 @@ export function AllergyQuestionMobile({
                   number={index + 1}
                   allergy={allergy}
                   categoryMissing={categoryMissing(index)}
-                  highlighted={highlightedKeys.has(key)}
+                  highlighted={highlightedKeys.has(key) || flashKey === key}
                   onOpen={() => onOpenKeyChange(key)}
                 />
               </div>
@@ -218,6 +232,11 @@ function AllergyListRow({
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
+  const flashClassName = useRowFlashClassName(highlighted);
+  const rowRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (highlighted) rowRef.current?.scrollIntoView({ block: "nearest" });
+  }, [highlighted]);
   const enteredInError = allergy.verification_status === "entered_in_error";
   const occurrence = parseLocalDate(allergy.last_occurrence);
   const details = [
@@ -237,13 +256,16 @@ function AllergyListRow({
     <Item
       asChild
       className={cn(
-        "flex-nowrap items-start gap-2 rounded-none px-2 py-2.5 text-left md:px-4 md:py-3.5",
-        highlighted
-          ? "bg-primary-100 dark:bg-primary-400/15"
-          : "transition-colors duration-1000",
+        "flex-nowrap items-start gap-2 rounded-none px-2 py-2.5 text-left scroll-my-24 md:px-4 md:py-3.5",
+        flashClassName,
       )}
     >
-      <button type="button" aria-haspopup="dialog" onClick={onOpen}>
+      <button
+        ref={rowRef}
+        type="button"
+        aria-haspopup="dialog"
+        onClick={onOpen}
+      >
         <span
           aria-hidden="true"
           className="w-4 shrink-0 text-sm text-muted-foreground tabular-nums"

@@ -291,6 +291,16 @@ test.describe("desktop", () => {
     await expect(page.getByRole("option", { name: /Pollen/ })).toContainText(
       "Already added",
     );
+
+    // Picking it again lights up the row already there, which fades back.
+    await page.getByRole("option", { name: /Pollen/ }).click();
+    await expect(row(page, "Pollen")).toHaveCount(1);
+    await expect(row(page, "Pollen")).toHaveClass(/bg-primary-100!/);
+    await expect(page.getByText("Pollen is already added")).toBeAttached();
+    await expect(row(page, "Pollen")).not.toHaveClass(/bg-primary-100!/);
+    expect(
+      (await answer(page)).filter((a) => a.code.display === "Pollen"),
+    ).toHaveLength(1);
   });
 });
 
@@ -413,5 +423,33 @@ test.describe("mobile", () => {
     await expect(list(page).getByRole("listitem").last()).toContainText(
       "Choose category",
     );
+  });
+
+  test("picking an allergy already added lights up its row", async ({
+    page,
+  }) => {
+    await page.goto(`${BASE}index.html`);
+    await page.getByRole("combobox", { name: "Add another Allergy" }).click();
+    await pickSubstance(page, "Penicillin");
+    const drawer = page.getByRole("dialog");
+    await drawer
+      .getByRole("radiogroup", { name: "Category" })
+      .getByText("Medication", { exact: true })
+      .click();
+
+    // From the open card: back to the list, where the row lights up.
+    await drawer.getByRole("button", { name: "Add another Allergy" }).click();
+    await pickSubstance(page, "Penicillin");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const penicillin = list(page).getByRole("button", { name: /Penicillin/ });
+    await expect(penicillin).toHaveClass(/bg-primary-100!/);
+    await expect(penicillin).not.toHaveClass(/bg-primary-100!/);
+
+    // From the list's own add field, the same.
+    await page.getByRole("combobox", { name: "Add another Allergy" }).click();
+    await pickSubstance(page, "Penicillin");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(penicillin).toHaveClass(/bg-primary-100!/);
+    await expect(list(page).getByRole("listitem")).toHaveCount(3);
   });
 });

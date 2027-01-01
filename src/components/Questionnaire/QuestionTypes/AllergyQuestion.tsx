@@ -13,7 +13,11 @@ import { useTranslation } from "react-i18next";
 
 import { AllergyQuestionMobile } from "@/components/Questionnaire/QuestionTypes/allergy/AllergyQuestionMobile";
 import { AllergyQuestionTable } from "@/components/Questionnaire/QuestionTypes/allergy/AllergyQuestionTable";
-import { allergyKey } from "@/components/Questionnaire/QuestionTypes/allergy/allergyFields";
+import {
+  ROW_FLASH_MS,
+  allergyKey,
+  findDuplicateAllergy,
+} from "@/components/Questionnaire/QuestionTypes/allergy/allergyFields";
 import { AddConditionField } from "@/components/Questionnaire/QuestionTypes/condition/AddConditionTrigger";
 import { isBusyElsewhere } from "@/components/Questionnaire/QuestionTypes/condition/ConditionQuestionLayout";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
@@ -22,7 +26,7 @@ import useBreakpoints from "@/hooks/useBreakpoints";
 
 import query from "@/Utils/request/query";
 import { dateQueryString } from "@/Utils/utils";
-import { type Code, clinicalCodeKey } from "@/types/base/code/code";
+import { type Code } from "@/types/base/code/code";
 import type {
   AllergyIntolerance,
   AllergyIntoleranceRequest,
@@ -116,6 +120,15 @@ export function AllergyQuestion({
   const [cardKey, setCardKey] = useState<string | null>(null);
   const addSearchId = useId();
   const [addOpen, setAddOpen] = useState(false);
+  // An allergy picked again lights up its row instead of adding another.
+  const [flash, setFlash] = useState<{ key: string; name: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!flash) return;
+    const timer = setTimeout(() => setFlash(null), ROW_FLASH_MS);
+    return () => clearTimeout(timer);
+  }, [flash]);
 
   const { data: patientAllergies } = useQuery({
     queryKey: ["allergies", patientId],
@@ -186,12 +199,11 @@ export function AllergyQuestion({
 
   const add = (code: Code) => {
     if (disabled) return;
-    const duplicate = allergies.some(
-      (a) =>
-        a.verification_status !== "entered_in_error" &&
-        clinicalCodeKey(a.code) === clinicalCodeKey(code),
-    );
-    if (duplicate) return;
+    const duplicate = findDuplicateAllergy(allergies, code);
+    if (duplicate) {
+      setFlash({ key: allergyKey(duplicate), name: duplicate.code.display });
+      return;
+    }
     write([
       ...allergies,
       {
@@ -241,10 +253,17 @@ export function AllergyQuestion({
     );
 
   const addPlaceholder = t("add_allergy", { count: allergies.length + 1 });
+  const flashKey = flash?.key ?? null;
+  const announcement = (
+    <p aria-live="polite" className="sr-only">
+      {flash && t("allergy_already_added", { allergy: flash.name })}
+    </p>
+  );
 
   if (isMobile) {
     return (
       <div className="w-full min-w-0">
+        {announcement}
         <AllergyQuestionMobile
           allergies={allergies}
           rowDisabled={rowDisabled}
@@ -252,6 +271,7 @@ export function AllergyQuestion({
           disabled={disabled}
           openKey={cardKey}
           onOpenKeyChange={setCardKey}
+          flashKey={flashKey}
           onUpdate={update}
           onRemove={remove}
           addPlaceholder={addPlaceholder}
@@ -264,11 +284,13 @@ export function AllergyQuestion({
 
   return (
     <div className="w-full min-w-0 space-y-4">
+      {announcement}
       {allergies.length > 0 && (
         <AllergyQuestionTable
           allergies={allergies}
           rowDisabled={rowDisabled}
           categoryMissing={categoryMissing}
+          flashKey={flashKey}
           highlightKey={highlightKey}
           onHighlightHandled={clearHighlight}
           onUpdate={update}

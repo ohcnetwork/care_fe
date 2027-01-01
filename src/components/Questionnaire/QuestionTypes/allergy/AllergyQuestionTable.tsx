@@ -26,6 +26,7 @@ import {
   StatusSelect,
   VerificationSelect,
   allergyKey,
+  useRowFlashClassName,
 } from "./allergyFields";
 
 type Column =
@@ -68,6 +69,8 @@ interface AllergyQuestionTableProps {
   rowDisabled: (index: number) => boolean;
   /** The row's category failed submit validation. */
   categoryMissing: (index: number) => boolean;
+  /** Key of a row lit up because its allergy was picked again. */
+  flashKey: string | null;
   /** Key of a just-added row: it becomes the active row and, still without
    *  a category, opens its category list. */
   highlightKey: string | null;
@@ -94,6 +97,7 @@ export function AllergyQuestionTable({
   allergies,
   rowDisabled,
   categoryMissing,
+  flashKey,
   highlightKey,
   onHighlightHandled,
   onUpdate,
@@ -347,6 +351,7 @@ export function AllergyQuestionTable({
                 categoryMissing(index) || leftWithoutCategory.has(key)
               }
               active={activeKey === key}
+              flashing={flashKey === key}
               onActivate={() => setActiveKey(key)}
               categoryOpen={categoryOpenKey === key}
               onCategoryOpenChange={(open) => {
@@ -396,6 +401,7 @@ function AllergyTableRow({
   disabled,
   categoryMissing,
   active,
+  flashing,
   onActivate,
   categoryOpen,
   onCategoryOpenChange,
@@ -408,6 +414,7 @@ function AllergyTableRow({
   disabled: boolean;
   categoryMissing: boolean;
   active: boolean;
+  flashing: boolean;
   onActivate: () => void;
   categoryOpen: boolean;
   onCategoryOpenChange: (open: boolean) => void;
@@ -420,14 +427,21 @@ function AllergyTableRow({
   const enteredInError = allergy.verification_status === "entered_in_error";
   const showNote = active || !!allergy.note;
   const [categoryListOpen, setCategoryListOpen] = useState(false);
+  const flashClassName = useRowFlashClassName(flashing);
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  useEffect(() => {
+    if (flashing) bodyRef.current?.scrollIntoView({ block: "nearest" });
+  }, [flashing]);
 
   return (
     <TableBody
+      ref={bodyRef}
       data-row-key={rowKey}
       data-active={active || undefined}
       className={cn(
         "not-last:border-b @max-4xl:relative @max-4xl:block @max-4xl:rounded-lg @max-4xl:border @max-4xl:not-last:mb-3",
         "data-active:bg-primary-50 data-active:outline-2 data-active:-outline-offset-3 data-active:outline-primary",
+        flashClassName,
         disabled && "pointer-events-none opacity-40",
       )}
     >
