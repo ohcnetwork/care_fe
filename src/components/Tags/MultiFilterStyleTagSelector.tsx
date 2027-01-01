@@ -4,10 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowLeft,
-  ArrowRight,
   ArrowUp,
-  Component,
+  ChevronRight,
   Plus,
+  SearchIcon,
   Space,
   Tag as TagIcon,
 } from "lucide-react";
@@ -45,6 +45,18 @@ import {
 import query from "@/Utils/request/query";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import {
+  drawerList,
+  drawerListGroup,
+  drawerListHeader,
+  drawerListRow,
+  popoverList,
+  popoverListGroup,
+  popoverListHeader,
+  popoverListItem,
+  popoverListLabel,
+} from "@/components/ui/popover-list-styles";
 import {
   TagConfig,
   TagExpiryOffset,
@@ -160,7 +172,11 @@ export function MultiFilterStyleTagSelector({
   };
 
   // Select/deselect tag
+  const isBusy = disabled || isTagMutationInProgress;
+
   const handleSelect = (tag: TagConfig) => {
+    // One tag change at a time: concurrent add/remove requests can race.
+    if (isBusy) return;
     if (isSelected(tag)) {
       onChange(selected.filter((t) => t.id !== tag.id));
     } else if (allowCustomExpiry && tag.expiry_metadata?.modification_allowed) {
@@ -175,6 +191,7 @@ export function MultiFilterStyleTagSelector({
   };
 
   const handleOpenChange = (isOpen: boolean) => {
+    if (isOpen && isBusy) return;
     if (!isOpen) setExpiryTag(null);
     if (isMobile) {
       setMobileDrawerOpen(isOpen);
@@ -213,69 +230,94 @@ export function MultiFilterStyleTagSelector({
     ? rootTags.results.filter((tag) => tag.has_children)
     : [];
 
-  const renderTagNameWithParent = (tag: TagConfig) => {
-    return (
-      <div className="flex items-center max-w-xs gap-2 truncate">
-        <span className="flex flex-row items-center min-w-0 gap-1 text-sm">
-          {tag.parent && <Component className="size-3 text-black/80" />}
-          {tag.parent && (
-            <span className="flex items-center flex-shrink-0 gap-1">
-              <span className="text-gray-700 truncate">
-                {tag.parent.display}
-              </span>
-              <ArrowRight className="flex-shrink-0 size-3" />
-            </span>
-          )}
-          <TagColorDot
-            tag={tag}
-            fallbackColorClass="bg-blue-100 border-blue-300"
-          />
-          <span className="truncate">{tag.display}</span>
-        </span>
-        <TagExpiryLabel tag={tag} />
-      </div>
-    );
-  };
-
-  // Render tag list for mobile
-  const renderMobileTagList = (tags: TagConfig[]) => (
-    <div className="space-y-1">
-      {tags?.map((tag) =>
-        tag.has_children ? (
-          <Button
-            key={tag.id}
-            type="button"
-            variant="ghost"
-            className="justify-between w-full h-auto gap-3 p-3 rounded-lg"
-            onClick={() => handleMobileGroupClick(tag)}
-          >
-            <span className="flex items-center min-w-0 gap-2">
-              <Component className="text-gray-600 size-4 shrink-0" />
-              <span className="text-sm truncate">{tag.display}</span>
-            </span>
-            <span className="flex items-center gap-2">
-              <Badge className="border-gray-300 bg-gray-100 px-1 py-0.5 text-xs text-gray-900">
-                {t("group")}
-              </Badge>
-              <ArrowRight className="text-gray-400 size-4" />
-            </span>
-          </Button>
-        ) : (
-          <Label
-            key={tag.id}
-            className="flex items-center gap-3 p-3 rounded-lg cursor-pointer hover:bg-gray-50"
-          >
-            <Checkbox
-              checked={isSelected(tag)}
-              onCheckedChange={() => handleSelect(tag)}
-              className="size-4"
+  const renderTagName = (tag: TagConfig, showParent = true) => (
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      <TagColorDot tag={tag} fallbackColorClass="border-blue-300 bg-blue-100" />
+      <span className="min-w-0 flex-1 whitespace-normal wrap-break-word">
+        {showParent && tag.parent && (
+          <span className="text-muted-foreground">
+            {tag.parent.display}{" "}
+            <ChevronRight
+              aria-hidden="true"
+              className="me-1 inline size-3 align-middle"
             />
-            {renderTagNameWithParent(tag)}
-          </Label>
-        ),
-      )}
+          </span>
+        )}
+        {tag.display}
+      </span>
+      <TagExpiryLabel tag={tag} />
+    </span>
+  );
+
+  const groupBadge = (
+    <Badge variant="secondary" size="sm" className="shrink-0">
+      {t("group")}
+    </Badge>
+  );
+
+  const listStatus = (message: string, loading = false) => (
+    <div
+      role="status"
+      className="flex items-center justify-center gap-2 px-2 py-6 text-sm text-muted-foreground"
+    >
+      {loading && <Spinner className="size-4 animate-spin" />}
+      {message}
     </div>
-  ); // Common trigger button
+  );
+
+  const searchField = (
+    props: React.ComponentProps<typeof Input> & { "data-autofocus"?: boolean },
+  ) => (
+    <div className="relative">
+      <SearchIcon
+        aria-hidden="true"
+        className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+      <Input
+        placeholder={t("search_tags")}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="ps-8"
+        {...props}
+      />
+    </div>
+  );
+
+  const mobileRow = cn(
+    drawerListRow,
+    "flex w-full cursor-pointer items-center gap-3 rounded-sm py-1.5 text-sm font-normal hover:bg-accent",
+  );
+
+  const renderMobileTagList = (tags: TagConfig[]) =>
+    tags.map((tag) =>
+      tag.has_children ? (
+        <Button
+          key={tag.id}
+          type="button"
+          variant="ghost"
+          className={cn(mobileRow, "h-auto justify-between")}
+          onClick={() => handleMobileGroupClick(tag)}
+        >
+          <span className="min-w-0 truncate">{tag.display}</span>
+          <span className="flex shrink-0 items-center gap-2">
+            {groupBadge}
+            <ChevronRight
+              aria-hidden="true"
+              className="size-4 text-muted-foreground"
+            />
+          </span>
+        </Button>
+      ) : (
+        <Label key={tag.id} className={mobileRow}>
+          <Checkbox
+            checked={isSelected(tag)}
+            onCheckedChange={() => handleSelect(tag)}
+          />
+          {renderTagName(tag)}
+        </Label>
+      ),
+    );
+
   const triggerButton = trigger ? (
     trigger
   ) : (
@@ -287,7 +329,7 @@ export function MultiFilterStyleTagSelector({
           "border-blue-300 bg-blue-50 h-auto min-h-12 md:min-h-10 py-1",
         className,
       )}
-      disabled={disabled || isTagMutationInProgress}
+      disabled={isBusy}
     >
       <div className="flex items-center w-full min-w-0 gap-2">
         {isTagMutationInProgress ? (
@@ -326,13 +368,14 @@ export function MultiFilterStyleTagSelector({
 
   return (
     <>
-      {/* Mobile Drawer */}
       {isMobile ? (
         <>
           <Drawer open={mobileDrawerOpen} onOpenChange={handleOpenChange}>
-            <DrawerTrigger asChild>{triggerButton}</DrawerTrigger>
+            <DrawerTrigger asChild disabled={isBusy}>
+              {triggerButton}
+            </DrawerTrigger>
             <DrawerContent height="fixed">
-              <DrawerHeader showCloseButton>
+              <DrawerHeader showCloseButton className={drawerListHeader}>
                 <DrawerTitle>{t("manage_tags")}</DrawerTitle>
               </DrawerHeader>
               {expiryStep}
@@ -342,60 +385,45 @@ export function MultiFilterStyleTagSelector({
                   expiryTag && "hidden",
                 )}
               >
-                {/* Search */}
-                <div className="p-2 border-b border-gray-100 shadow-xs">
-                  <Input
-                    data-autofocus
-                    placeholder={t("search_tags")}
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
+                <div className={popoverListHeader}>
+                  {searchField({ "data-autofocus": true })}
                 </div>
-                <div className="flex-1 px-2 overflow-y-auto">
+                <div
+                  className={cn(popoverList, drawerList, "min-h-0 flex-1 py-0")}
+                >
                   {visibleSelected.length > 0 && (
-                    <div className="pt-2 pb-2">
-                      <div className="mb-2 text-xs font-medium tracking-wide text-gray-500 uppercase">
+                    <div className={drawerListGroup}>
+                      <div className={popoverListLabel}>
                         {t("selected_tags")}
                       </div>
                       {visibleSelected.map((tag) => (
-                        <Label
-                          key={tag.id}
-                          className="flex items-center gap-3 p-3 rounded-lg cursor-pointer hover:bg-gray-50"
-                        >
+                        <Label key={tag.id} className={mobileRow}>
                           <Checkbox
                             checked
-                            className="size-4"
                             onCheckedChange={() => handleSelect(tag)}
                           />
-                          {renderTagNameWithParent(tag)}
+                          {renderTagName(tag)}
                         </Label>
                       ))}
                     </div>
                   )}
                   {isLoadingRoot ? (
-                    <div className="py-8 text-sm text-center text-gray-500">
-                      {t("loading")}
-                    </div>
+                    listStatus(t("loading"), true)
                   ) : !rootTags?.results?.length ? (
-                    <div className="py-8 text-sm text-center text-gray-500">
-                      {t("no_tags_group")}
-                    </div>
+                    listStatus(t("no_tags_group"))
                   ) : (
                     <>
-                      {/* Tag Groups */}
                       {groupTags.length > 0 && (
-                        <div className="mb-4 pt-2">
-                          <div className="mb-2 text-xs font-medium tracking-wide text-gray-500 uppercase">
+                        <div className={drawerListGroup}>
+                          <div className={popoverListLabel}>
                             {t("tag_groups")}
                           </div>
                           {renderMobileTagList(groupTags)}
                         </div>
                       )}
-
-                      {/* Other Tags */}
                       {otherTags.length > 0 && (
-                        <div className="mb-4 pt-2">
-                          <div className="mb-2 text-xs font-medium tracking-wide text-gray-500 uppercase">
+                        <div className={drawerListGroup}>
+                          <div className={popoverListLabel}>
                             {t("other_tags")}
                           </div>
                           {renderMobileTagList(otherTags)}
@@ -408,260 +436,215 @@ export function MultiFilterStyleTagSelector({
             </DrawerContent>
           </Drawer>
 
-          {/* Child Tags Drawer */}
+          {/* A group's tags, over the list: Back returns to it. */}
           <Drawer open={childDrawerOpen} onOpenChange={setChildDrawerOpen}>
             <DrawerContent height="child">
-              <DrawerHeader className="p-2 border-b border-gray-100 shadow-xs">
-                <div className="flex items-center gap-2">
-                  <Button variant="ghost" onClick={handleMobileBack}>
-                    <ArrowLeft className="size-4" />
+              <DrawerHeader
+                className={cn(
+                  drawerListHeader,
+                  "justify-start border-b border-border ps-2 md:ps-2",
+                )}
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("back")}
+                    onClick={handleMobileBack}
+                  >
+                    <ArrowLeft aria-hidden="true" />
                   </Button>
-                  <DrawerTitle className="flex items-center gap-2">
-                    <Component className="size-4" />
+                  <DrawerTitle className="min-w-0 truncate">
                     {selectedGroup?.display}
                   </DrawerTitle>
                 </div>
               </DrawerHeader>
 
-              <div className="flex flex-col flex-1 overflow-hidden">
-                <div className="flex-1 px-4 overflow-y-auto">
-                  {isLoadingChildren ? (
-                    <div className="py-8 text-sm text-center text-gray-500">
-                      {t("loading")}
-                    </div>
-                  ) : childTags?.results?.length ? (
-                    <div className="space-y-1">
-                      {childTags.results.map((childTag) => (
-                        <Label
-                          key={childTag.id}
-                          className="flex items-center gap-3 p-3 rounded-lg cursor-pointer hover:bg-gray-50"
-                        >
+              <div className={cn(popoverList, drawerList, "min-h-0 flex-1")}>
+                {isLoadingChildren
+                  ? listStatus(t("loading"), true)
+                  : childTags?.results?.length
+                    ? childTags.results.map((childTag) => (
+                        <Label key={childTag.id} className={mobileRow}>
                           <Checkbox
                             checked={isSelected(childTag)}
-                            className="size-4"
                             onCheckedChange={() => handleSelect(childTag)}
                           />
-                          <div className="flex items-center flex-1 min-w-0 gap-2">
-                            <TagColorDot
-                              tag={childTag}
-                              fallbackColorClass="bg-green-100 border-green-300"
-                            />
-                            <span className="text-sm truncate">
-                              {childTag.display}
-                            </span>
-                          </div>
+                          {renderTagName(childTag, false)}
                         </Label>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="py-8 text-sm text-center text-gray-500">
-                      {t("no_tags")}
-                    </div>
-                  )}
-                </div>
+                      ))
+                    : listStatus(t("no_tags"))}
               </div>
             </DrawerContent>
           </Drawer>
         </>
       ) : (
-        /* Desktop Dropdown */
         <DropdownMenu open={open} onOpenChange={handleOpenChange}>
-          <DropdownMenuTrigger asChild>{triggerButton}</DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild disabled={isBusy}>
+            {triggerButton}
+          </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-[calc(100vw)] max-w-[calc(100vw-3rem)] sm:max-w-xs p-0"
+            className="flex w-[calc(100vw)] max-w-[calc(100vw-3rem)] flex-col overflow-hidden p-0 sm:max-w-xs"
             align={align}
           >
             {expiryStep}
-            <div className={cn("p-0", expiryTag && "hidden")}>
-              {/* Header */}
-              <div className="flex items-center gap-2 p-2 border-b border-gray-200">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setOpen(false)}
-                  className="p-0 size-6"
-                >
-                  <ArrowLeft className="size-4" />
-                </Button>
-                <span className="text-sm font-medium">
-                  {t("tags", { count: selected.length })}
-                </span>
+            <div
+              className={cn(
+                "flex min-h-0 flex-1 flex-col",
+                expiryTag && "hidden",
+              )}
+            >
+              <div className={popoverListHeader}>
+                {/* Keys stay in the field: typing would otherwise move the
+                    menu's highlight, and Escape closes the menu. */}
+                {searchField({ onKeyDown: (e) => e.stopPropagation() })}
               </div>
 
-              {/* Content */}
-              <div className="p-2 max-h-[calc(100vh-28rem)] overflow-y-auto">
-                {/* Search */}
-                <Input
-                  placeholder={t("search_tags")}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  onKeyDown={(e) => e.stopPropagation()}
-                />
-                {/* Selected Tags */}
+              <div className={cn(popoverList, "max-h-80 min-h-0 flex-1")}>
                 {visibleSelected.length > 0 && (
-                  <>
-                    <div className="px-2 py-0.5 text-xs font-medium text-gray-500 uppercase tracking-wide">
-                      {t("selected_tags")}
-                    </div>
+                  <div className={popoverListGroup}>
+                    <div className={popoverListLabel}>{t("selected_tags")}</div>
                     {visibleSelected.map((tag) => (
                       <DropdownMenuCheckboxItem
                         key={tag.id}
-                        className="focus:bg-gray-100 focus:text-gray-900 relative rounded-sm text-sm outline-hidden select-none flex items-center gap-2 px-2 py-2.5 cursor-pointer"
+                        className={cn(popoverListItem, "cursor-pointer")}
                         checked
                         closeOnClick={false}
                         onCheckedChange={() => handleSelect(tag)}
                       >
-                        {renderTagNameWithParent(tag)}
+                        {renderTagName(tag)}
                       </DropdownMenuCheckboxItem>
                     ))}
-                  </>
+                  </div>
                 )}
 
                 {isLoadingRoot ? (
-                  <div className="px-2 py-4 text-sm text-center text-gray-500">
-                    {t("loading")}
-                  </div>
+                  listStatus(t("loading"), true)
                 ) : !rootTags?.results?.length ? (
-                  <div className="px-2 py-4 text-sm text-center text-gray-500">
-                    {t("no_tags_group")}
-                  </div>
+                  listStatus(t("no_tags_group"))
                 ) : (
-                  <div>
-                    {/* Tag Groups */}
+                  <>
                     {groupTags.length > 0 && (
-                      <>
-                        <div className="h-px my-1 -mx-1 bg-gray-200"></div>
-                        <div className="px-2 py-1 mt-2 text-xs font-medium tracking-wide text-gray-500 uppercase">
+                      <div className={popoverListGroup}>
+                        <div className={popoverListLabel}>
                           {t("tag_groups")}
                         </div>
                         {groupTags.map((tag) => (
-                          <div key={tag.id} className="relative">
-                            <Popover
-                              open={groupPopoverOpen === tag.id}
-                              onOpenChange={(open) =>
-                                setGroupPopoverOpen(open ? tag.id : null)
-                              }
-                            >
-                              <PopoverTrigger asChild>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  className="h-auto w-full focus:bg-gray-100 focus:text-gray-900 cursor-default rounded-sm text-sm outline-hidden select-none flex items-center gap-2 px-2 py-2.5"
-                                >
-                                  <div className="flex items-center justify-between flex-1 min-w-0 gap-2">
-                                    <div className="flex items-center min-w-0 gap-1">
-                                      <Component className="size-4 text-black/80" />
-                                      <span
-                                        className="text-sm truncate"
-                                        title={tag.display}
-                                      >
-                                        {tag.display}
-                                      </span>
-                                    </div>
-                                    <Badge className="inline-flex items-center rounded-md border font-medium transition-colors gap-1.5 border-gray-300 bg-gray-100 text-gray-900 text-xs p-0.5">
-                                      {t("group")}
-                                    </Badge>
-                                  </div>
-                                  <ArrowRight className="ml-auto size-4" />
-                                </Button>
-                              </PopoverTrigger>
-                              <PopoverContent
-                                className="w-64 p-0"
-                                side="right"
-                                align="start"
-                                sideOffset={5}
-                              >
-                                <div className="p-2 border-b border-gray-200">
-                                  <div className="text-xs font-medium tracking-wide text-gray-500 uppercase">
-                                    {tag.display}
-                                  </div>
-                                </div>
-                                {isLoadingChildren ? (
-                                  <div className="p-2 text-sm text-gray-500">
-                                    {t("loading")}
-                                  </div>
-                                ) : childTags?.results?.length ? (
-                                  childTags.results.map((childTag) => (
-                                    <Label
-                                      key={childTag.id}
-                                      className="relative flex items-center gap-2 px-2 py-1 text-sm rounded-sm cursor-pointer select-none focus:bg-gray-100 focus:text-gray-900 outline-hidden"
-                                    >
-                                      <Checkbox
-                                        checked={isSelected(childTag)}
-                                        className="size-4"
-                                        onCheckedChange={() =>
-                                          handleSelect(childTag)
-                                        }
-                                      />
-                                      <div className="flex items-center flex-1 gap-2">
-                                        <TagColorDot
-                                          tag={childTag}
-                                          fallbackColorClass="bg-green-100 border-green-300"
-                                        />
-                                        <span className="text-sm">
-                                          {childTag.display}
-                                        </span>
-                                      </div>
-                                    </Label>
-                                  ))
-                                ) : (
-                                  <div className="p-2 text-sm text-gray-500">
-                                    {t("no_tags")}
-                                  </div>
+                          <Popover
+                            key={tag.id}
+                            open={groupPopoverOpen === tag.id}
+                            onOpenChange={(open) =>
+                              setGroupPopoverOpen(open ? tag.id : null)
+                            }
+                          >
+                            <PopoverTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className={cn(
+                                  popoverListItem,
+                                  "h-auto w-full cursor-pointer justify-between pe-2 text-sm font-normal hover:bg-accent focus-visible:bg-accent data-popup-open:bg-accent",
                                 )}
-                              </PopoverContent>
-                            </Popover>
-                          </div>
+                              >
+                                <span
+                                  className="min-w-0 truncate"
+                                  title={tag.display}
+                                >
+                                  {tag.display}
+                                </span>
+                                <span className="flex shrink-0 items-center gap-2">
+                                  {groupBadge}
+                                  <ChevronRight
+                                    aria-hidden="true"
+                                    className="text-muted-foreground"
+                                  />
+                                </span>
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent
+                              className="w-64 gap-0 overflow-hidden p-0"
+                              side="right"
+                              align="start"
+                              sideOffset={8}
+                            >
+                              <div
+                                className={cn(
+                                  popoverListLabel,
+                                  "border-b border-border px-3",
+                                )}
+                              >
+                                {tag.display}
+                              </div>
+                              <div className={cn(popoverList, "max-h-72")}>
+                                {isLoadingChildren
+                                  ? listStatus(t("loading"), true)
+                                  : childTags?.results?.length
+                                    ? childTags.results.map((childTag) => (
+                                        <Label
+                                          key={childTag.id}
+                                          className={cn(
+                                            popoverListItem,
+                                            "flex cursor-pointer items-center pe-2 text-sm font-normal hover:bg-accent",
+                                          )}
+                                        >
+                                          <Checkbox
+                                            checked={isSelected(childTag)}
+                                            onCheckedChange={() =>
+                                              handleSelect(childTag)
+                                            }
+                                          />
+                                          {renderTagName(childTag, false)}
+                                        </Label>
+                                      ))
+                                    : listStatus(t("no_tags"))}
+                              </div>
+                            </PopoverContent>
+                          </Popover>
                         ))}
-                      </>
+                      </div>
                     )}
 
-                    {/* Other Tags */}
                     {otherTags.length > 0 && (
-                      <>
-                        <div className="h-px my-1 -mx-1 bg-gray-200"></div>
-                        <div className="px-2 py-1 mt-2 text-xs font-medium tracking-wide text-gray-500 uppercase">
+                      <div className={popoverListGroup}>
+                        <div className={popoverListLabel}>
                           {t("other_tags")}
                         </div>
                         {otherTags.map((tag) => (
                           <DropdownMenuCheckboxItem
                             key={tag.id}
-                            className="focus:bg-gray-100 focus:text-gray-900 relative rounded-sm text-sm outline-hidden select-none flex items-center gap-2 px-2 py-2.5 cursor-pointer"
+                            className={cn(popoverListItem, "cursor-pointer")}
                             checked={isSelected(tag)}
                             closeOnClick={false}
                             onCheckedChange={() => handleSelect(tag)}
                           >
-                            {renderTagNameWithParent(tag)}
+                            {renderTagName(tag)}
                           </DropdownMenuCheckboxItem>
                         ))}
-                      </>
+                      </div>
                     )}
-                  </div>
+                  </>
                 )}
               </div>
 
-              {/* Footer Navigation */}
-              <div className="h-px bg-gray-200"></div>
-              <div className="flex items-center justify-between h-11">
-                <div className="flex gap-1 my-3.5 mx-4">
-                  <div className="flex items-center px-1 bg-gray-100 border border-gray-300 rounded-md shadow-full">
-                    <ArrowUp className="size-3" />
-                  </div>
-                  <div className="flex items-center px-1 bg-gray-100 border border-gray-300 rounded-md shadow-full">
-                    <ArrowDown className="size-3" />
-                  </div>
-                  <span className="self-center text-xs text-gray-700">
-                    {t("navigate")}
-                  </span>
-                </div>
-                <div className="flex gap-1 my-3.5 mx-4">
-                  <div className="flex items-center px-1 bg-gray-100 border border-gray-300 rounded-md shadow-full">
-                    <Space className="size-3" />
-                  </div>
-                  <span className="self-center text-xs text-gray-700">
-                    {t("to_select")}
-                  </span>
-                </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-3 py-2 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <KbdGroup>
+                    <Kbd>
+                      <ArrowUp aria-hidden="true" />
+                    </Kbd>
+                    <Kbd>
+                      <ArrowDown aria-hidden="true" />
+                    </Kbd>
+                  </KbdGroup>
+                  {t("navigate")}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Kbd>
+                    <Space aria-hidden="true" />
+                  </Kbd>
+                  {t("to_select")}
+                </span>
               </div>
             </div>
           </DropdownMenuContent>

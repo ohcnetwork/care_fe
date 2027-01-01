@@ -44,6 +44,14 @@ async function seedTaggableAccount(prefix: string) {
   return { patient: { id: patientId, name: patientName }, account, tag };
 }
 
+/** Opens a patient's Accounts tab inside the app, so the query cache stays. */
+async function switchToPatientAccounts(page: Page, patientId: string) {
+  await page.evaluate((path) => {
+    history.pushState({}, "", path);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, `/facility/${facilityId}/patient/${patientId}/accounts`);
+}
+
 /** Selects (or clears) a tag in the tag picker that `trigger` opens. */
 async function toggleTag(page: Page, trigger: Locator, display: string) {
   await trigger.click();
@@ -62,8 +70,12 @@ async function toggleTag(page: Page, trigger: Locator, display: string) {
 
 /** The Tags cell of an account's row in the list. */
 function tagsCell(page: Page, accountName: string): Locator {
-  // Account, Balance, Billable, Account Status, Billing Status, Period, Tags
-  return accountListRow(page, accountName).getByRole("cell").nth(6);
+  // Found by its picker button, as the columns fold with the table's width.
+  return accountListRow(page, accountName)
+    .getByRole("cell")
+    .filter({
+      has: page.getByRole("button", { name: /^(Add Tags|Manage Tags)/ }),
+    });
 }
 
 test.describe("Account tags", () => {
@@ -166,6 +178,54 @@ test.describe("Account tags", () => {
       });
     } finally {
       await archiveTagConfig(tag);
+    }
+  });
+
+  test("a tag edit after switching patients refreshes that patient's list", async ({
+    page,
+  }) => {
+    const first = await seedTaggableAccount("Tag switch first");
+    const second = await seedTaggableAccount("Tag switch second");
+    try {
+      await page.goto(
+        `/facility/${facilityId}/patient/${first.patient.id}/accounts`,
+      );
+      await expect(accountListRow(page, first.account.name)).toBeVisible();
+
+      await switchToPatientAccounts(page, second.patient.id);
+      const cell = tagsCell(page, second.account.name);
+      await expect(cell).toContainText("Add Tags");
+      await expect(accountListRow(page, first.account.name)).toHaveCount(0);
+
+      // The list refetched after the save is the second patient's.
+      const listPatients: (string | null)[] = [];
+      page.on("request", (request) => {
+        const url = new URL(request.url());
+        if (
+          request.method() === "GET" &&
+          url.pathname.endsWith(`/facility/${facilityId}/account/`)
+        ) {
+          listPatients.push(url.searchParams.get("patient"));
+        }
+      });
+      await toggleTag(page, cell.getByRole("button"), second.tag.display);
+      await expect(cell).toContainText(second.tag.display);
+      expect(listPatients).toContain(second.patient.id);
+      expect(listPatients).not.toContain(first.patient.id);
+
+      // Back on the first patient, then the second: its cached list has the tag.
+      await switchToPatientAccounts(page, first.patient.id);
+      await expect(accountListRow(page, first.account.name)).toBeVisible();
+      await expect(tagsCell(page, first.account.name)).toContainText(
+        "Add Tags",
+      );
+      await switchToPatientAccounts(page, second.patient.id);
+      await expect(tagsCell(page, second.account.name)).toContainText(
+        second.tag.display,
+      );
+    } finally {
+      await archiveTagConfig(first.tag);
+      await archiveTagConfig(second.tag);
     }
   });
 });

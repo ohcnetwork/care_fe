@@ -125,12 +125,15 @@ export function chargeItemRow(scope: Page | Locator, title: string): Locator {
 
 /**
  * Asserts cells of `row` by their column header in `table` (e.g.
- * `{ Quantity: "2", Status: "Billable" }`).
+ * `{ Quantity: "2", Status: "Billable" }`). Pass `useInnerText` for tables
+ * that keep folded copies of other columns in a cell, hidden by CSS, so only
+ * the rendered text counts.
  */
 export async function expectRowCells(
   table: Locator,
   row: Locator,
   cells: Record<string, string | RegExp>,
+  { useInnerText = false }: { useInnerText?: boolean } = {},
 ) {
   await expect(row).toBeVisible();
   const headers = (await table.getByRole("columnheader").allTextContents()).map(
@@ -139,7 +142,9 @@ export async function expectRowCells(
   for (const [header, text] of Object.entries(cells)) {
     const index = headers.indexOf(header);
     expect(index, `column "${header}" in ${headers.join(", ")}`).not.toBe(-1);
-    await expect(row.getByRole("cell").nth(index), header).toHaveText(text);
+    await expect(row.getByRole("cell").nth(index), header).toHaveText(text, {
+      useInnerText,
+    });
   }
 }
 
