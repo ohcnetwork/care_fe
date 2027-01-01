@@ -29,9 +29,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { dateQueryString } from "@/Utils/utils";
 import { Avatar } from "@/components/Common/Avatar";
 import { ButtonLink } from "@/components/Common/ButtonLink";
+import { EmptyState } from "@/components/Common/EmptyState";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 import { ScheduleResourceIcon } from "@/components/Schedule/ScheduleResourceIcon";
-import { EmptyState } from "@/components/ui/empty-state";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
 
 interface BookingsListProps {

@@ -8,8 +8,8 @@ import { FileListTable } from "@/components/Files/FileListTable";
 import { Button } from "@/components/ui/button";
 
 import { ButtonLink } from "@/components/Common/ButtonLink";
+import { EmptyState } from "@/components/Common/EmptyState";
 import { Badge } from "@/components/ui/badge";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Markdown } from "@/components/ui/markdown";
 import { DiagnosticReportResultsTable } from "@/pages/Facility/services/diagnosticReports/components/DiagnosticReportResultsTable";
 import { DiagnosticReportTimestamps } from "@/pages/Facility/services/serviceRequests/components/DiagnosticReportTimestamps";

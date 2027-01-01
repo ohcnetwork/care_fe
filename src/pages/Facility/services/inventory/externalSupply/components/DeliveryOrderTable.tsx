@@ -1,6 +1,7 @@
 import { Box, Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import {
   Table,
   TableBody,
@@ -10,7 +11,6 @@ import {
   TableRow,
 } from "@/components/Common/Table";
 import { Badge } from "@/components/ui/badge";
-import { EmptyState } from "@/components/ui/empty-state";
 
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 

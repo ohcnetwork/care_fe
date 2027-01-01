@@ -1,6 +1,7 @@
+import { EmptyState } from "@/components/Common/EmptyState";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ExternalLink, Unlink } from "lucide-react";
+import { ExternalLink, Monitor, Unlink } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -30,6 +31,7 @@ import { RESULTS_PER_PAGE_LIMIT } from "@/common/constants";
 
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
+import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 import AssociateDeviceSheet from "@/pages/Encounters/AssociateDeviceSheet";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import deviceApi from "@/types/device/deviceApi";
@@ -47,7 +49,7 @@ export const EncounterDevicesTab = () => {
 
   const limit = RESULTS_PER_PAGE_LIMIT;
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["devices", facilityId, patientId, page, limit],
     queryFn: query(deviceApi.list, {
       pathParams: { facility_id: facilityId },
@@ -81,7 +83,9 @@ export const EncounterDevicesTab = () => {
         <div className="space-y-6">
           <Card className="overflow-hidden [&_[data-slot=table-container]]:rounded-none [&_[data-slot=table-container]]:border-0">
             <CardContent className="p-0">
-              {data?.results?.length ? (
+              {isError && !data ? (
+                <ClinicalListError isFetching={isFetching} onRetry={refetch} />
+              ) : data?.results?.length ? (
                 <Table className="w-full overflow-x-auto whitespace-nowrap">
                   <TableHeader className="bg-gray-50">
                     <TableRow>
@@ -155,9 +159,11 @@ export const EncounterDevicesTab = () => {
                   </TableBody>
                 </Table>
               ) : (
-                <div className="p-6 text-center text-gray-500">
-                  {t("no_devices_available")}
-                </div>
+                <EmptyState
+                  icon={<Monitor aria-hidden="true" />}
+                  title={t("no_devices_available")}
+                  description={t("no_devices_available_description")}
+                />
               )}
             </CardContent>
           </Card>

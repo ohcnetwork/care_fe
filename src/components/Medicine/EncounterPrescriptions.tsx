@@ -12,6 +12,7 @@ import {
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -19,7 +20,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 
 import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";

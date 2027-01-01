@@ -1,12 +1,12 @@
 import { ShieldAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { EmptyState } from "@/components/Common/EmptyState";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   WorkspaceWidget,
   type WorkspaceWidgetProps,
 } from "@/components/Workspace/WorkspaceWidget";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 
 export function EncounterWidget(props: Omit<WorkspaceWidgetProps, "context">) {

@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { ButtonLink } from "@/components/Common/ButtonLink";
-import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyState } from "@/components/Common/EmptyState";
 
 import { usePatientContext } from "@/hooks/usePatientUser";
 

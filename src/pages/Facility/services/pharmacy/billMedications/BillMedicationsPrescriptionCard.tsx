@@ -1,5 +1,6 @@
 import { ButtonLink } from "@/components/Common/ButtonLink";
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
+import { EmptyState } from "@/components/Common/EmptyState";
 import { SubstitutionSheet } from "@/components/Medication/SubstitutionSheet";
 import { DosageInstructionList } from "@/components/Medicine/DosageInstructionList";
 import { FormattedDosage } from "@/components/Medicine/FormattedDosage";
@@ -17,7 +18,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EmptyState } from "@/components/ui/empty-state";
 import {
   FormControl,
   FormField,

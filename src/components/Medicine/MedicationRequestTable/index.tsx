@@ -1,7 +1,7 @@
 import { Pill } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyState } from "@/components/Common/EmptyState";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -31,7 +31,7 @@ export const MedicationRequestEmptyState = ({
 
   return (
     <EmptyState
-      icon={<Pill className="text-primary size-6" />}
+      icon={<Pill className="size-6" />}
       title={
         message || (searching ? t("no_matches_found") : t("no_prescriptions"))
       }

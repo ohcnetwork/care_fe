@@ -38,7 +38,11 @@ export function EmptyState({
   return (
     <Empty className={className}>
       <EmptyHeader>
-        {icon && <EmptyMedia variant="icon">{icon}</EmptyMedia>}
+        {icon && (
+          <EmptyMedia variant="icon" className="text-muted-foreground">
+            {icon}
+          </EmptyMedia>
+        )}
         <EmptyTitle>{title}</EmptyTitle>
         {description && <EmptyDescription>{description}</EmptyDescription>}
       </EmptyHeader>

@@ -34,6 +34,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
+import { EmptyState } from "@/components/Common/EmptyState";
 import {
   Dialog,
   DialogContent,
@@ -42,7 +43,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { EmptyState } from "@/components/ui/empty-state";
 import {
   Form,
   FormControl,

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { PLUGIN_Component } from "@/PluginEngine";
 
-import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyState } from "@/components/Common/EmptyState";
 
 import { SummaryPanel } from "@/pages/Encounters/tabs/overview/summary-panel";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";

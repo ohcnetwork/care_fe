@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Menu, Printer } from "lucide-react";
+import { ArrowRight, FileText, Menu, Printer } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import Autocomplete from "@/components/ui/autocomplete";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,6 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
-import { EmptyState } from "@/components/ui/empty-state";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
@@ -383,6 +383,7 @@ export const DiagnosticReportsTab = ({
   if (!isLoading && reports.length === 0) {
     return (
       <EmptyState
+        icon={<FileText aria-hidden="true" />}
         title={t("no_diagnostic_reports_found")}
         description={t("no_diagnostic_reports_found_description")}
         action={
@@ -395,7 +396,6 @@ export const DiagnosticReportsTab = ({
             </Button>
           ) : undefined
         }
-        className="size-full"
       />
     );
   }

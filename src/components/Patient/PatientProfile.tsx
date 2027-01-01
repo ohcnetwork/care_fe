@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { TriangleAlert, UserRoundX } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 
 import BackButton from "@/components/Common/BackButton";
 import Loading from "@/components/Common/Loading";

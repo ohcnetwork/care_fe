@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { formatDateTime, formatName } from "@/Utils/utils";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import {
   Table,
   TableBody,
@@ -14,7 +15,6 @@ import {
 } from "@/components/Common/Table";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 import { Badge } from "@/components/ui/badge";
-import { EmptyState } from "@/components/ui/empty-state";
 
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 

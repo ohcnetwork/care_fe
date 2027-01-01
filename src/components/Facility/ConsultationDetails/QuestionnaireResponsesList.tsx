@@ -34,6 +34,7 @@ import {
 import React, { useEffect, useState } from "react";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
+import { EmptyState } from "@/components/Common/EmptyState";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 import {
@@ -64,6 +65,7 @@ import { t } from "i18next";
 import {
   BanIcon,
   ChevronDown,
+  ClipboardListIcon,
   InfoIcon,
   MoreVertical,
   Pencil,
@@ -1044,18 +1046,17 @@ export default function QuestionnaireResponsesList({
           </div>
         ) : responses.length === 0 ? (
           !isError && (
-            <Card
+            <EmptyState
+              icon={<ClipboardListIcon aria-hidden="true" />}
+              title={t("no_responses_found")}
+              description={t("no_responses_found_description")}
               className={cn(
-                "p-4",
-                presentation === "panel" &&
-                  "rounded-xl border-gray-200 bg-white p-2 shadow-none",
+                presentation === "panel"
+                  ? "flex-none gap-2 rounded-xl border-solid border-gray-200 bg-white p-2 shadow-none [&_[data-slot=empty-icon]]:mb-0 [&_[data-slot=empty-icon]]:size-8 [&_[data-slot=empty-title]]:text-sm [&_[data-slot=empty-title]]:font-medium [&_[data-slot=empty-title]]:text-gray-500"
+                  : undefined,
                 isPrintPreview && "shadow-none border-gray-200",
               )}
-            >
-              <div className="text-sm font-medium text-gray-500">
-                {t("no_responses_found")}
-              </div>
-            </Card>
+            />
           )
         ) : (
           <ul className="grid gap-3">

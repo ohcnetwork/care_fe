@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { ButtonLink } from "@/components/Common/ButtonLink";
-import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyState } from "@/components/Common/EmptyState";
 
 import { PLUGIN_Component } from "@/PluginEngine";
 

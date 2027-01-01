@@ -23,6 +23,7 @@ import { AddItemsForm } from "./AddItemsForm";
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import BackButton from "@/components/Common/BackButton";
 import { ButtonHrefLink } from "@/components/Common/ButtonHrefLink";
+import { EmptyState } from "@/components/Common/EmptyState";
 import {
   CardListWithHeaderSkeleton,
   TableSkeleton,
@@ -33,7 +34,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EmptyState } from "@/components/ui/empty-state";
 import { usePathname } from "@/lib/router/location";
 import { getInventoryBasePath } from "@/pages/Facility/services/inventory/externalSupply/utils/inventoryUtils";
 import {

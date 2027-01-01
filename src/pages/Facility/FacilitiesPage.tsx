@@ -7,8 +7,8 @@ import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import Autocomplete from "@/components/ui/autocomplete";
-import { EmptyState } from "@/components/ui/empty-state";
 import { TooltipComponent } from "@/components/ui/tooltip";
 
 import { LoginHeader } from "@/components/Common/LoginHeader";

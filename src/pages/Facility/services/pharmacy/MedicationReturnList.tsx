@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Box, Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import Page from "@/components/Common/Page";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 import {
@@ -14,7 +15,6 @@ import {
 } from "@/components/Common/Table";
 import { PatientIdentifierFilter } from "@/components/Patient/PatientIdentifierFilter";
 import { Badge } from "@/components/ui/badge";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import useFilters from "@/hooks/useFilters";
