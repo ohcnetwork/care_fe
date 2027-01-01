@@ -197,9 +197,10 @@ export default function PaymentsData({
     limit: RESULTS_PER_PAGE_LIMIT,
   });
 
-  useEffect(() => {
-    updateQuery({ ordering: "-payment_datetime" });
-  }, []);
+  // Newest payment first unless a sort is chosen. Applied here rather than
+  // written to the URL on mount: that would reset the page, so going back to
+  // the list from a payment would always land on page 1.
+  const ordering = qParams.ordering || "-payment_datetime";
 
   // Resolve created_by_username from URL to user object
   const { data: selectedUser } = useQuery({
@@ -213,7 +214,10 @@ export default function PaymentsData({
   useEffect(() => {
     if (selectedUser && qParams.created_by_username) {
       setCreatedBy(selectedUser);
-      updateQuery({ created_by: selectedUser.id });
+      // A link with only the username gets the user's ID. Back on the list,
+      // the ID is already there: setting it again would reset the page.
+      if (qParams.created_by !== selectedUser.id)
+        updateQuery({ created_by: selectedUser.id });
     }
   }, [selectedUser]);
 
@@ -253,7 +257,7 @@ export default function PaymentsData({
         reconciliation_type: qParams.reconciliation_type,
         method: qParams.method,
         location: qParams.location,
-        ordering: qParams.ordering,
+        ordering,
         created_by: qParams.created_by,
       },
     }),
@@ -392,7 +396,6 @@ export default function PaymentsData({
 
   // The date column follows the sort: the payment's date, or when it was
   // entered when sorted by that. Its heading is "Date" either way.
-  const ordering = qParams.ordering || "-payment_datetime";
   const byEntryDate = ordering.replace(/^-/, "") === "created_date";
   const newestFirst = ordering.startsWith("-");
   const SortIcon = newestFirst ? ArrowDown : ArrowUp;
@@ -596,7 +599,7 @@ export default function PaymentsData({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
                     <DropdownMenuRadioGroup
-                      value={qParams.ordering || ""}
+                      value={ordering}
                       onValueChange={(value) =>
                         updateQuery({ ordering: value as string })
                       }
@@ -1136,7 +1139,7 @@ export default function PaymentsData({
         </div>
         <div className="w-full md:w-auto md:shrink-0">
           <Select
-            value={qParams.ordering || ""}
+            value={ordering}
             onValueChange={(value) => {
               updateQuery({ ordering: value });
             }}

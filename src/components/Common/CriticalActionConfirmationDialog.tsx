@@ -1,5 +1,5 @@
 import { AlertTriangleIcon, SkullIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { type ComponentProps, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -30,6 +30,8 @@ interface ConfirmationDialogProps {
   onOpenChange?: (open: boolean) => void;
   variant?: ButtonVariant;
   icon?: React.ReactNode;
+  /** Where focus goes when the dialog closes. By default, back to the element that opened it. */
+  finalFocus?: ComponentProps<typeof AlertDialogContent>["finalFocus"];
 }
 
 const CriticalActionConfirmationDialog = ({
@@ -44,6 +46,7 @@ const CriticalActionConfirmationDialog = ({
   onOpenChange: controlledOnOpenChange,
   variant = "destructive",
   icon,
+  finalFocus,
 }: ConfirmationDialogProps) => {
   const { t } = useTranslation();
   const confirmationInputId = useId();
@@ -124,7 +127,10 @@ const CriticalActionConfirmationDialog = ({
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
-      <AlertDialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] gap-0 overflow-y-auto">
+      <AlertDialogContent
+        className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] gap-0 overflow-y-auto"
+        finalFocus={finalFocus}
+      >
         <AlertDialogHeader className="block text-left">
           <div className="flex items-center gap-2">
             <div className={cn("shrink-0 rounded p-2", variantColors.bgColor)}>
