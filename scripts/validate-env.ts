@@ -7,6 +7,7 @@ import {
   ENCOUNTER_DISCHARGE_DISPOSITION,
 } from "../src/types/emr/encounter/encounterCodes.ts";
 import { parseCareApp } from "../src/Utils/careApps.ts";
+import { backendsFor, toOrigin } from "../src/Utils/careUrlMap.ts";
 
 import { z } from "zod";
 
@@ -110,6 +111,14 @@ const apiUrlMapSchema = jsonAsStringSchema
       message:
         "All keys must be valid origins and all values must be valid URLs",
     },
+  )
+  .refine(
+    (map) =>
+      Object.keys(map).every((key) => {
+        const origin = toOrigin(key);
+        return !origin || backendsFor(map, origin).size === 1;
+      }),
+    { message: "Keys for the same origin must map to the same backend" },
   );
 
 // Also checks runtime-env.js overrides in the browser (src/index.tsx).

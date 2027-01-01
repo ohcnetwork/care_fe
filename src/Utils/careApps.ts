@@ -18,13 +18,10 @@ export function parseCareApp(app: string) {
     return { url: cdn, name: repo, package: module };
   }
 
-  let url = "";
-  if (!cdn) {
-    url = `https://${org}.github.io/${repo}`;
-  }
+  let url = cdn || `https://${org}.github.io/${repo}`;
 
-  if (!url.startsWith("http")) {
-    url = `${cdn.includes("localhost") ? "http" : "https"}://${cdn}`;
+  if (!/^https?:\/\//i.test(url)) {
+    url = `${url.includes("localhost") ? "http" : "https"}://${url}`;
   }
 
   return {

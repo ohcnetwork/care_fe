@@ -7,6 +7,7 @@ import {
 } from "@/types/emr/encounter/encounter";
 
 import { parseCareApp } from "@/Utils/careApps";
+import { backendsFor } from "@/Utils/careUrlMap";
 import { NonEmptyArray } from "@/Utils/types";
 import Decimal from "decimal.js";
 import { CountryCode } from "libphonenumber-js";
@@ -64,11 +65,20 @@ const apiUrlMap: Record<string, string> =
  */
 const resolveApiUrl = (): string => {
   if (typeof window !== "undefined") {
-    const mappedUrl = apiUrlMap[window.location.origin];
+    const { origin } = window.location;
+    // Without an exact key, keys that disagree about the backend pick none.
+    const backends = [...backendsFor(apiUrlMap, origin)];
+    const mappedUrl =
+      apiUrlMap[origin] || (backends.length === 1 ? backends[0] : undefined);
     if (mappedUrl) return mappedUrl;
   }
   return env.REACT_CARE_API_URL ?? "";
 };
+
+// Trimmed like scripts/validate-env.ts, which accepts "imp, amb".
+const allowedEncounterClasses = env.REACT_ALLOWED_ENCOUNTER_CLASSES?.split(
+  ",",
+).map((value) => value.trim());
 
 const careConfig = {
   apiUrl: resolveApiUrl(),
@@ -87,13 +97,13 @@ const careConfig = {
   availableLocales: (env.REACT_ALLOWED_LOCALES || "")
     .split(",")
     .map((l) => l.trim()),
-  encounterClasses: (env.REACT_ALLOWED_ENCOUNTER_CLASSES?.split(",") ??
+  encounterClasses: (allowedEncounterClasses ??
     ENCOUNTER_CLASS) as NonEmptyArray<EncounterClass>,
 
   defaultEncounterType:
     (env.REACT_DEFAULT_ENCOUNTER_TYPE as EncounterClass) ||
-    (env.REACT_ALLOWED_ENCOUNTER_CLASSES?.split(",").length === 1
-      ? (env.REACT_ALLOWED_ENCOUNTER_CLASSES?.split(",")[0] as EncounterClass)
+    (allowedEncounterClasses?.length === 1
+      ? (allowedEncounterClasses[0] as EncounterClass)
       : undefined),
 
   defaultDischargeDisposition: env.REACT_DEFAULT_DISCHARGE_DISPOSITION as
