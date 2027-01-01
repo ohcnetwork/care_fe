@@ -51,6 +51,10 @@ questions, that is the bug.
   question widens to `max-w-6xl` at `xl` and `max-w-7xl` at `2xl`, so its
   table has room. Nested structured sections span their
   group's grid columns; ordinary questions retain their authored grid layout.
+  Allergy mirrors Diagnosis: a table whose active row shows its note on
+  desktop, and a list with detail cards below `md`. Picking a substance adds
+  the row at once and opens its category list; no category is assumed, and
+  submit validation requires one. Saved categories are read-only.
   Each form portals its rows (`FillOutline`) and ticks (`FillOutlineRail`) into the
   overlay's hosts — they must render inside that form's provider. What it
   is filling FOR is `subject.ts`'s `FillSubject`

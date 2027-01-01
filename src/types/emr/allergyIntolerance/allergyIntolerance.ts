@@ -42,7 +42,9 @@ export interface AllergyIntoleranceRequest {
   id?: string;
   clinical_status: AllergyClinicalStatus;
   verification_status: AllergyVerificationStatus;
-  category: AllergyCategory;
+  /** Unset on a row just added, until the clinician chooses it; submit
+   *  validation requires it. */
+  category?: AllergyCategory;
   criticality: string;
   code: Code;
   last_occurrence?: string;

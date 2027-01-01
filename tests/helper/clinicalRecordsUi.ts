@@ -101,9 +101,13 @@ export async function openForm(
 
 /** The form's code search ("Add Allergy" / "Add another Allergy"). */
 export function codeSearch(page: Page, kind: ClinicalKind) {
+  const label = new RegExp(`^Add (another )?${SEARCH_WORD[kind]}$`);
   return page
     .getByRole("combobox")
-    .filter({ hasText: new RegExp(`^Add (another )?${SEARCH_WORD[kind]}$`) });
+    .filter({ hasText: label })
+    .or(
+      page.locator('input[role="combobox"]').and(page.getByPlaceholder(label)),
+    );
 }
 
 /** Searches the form's code picker for `name` and picks it. */
@@ -113,10 +117,21 @@ export async function pickCode(page: Page, kind: ClinicalKind, name: string) {
     await pickCondition(page, kind, name);
     return;
   }
-  await codeSearch(page, kind).click();
-  await page
-    .getByPlaceholder(new RegExp(`^Add (another )?${SEARCH_WORD[kind]}$`))
-    .fill(name);
+  await pickAllergySubstance(page, name);
+  await chooseNewAllergyCategory(page, "Medication");
+}
+
+/**
+ * Chooses the category of the allergy just added: its row opens its
+ * category list on its own (no category is assumed).
+ */
+export async function chooseNewAllergyCategory(page: Page, category: string) {
+  await page.getByRole("option", { name: category, exact: true }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+}
+
+export async function pickAllergySubstance(page: Page, name: string) {
+  await page.getByPlaceholder(/^Add (another )?Allergy$/).fill(name);
   await valueSetColumn(page.locator("body"), "search")
     .getByRole("option", { name, exact: true })
     .click();

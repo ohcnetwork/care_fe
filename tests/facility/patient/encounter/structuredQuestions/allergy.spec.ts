@@ -7,6 +7,7 @@ import {
   seedAllergy,
 } from "tests/helper/clinicalRecords";
 import {
+  chooseNewAllergyCategory,
   chooseOption,
   chooseRowAction,
   clinicalPanel,
@@ -16,11 +17,9 @@ import {
   formRow,
   historyTab,
   openForm,
-  openRowMenu,
   panelItem,
-  pickCode,
+  pickAllergySubstance,
   rowActions,
-  rowSelect,
   updatesUrl,
   visibleText,
   waitForFormRows,
@@ -37,14 +36,17 @@ import {
 import { questionBlock } from "tests/helper/questionnaireV2";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
-import { expect, test } from "tests/test";
+import { expect, type Locator, type Page, test } from "tests/test";
 
 test.use({ storageState: "tests/.auth/user.json" });
 
-// Allergy form row cells: category, substance, criticality, status
-// (verification), occurrence, actions.
-const CRITICALITY = 2;
-const STATUS = 3;
+/** A row's field, named "<column> <value>" (e.g. "Status Active"). */
+const field = (row: Locator, column: string) =>
+  row.getByRole("combobox", { name: new RegExp(`^${column}\\b`) });
+
+/** The active row's note field. */
+const noteField = (page: Page, name: string) =>
+  page.getByRole("textbox", { name: `Note for ${name}` });
 
 test.describe("Allergy in Encounter", () => {
   let facilityId: string;
@@ -58,7 +60,7 @@ test.describe("Allergy in Encounter", () => {
       await createQuestionnaireEncounter(facilityId));
   });
 
-  test("records an allergy with default values, a note and an inactive clinical status", async ({
+  test("records an allergy with a chosen category, a note and an inactive status", async ({
     page,
   }) => {
     const allergen = await nthValueSetDisplay(CLINICAL_VALUE_SETS.allergy, 0);
@@ -78,24 +80,25 @@ test.describe("Allergy in Encounter", () => {
       await expect(
         page.getByRole("heading", { name: "Allergy Intolerance", level: 2 }),
       ).toBeVisible();
-      await expect(codeSearch(page, "allergy")).toHaveText("Add Allergy");
+      await expect(
+        page.getByPlaceholder("Add Allergy", { exact: true }),
+      ).toBeVisible();
     });
 
-    await test.step("A new row is a low criticality, confirmed medication allergy", async () => {
-      await pickCode(page, "allergy", allergen);
-      await expect(
-        row
-          .getByRole("combobox", { name: "Select a category" })
-          .getByRole("img", { name: "Medication allergy" }),
-      ).toBeVisible();
-      await expect(rowSelect(row, CRITICALITY)).toHaveText("Low");
-      await expect(rowSelect(row, STATUS)).toHaveText("Confirmed");
-      await expect(codeSearch(page, "allergy")).toHaveText(
-        "Add another Allergy",
-      );
+    await test.step("Picking a substance adds it and opens its category list", async () => {
+      await pickAllergySubstance(page, allergen);
+      await expect(row).toBeVisible();
+      // No category is assumed: the row asks for one.
+      await expect(field(row, "Category")).toHaveText("Choose category");
+      await chooseNewAllergyCategory(page, "Food");
+      await expect(field(row, "Category")).toHaveText("Food");
+      await expect(field(row, "Criticality")).toHaveText("Low");
+      await expect(field(row, "Verification")).toHaveText("Confirmed");
+      await expect(field(row, "Status")).toHaveText("Active");
+      await expect(page.getByPlaceholder("Add another Allergy")).toBeFocused();
 
       // A record that was never saved cannot be marked entered in error.
-      await rowSelect(row, STATUS).click();
+      await field(row, "Verification").click();
       await expect(
         page.getByRole("option", { name: "Refuted", exact: true }),
       ).toBeVisible();
@@ -105,31 +108,9 @@ test.describe("Allergy in Encounter", () => {
       await closePopup(page);
     });
 
-    await test.step("Mark it inactive; the menu then offers the other statuses", async () => {
-      await openRowMenu(page, row);
-      await expect(
-        page.getByRole("menuitem", { name: "Mark Active" }),
-      ).toHaveCount(0);
-      await page.getByRole("menuitem", { name: "Mark Inactive" }).click();
-
-      await openRowMenu(page, row);
-      await expect(
-        page.getByRole("menuitem", { name: "Mark Active" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("menuitem", { name: "Mark Resolved" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("menuitem", { name: "Mark Inactive" }),
-      ).toHaveCount(0);
-      await closePopup(page);
-    });
-
-    await test.step("Add a note", async () => {
-      await chooseRowAction(page, row, "Add notes");
-      await page
-        .getByRole("textbox", { name: "Enter additional notes" })
-        .fill(note);
+    await test.step("Mark it inactive and add a note on the active row", async () => {
+      await chooseOption(page, field(row, "Status"), "Inactive");
+      await noteField(page, allergen).fill(note);
     });
 
     await test.step("Cancel asks before discarding; keep editing", async () => {
@@ -142,10 +123,11 @@ test.describe("Allergy in Encounter", () => {
       );
       await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(dialog).toHaveCount(0);
-      await expect(rowSelect(row, CRITICALITY)).toHaveText("Low");
+      await expect(field(row, "Criticality")).toHaveText("Low");
+      // Away from the row, its note shows as text.
       await expect(
-        page.getByRole("textbox", { name: "Enter additional notes" }),
-      ).toHaveValue(note);
+        page.getByRole("button", { name: new RegExp(`Note: ${note}`) }),
+      ).toBeVisible();
     });
 
     await test.step("Save; the Allergies panel lists the allergy", async () => {
@@ -153,7 +135,7 @@ test.describe("Allergy in Encounter", () => {
       await expect(page).toHaveURL(updatesUrl(encounterId));
       const panel = clinicalPanel(page, "Allergies");
       const item = panelItem(panel, allergen);
-      await expect(item.getByText("Medication", { exact: true })).toBeVisible();
+      await expect(item.getByText("Food", { exact: true })).toBeVisible();
       await expect(
         item.getByText("Low criticality", { exact: true }),
       ).toBeVisible();
@@ -168,7 +150,7 @@ test.describe("Allergy in Encounter", () => {
       expect(allergies).toHaveLength(1);
       expect(allergies[0]).toMatchObject({
         encounter: encounterId,
-        category: "medication",
+        category: "food",
         criticality: "low",
         verification_status: "confirmed",
         clinical_status: "inactive",
@@ -177,26 +159,41 @@ test.describe("Allergy in Encounter", () => {
     });
   });
 
-  test("removes an unsaved allergy row and refuses an empty save", async ({
+  test("refuses a save without a category, removes unsaved rows and refuses an empty save", async ({
     page,
   }) => {
     const allergen = await nthValueSetDisplay(CLINICAL_VALUE_SETS.allergy, 0);
     const row = formRow(page, allergen);
     await openForm(page, "allergy", { facilityId, patientId, encounterId });
 
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST") writes.push(request.url());
+    });
+
+    await test.step("A row left without a category is flagged on save", async () => {
+      await pickAllergySubstance(page, allergen);
+      await expect(page.getByRole("listbox")).toBeVisible();
+      await closePopup(page);
+      await submitForm(page);
+      await expectToast(page, "Validation failed");
+      await expect(field(row, "Category")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
+      await expect(
+        page.getByText("Choose a category for this allergy"),
+      ).toBeVisible();
+      expect(writes).toEqual([]);
+    });
+
     await test.step("Remove Allergy drops a row that was never saved", async () => {
-      await pickCode(page, "allergy", allergen);
-      await expect(row).toBeVisible();
       await chooseRowAction(page, row, "Remove Allergy");
       await expect(row).toHaveCount(0);
-      await expect(codeSearch(page, "allergy")).toHaveText("Add Allergy");
+      await expect(codeSearch(page, "allergy")).toBeVisible();
     });
 
     await test.step("Saving with no allergy is refused before any request", async () => {
-      const writes: string[] = [];
-      page.on("request", (request) => {
-        if (request.method() === "POST") writes.push(request.url());
-      });
       await submitForm(page);
       await expectToast(page, "Validation failed");
       await expect(
@@ -244,24 +241,23 @@ test.describe("Allergy in Encounter", () => {
       ).toBeVisible();
     });
 
-    await test.step("The saved row is prefilled; its category is locked", async () => {
-      await expect(
-        row.getByRole("combobox", { name: "Select a category" }),
-      ).toBeDisabled();
-      await expect(rowSelect(row, CRITICALITY)).toHaveText("Low");
-      await expect(rowSelect(row, STATUS)).toHaveText("Confirmed");
-      await expect(
-        page.getByRole("textbox", { name: "Enter additional notes" }),
-      ).toHaveValue(oldNote);
+    await test.step("The saved row is prefilled; its category is locked text", async () => {
+      await expect(field(row, "Category")).toHaveCount(0);
+      await expect(row).toContainText("Medication");
+      await expect(field(row, "Criticality")).toHaveText("Low");
+      await expect(field(row, "Verification")).toHaveText("Confirmed");
+      // The note shows as text; clicking it opens the field.
+      await page
+        .getByRole("button", { name: new RegExp(`Note: ${oldNote}`) })
+        .click();
+      await expect(noteField(page, code.display)).toHaveValue(oldNote);
     });
 
-    await test.step("Change criticality, status, clinical status and note", async () => {
-      await chooseOption(page, rowSelect(row, CRITICALITY), "High");
-      await chooseOption(page, rowSelect(row, STATUS), "Presumed");
-      await chooseRowAction(page, row, "Mark Resolved");
-      await page
-        .getByRole("textbox", { name: "Enter additional notes" })
-        .fill(newNote);
+    await test.step("Change criticality, verification, status and note", async () => {
+      await noteField(page, code.display).fill(newNote);
+      await chooseOption(page, field(row, "Criticality"), "High");
+      await chooseOption(page, field(row, "Verification"), "Presumed");
+      await chooseOption(page, field(row, "Status"), "Resolved");
       await submitAndExpectSuccess(page);
       await expect(page).toHaveURL(updatesUrl(secondEncounterId));
     });
@@ -331,18 +327,14 @@ test.describe("Allergy in Encounter", () => {
       ).toBeVisible();
     });
 
-    await test.step("Remove Allergy marks the saved row Entered in Error", async () => {
+    await test.step("Mark the saved row Entered in Error", async () => {
       await openFromPanel();
-      await chooseRowAction(page, removedRow, "Remove Allergy");
+      await chooseRowAction(page, removedRow, "Mark as entered in error");
       // A saved allergy stays in the form, marked rather than dropped.
-      await expect(rowSelect(removedRow, STATUS)).toHaveText(
+      await expect(field(removedRow, "Verification")).toHaveText(
         "Entered in Error",
       );
-      await openRowMenu(page, removedRow);
-      await expect(
-        page.getByRole("menuitem", { name: "Already marked as error" }),
-      ).toBeDisabled();
-      await closePopup(page);
+      await expect(rowActions(removedRow)).toBeDisabled();
       await submitAndExpectSuccess(page);
       await expect(page).toHaveURL(updatesUrl(encounterId));
     });
@@ -368,19 +360,21 @@ test.describe("Allergy in Encounter", () => {
 
     await test.step("The reopened form keeps the row, locked", async () => {
       await openFromPanel();
-      await expect(rowSelect(removedRow, STATUS)).toHaveText(
+      await expect(field(removedRow, "Verification")).toHaveText(
         "Entered in Error",
       );
-      await expect(rowSelect(removedRow, CRITICALITY)).toBeDisabled();
-      await expect(rowSelect(removedRow, STATUS)).toBeDisabled();
+      await expect(field(removedRow, "Criticality")).toBeDisabled();
+      await expect(field(removedRow, "Verification")).toBeDisabled();
       await expect(rowActions(removedRow)).toBeDisabled();
-      await expect(rowSelect(keptRow, CRITICALITY)).toBeEnabled();
-      await expect(rowSelect(keptRow, STATUS)).toBeEnabled();
+      await expect(field(keptRow, "Criticality")).toBeEnabled();
+      await expect(field(keptRow, "Verification")).toBeEnabled();
     });
 
     await test.step("Marking the last allergy hides the panel", async () => {
-      await chooseRowAction(page, keptRow, "Remove Allergy");
-      await expect(rowSelect(keptRow, STATUS)).toHaveText("Entered in Error");
+      await chooseRowAction(page, keptRow, "Mark as entered in error");
+      await expect(field(keptRow, "Verification")).toHaveText(
+        "Entered in Error",
+      );
       await submitAndExpectSuccess(page);
       await expect(page).toHaveURL(updatesUrl(encounterId));
       await expect(
@@ -401,23 +395,33 @@ test.describe("Allergy in Encounter", () => {
     const code = await nthValueSetCoding(CLINICAL_VALUE_SETS.allergy, 0);
     await seedAllergy(patientId, encounterId, { code });
     await page.setViewportSize({ width: 375, height: 812 });
-    // The card header holds the allergen, the summary line and, once the
-    // card is open, the red remove button (it has no accessible name).
-    const header = page
-      .locator('[data-slot="collapsible-trigger"]')
-      .filter({ has: page.getByTitle(code.display, { exact: true }) });
+    const row = page
+      .getByRole("list", { name: "Allergies" })
+      .getByRole("button")
+      .filter({ hasText: code.display });
+    const card = page.getByRole("dialog");
 
     await test.step("Open the allergy's card", async () => {
       await openForm(page, "allergy", { facilityId, patientId, encounterId });
-      await expect(header).toContainText("Medication · Low · Confirmed");
-      await header.getByTitle(code.display, { exact: true }).click();
-      await expect(header).not.toContainText("Medication · Low");
+      await expect(row).toContainText("Medication");
+      await expect(row).toContainText("Low · Confirmed");
+      await row.click();
+      await expect(
+        card.getByRole("heading", { name: code.display }),
+      ).toBeVisible();
+      // A saved category is text, not a choice.
+      await expect(
+        card.getByRole("radiogroup", { name: "Category" }),
+      ).toHaveCount(0);
     });
 
-    await test.step("The minus button marks it Entered in Error; save", async () => {
-      await header.getByRole("button").first().click();
-      await header.getByTitle(code.display, { exact: true }).click();
-      await expect(header).toContainText("Medication · Low · Entered in Error");
+    await test.step("The actions menu marks it Entered in Error; close the card and save", async () => {
+      await card.getByRole("button", { name: "More Actions" }).click();
+      await page
+        .getByRole("menuitem", { name: "Mark as entered in error" })
+        .click();
+      await card.getByRole("button", { name: "Done", exact: true }).click();
+      await expect(row).toContainText("Entered in Error");
       await submitAndExpectSuccess(page);
     });
 
@@ -430,5 +434,35 @@ test.describe("Allergy in Encounter", () => {
         )
         .toEqual(["entered_in_error"]);
     });
+  });
+
+  test("adds an allergy from the small-screen card with a one-tap category", async ({
+    page,
+  }) => {
+    const allergen = await nthValueSetDisplay(CLINICAL_VALUE_SETS.allergy, 0);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openForm(page, "allergy", { facilityId, patientId, encounterId });
+
+    await page.getByRole("combobox", { name: "Add Allergy" }).click();
+    await pickAllergySubstance(page, allergen);
+    const card = page.getByRole("dialog");
+    await expect(card.getByRole("heading", { name: allergen })).toBeVisible();
+    const categories = card.getByRole("radiogroup", { name: "Category" });
+    await expect(categories.getByRole("radio", { checked: true })).toHaveCount(
+      0,
+    );
+    await categories.getByText("Environment", { exact: true }).click();
+    await card.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(
+      page.getByRole("list", { name: "Allergies" }).getByRole("listitem"),
+    ).toContainText("Environment");
+
+    await submitAndExpectSuccess(page);
+    await expect
+      .poll(async () =>
+        (await listAllergies(patientId)).map((item) => item.category),
+      )
+      .toEqual(["environment"]);
   });
 });

@@ -60,7 +60,7 @@ interface ConditionQuestionLayoutProps {
 }
 
 /** Focus in a field, or in an open dialog or popup: someone is busy there. */
-function isBusyElsewhere() {
+export function isBusyElsewhere() {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement)) return false;
   // A popup that is closing (such as the questionnaire picker that just
