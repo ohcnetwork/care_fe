@@ -266,50 +266,54 @@ function AllergyListRow({
         aria-haspopup="dialog"
         onClick={onOpen}
       >
+        {/* Number and status sit on the title's first line (leading-6). */}
         <span
           aria-hidden="true"
-          className="w-4 shrink-0 text-sm text-muted-foreground tabular-nums"
+          className="w-4 shrink-0 text-sm leading-6 text-muted-foreground tabular-nums"
         >
           {number}
         </span>
         <ItemContent className="min-w-0 gap-1">
           <ItemTitle
             className={cn(
-              "line-clamp-2 text-base font-semibold",
+              "line-clamp-2 text-base leading-6 font-semibold",
               enteredInError && "text-muted-foreground line-through",
             )}
           >
             {allergy.code.display}
           </ItemTitle>
           {!enteredInError && (
-            <ItemDescription className="flex flex-wrap items-center gap-x-1.5">
-              {!allergy.id && (
-                <Badge variant="primary" size="sm">
-                  {t("new")}
-                </Badge>
-              )}
-              {allergy.category ? (
-                <span className="font-medium text-foreground">
-                  <CategoryLabel category={allergy.category} />
-                </span>
-              ) : (
-                <span
-                  className={cn(
-                    categoryMissing
-                      ? "text-destructive"
-                      : "text-placeholder-foreground",
-                  )}
-                >
-                  {t("choose_category")}
-                </span>
-              )}
-              <span aria-hidden="true">·</span>
-              <span>
+            <>
+              {/* The type on a line of its own, so it reads at a glance. */}
+              <div className="flex min-h-6 min-w-0 items-center gap-2 text-sm">
+                {!allergy.id && (
+                  <Badge variant="primary" size="sm" className="shrink-0">
+                    {t("new")}
+                  </Badge>
+                )}
+                {allergy.category ? (
+                  <span className="min-w-0 font-medium">
+                    <CategoryLabel category={allergy.category} />
+                  </span>
+                ) : (
+                  <span
+                    className={cn(
+                      "truncate",
+                      categoryMissing
+                        ? "font-medium text-destructive"
+                        : "text-placeholder-foreground",
+                    )}
+                  >
+                    {t("choose_category")}
+                  </span>
+                )}
+              </div>
+              <ItemDescription>
                 {[t(allergy.criticality), t(allergy.verification_status)].join(
                   " · ",
                 )}
-              </span>
-            </ItemDescription>
+              </ItemDescription>
+            </>
           )}
           {details.length > 0 && (
             <ItemDescription className="text-xs">
@@ -324,7 +328,7 @@ function AllergyListRow({
         </ItemContent>
         <span
           className={cn(
-            "shrink-0 text-sm font-semibold",
+            "flex h-6 shrink-0 items-center text-sm font-semibold",
             enteredInError && "text-destructive",
           )}
         >
