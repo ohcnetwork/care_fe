@@ -277,7 +277,7 @@ function AllergyListRow({
           <div className="flex min-w-0 items-start gap-2">
             <ItemTitle
               className={cn(
-                "line-clamp-2 min-w-0 flex-1 text-base leading-6 font-semibold",
+                "min-w-0 flex-1 text-base leading-6 font-semibold wrap-break-word",
                 enteredInError && "text-muted-foreground line-through",
               )}
             >
@@ -297,32 +297,33 @@ function AllergyListRow({
             </span>
           </div>
           {!enteredInError && (
-            // One line under the status too: the type first, then the rest,
-            // which gives way (ellipsis) before the type does.
-            <div className="flex min-h-6 min-w-0 items-center gap-1.5 text-sm leading-5">
-              {!allergy.id && (
-                <Badge variant="primary" size="sm" className="shrink-0">
-                  {t("new")}
-                </Badge>
-              )}
-              {allergy.category ? (
-                <span className="flex shrink-0 items-center font-medium">
-                  <CategoryLabel category={allergy.category} />
-                </span>
-              ) : (
-                <span
-                  className={cn(
-                    "shrink-0",
-                    categoryMissing
-                      ? "font-medium text-destructive"
-                      : "text-placeholder-foreground",
-                  )}
-                >
-                  {t("choose_category")}
-                </span>
-              )}
-              <span className="min-w-0 truncate text-muted-foreground">
-                <span aria-hidden="true">· </span>
+            // One line under the status: the type, then criticality and
+            // verification. Each group stays whole; on a narrow screen the
+            // second group moves to its own line instead of being cut off.
+            <div className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-5">
+              <span className="flex items-center gap-1.5 whitespace-nowrap">
+                {!allergy.id && (
+                  <Badge variant="primary" size="sm" className="shrink-0">
+                    {t("new")}
+                  </Badge>
+                )}
+                {allergy.category ? (
+                  <span className="flex items-center font-medium">
+                    <CategoryLabel category={allergy.category} />
+                  </span>
+                ) : (
+                  <span
+                    className={cn(
+                      categoryMissing
+                        ? "font-medium text-destructive"
+                        : "text-placeholder-foreground",
+                    )}
+                  >
+                    {t("choose_category")}
+                  </span>
+                )}
+              </span>
+              <span className="whitespace-nowrap text-muted-foreground">
                 {[t(allergy.criticality), t(allergy.verification_status)].join(
                   " · ",
                 )}
