@@ -312,8 +312,8 @@ test.describe("mobile", () => {
   test("rows show the category as text and open as cards", async ({ page }) => {
     await page.goto(`${BASE}index.html`);
     await expect(list(page).getByRole("listitem")).toHaveText([
-      /Peanut\s*Food/,
-      /Latex\s*Environment/,
+      /Peanut\s*Active\s*Food/,
+      /Latex\s*Active\s*Environment/,
     ]);
     await list(page)
       .getByRole("button", { name: /Peanut/ })
@@ -349,7 +349,7 @@ test.describe("mobile", () => {
 
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(list(page).getByRole("listitem").last()).toHaveText(
-      /Penicillin\s*New\s*Biologic/,
+      /Penicillin\s*Active\s*New\s*Biologic/,
     );
     expect(await answerFor(page, "Penicillin")).toMatchObject({
       category: "biologic",
