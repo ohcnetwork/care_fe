@@ -11,6 +11,7 @@ import {
   Fragment,
   type ReactNode,
   type Ref,
+  memo,
   useEffect,
   useId,
   useImperativeHandle,
@@ -155,11 +156,12 @@ export function AllergyQuestionMobile({
               <div role="listitem" key={key}>
                 {index > 0 && <Separator className="w-auto" />}
                 <AllergyListRow
+                  rowKey={key}
                   number={index + 1}
                   allergy={allergy}
                   categoryMissing={categoryMissing(index)}
                   highlighted={highlightedKeys.has(key) || flashKey === key}
-                  onOpen={() => onOpenKeyChange(key)}
+                  onOpen={onOpenKeyChange}
                 />
               </div>
             );
@@ -231,18 +233,22 @@ export function AllergyQuestionMobile({
   );
 }
 
-function AllergyListRow({
+// Memoised with a stable onOpen, so editing one allergy in the card doesn't
+// re-render every row of the list behind it.
+const AllergyListRow = memo(function AllergyListRow({
+  rowKey,
   number,
   allergy,
   categoryMissing,
   highlighted,
   onOpen,
 }: {
+  rowKey: string;
   number: number;
   allergy: AllergyIntoleranceRequest;
   categoryMissing: boolean;
   highlighted: boolean;
-  onOpen: () => void;
+  onOpen: (key: string) => void;
 }) {
   const { t } = useTranslation();
   const flashClassName = useRowFlashClassName(highlighted);
@@ -277,7 +283,7 @@ function AllergyListRow({
         ref={rowRef}
         type="button"
         aria-haspopup="dialog"
-        onClick={onOpen}
+        onClick={() => onOpen(rowKey)}
       >
         {/* The number sits on the title's first line (leading-6). */}
         <span
@@ -357,7 +363,7 @@ function AllergyListRow({
       </button>
     </Item>
   );
-}
+});
 
 function AddAnotherButton({
   label,

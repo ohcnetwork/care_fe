@@ -1,5 +1,13 @@
 import { Lock } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { DatePickerSingle } from "@/components/ui/date-picker-single";
@@ -258,6 +266,53 @@ export function AllergyQuestionTable({
     });
   };
 
+  // Rows are memoised, so their callbacks stay the same across renders and
+  // read the latest state from here: typing in one row's note re-renders
+  // only that row.
+  const latest = useRef({ categoryOpenKey, onUpdate, onLeave, remove });
+  useLayoutEffect(() => {
+    latest.current = { categoryOpenKey, onUpdate, onLeave, remove };
+  });
+  const handleCategoryOpenChange = useCallback(
+    (key: string, open: boolean, escaped: boolean) => {
+      if (open) return;
+      const opened = latest.current.categoryOpenKey === key;
+      // Closing the list a new row opened: back to the search once chosen,
+      // the row staying active; otherwise left here.
+      setCategoryOpenKey(null);
+      // Esc on that list leaves the row even when the list never took
+      // focus (still in the search), where the table's own Esc handling
+      // doesn't see the key.
+      if (opened && escaped) {
+        setActiveKey(null);
+        latest.current.onLeave();
+      }
+    },
+    [],
+  );
+  const handleUpdate = useCallback(
+    (
+      index: number,
+      key: string,
+      updates: Partial<AllergyIntoleranceRequest>,
+    ) => {
+      const { onUpdate, onLeave, categoryOpenKey } = latest.current;
+      onUpdate(index, updates);
+      if (updates.category && categoryOpenKey === key) {
+        setCategoryOpenKey(null);
+        requestAnimationFrame(() => {
+          onLeave();
+          setActiveKey(key);
+        });
+      }
+    },
+    [],
+  );
+  const handleRemove = useCallback(
+    (index: number) => latest.current.remove(index),
+    [],
+  );
+
   return (
     <div
       ref={gridRef}
@@ -344,7 +399,7 @@ export function AllergyQuestionTable({
             <AllergyTableRow
               key={key}
               rowKey={key}
-              number={index + 1}
+              index={index}
               allergy={allergy}
               disabled={rowDisabled(index)}
               categoryMissing={
@@ -352,33 +407,11 @@ export function AllergyQuestionTable({
               }
               active={activeKey === key}
               flashing={flashKey === key}
-              onActivate={() => setActiveKey(key)}
+              onActivate={setActiveKey}
               categoryOpen={categoryOpenKey === key}
-              onCategoryOpenChange={(open, escaped) => {
-                if (open) return;
-                const opened = categoryOpenKey === key;
-                // Closing the list a new row opened: back to the search
-                // once chosen, the row staying active; otherwise left here.
-                setCategoryOpenKey(null);
-                // Esc on that list leaves the row even when the list never
-                // took focus (still in the search), where the table's own
-                // Esc handling doesn't see the key.
-                if (opened && escaped) {
-                  setActiveKey(null);
-                  onLeave();
-                }
-              }}
-              onUpdate={(updates) => {
-                onUpdate(index, updates);
-                if (updates.category && categoryOpenKey === key) {
-                  setCategoryOpenKey(null);
-                  requestAnimationFrame(() => {
-                    onLeave();
-                    setActiveKey(key);
-                  });
-                }
-              }}
-              onRemove={() => remove(index)}
+              onCategoryOpenChange={handleCategoryOpenChange}
+              onUpdate={handleUpdate}
+              onRemove={handleRemove}
             />
           );
         })}
@@ -406,9 +439,9 @@ const cellClassName =
 const threeUpCell = "@max-4xl:col-span-2 @max-lg:col-span-3";
 const twoUpCell = "@max-4xl:col-span-3";
 
-function AllergyTableRow({
+const AllergyTableRow = memo(function AllergyTableRow({
   rowKey,
-  number,
+  index,
   allergy,
   disabled,
   categoryMissing,
@@ -421,19 +454,26 @@ function AllergyTableRow({
   onRemove,
 }: {
   rowKey: string;
-  number: number;
+  index: number;
   allergy: AllergyIntoleranceRequest;
   disabled: boolean;
   categoryMissing: boolean;
   active: boolean;
   flashing: boolean;
-  onActivate: () => void;
+  onActivate: (key: string) => void;
   categoryOpen: boolean;
-  onCategoryOpenChange: (open: boolean, escaped: boolean) => void;
-  onUpdate: (updates: Partial<AllergyIntoleranceRequest>) => void;
-  onRemove: () => void;
+  onCategoryOpenChange: (key: string, open: boolean, escaped: boolean) => void;
+  onUpdate: (
+    index: number,
+    key: string,
+    updates: Partial<AllergyIntoleranceRequest>,
+  ) => void;
+  onRemove: (index: number) => void;
 }) {
   const { t } = useTranslation();
+  const number = index + 1;
+  const update = (updates: Partial<AllergyIntoleranceRequest>) =>
+    onUpdate(index, rowKey, updates);
   const id = useId();
   const saved = !!allergy.id;
   const enteredInError = allergy.verification_status === "entered_in_error";
@@ -514,13 +554,13 @@ function AllergyTableRow({
               <CategorySelect
                 labelId={`${id}-category`}
                 value={allergy.category}
-                onChange={(category) => onUpdate({ category })}
+                onChange={(category) => update({ category })}
                 disabled={disabled}
                 invalid={categoryMissing && !allergy.category}
                 open={categoryOpen || categoryListOpen}
                 onOpenChange={(open, escaped) => {
                   setCategoryListOpen(open);
-                  if (!open) onCategoryOpenChange(false, escaped);
+                  if (!open) onCategoryOpenChange(rowKey, false, escaped);
                 }}
               />
               {categoryMissing && !allergy.category && (
@@ -540,7 +580,7 @@ function AllergyTableRow({
           <StatusSelect
             labelId={`${id}-status`}
             value={allergy.clinical_status}
-            onChange={(clinical_status) => onUpdate({ clinical_status })}
+            onChange={(clinical_status) => update({ clinical_status })}
             disabled={disabled}
           />
         </TableCell>
@@ -556,7 +596,7 @@ function AllergyTableRow({
           <CriticalitySelect
             labelId={`${id}-criticality`}
             value={allergy.criticality}
-            onChange={(criticality) => onUpdate({ criticality })}
+            onChange={(criticality) => update({ criticality })}
             disabled={disabled}
           />
         </TableCell>
@@ -573,9 +613,7 @@ function AllergyTableRow({
             labelId={`${id}-verification`}
             saved={saved}
             value={allergy.verification_status}
-            onChange={(verification_status) =>
-              onUpdate({ verification_status })
-            }
+            onChange={(verification_status) => update({ verification_status })}
             disabled={disabled}
           />
         </TableCell>
@@ -592,7 +630,7 @@ function AllergyTableRow({
             aria-labelledby={`${id}-occurrence`}
             value={parseLocalDate(allergy.last_occurrence)}
             onChange={(date) =>
-              onUpdate({
+              update({
                 last_occurrence: date ? dateQueryString(date) : undefined,
               })
             }
@@ -614,9 +652,9 @@ function AllergyTableRow({
             label={t("actions")}
             removeLabel={t("remove_allergy")}
             onMarkInError={() =>
-              onUpdate({ verification_status: "entered_in_error" })
+              update({ verification_status: "entered_in_error" })
             }
-            onRemove={onRemove}
+            onRemove={() => onRemove(index)}
           />
         </TableCell>
       </TableRow>
@@ -633,12 +671,12 @@ function AllergyTableRow({
               note={allergy.note}
               active={active}
               disabled={disabled}
-              onActivate={onActivate}
-              onChange={(note) => onUpdate({ note })}
+              onActivate={() => onActivate(rowKey)}
+              onChange={(note) => update({ note })}
             />
           </TableCell>
         </TableRow>
       )}
     </TableBody>
   );
-}
+});
