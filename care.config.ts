@@ -7,6 +7,7 @@ import {
 } from "@/types/emr/encounter/encounter";
 
 import { parseCareApp } from "@/Utils/careApps";
+import { backendsFor } from "@/Utils/careUrlMap";
 import { NonEmptyArray } from "@/Utils/types";
 import Decimal from "decimal.js";
 import { CountryCode } from "libphonenumber-js";
@@ -58,16 +59,6 @@ const logo = (value?: string, fallback?: ILogo) => {
 const apiUrlMap: Record<string, string> =
   parseJson(env.REACT_CARE_URL_MAP) ?? {};
 
-// window.location.origin has no trailing slash, default port or capital letters,
-// but a REACT_CARE_URL_MAP key may be written with them.
-const toOrigin = (url: string) => {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return undefined;
-  }
-};
-
 /**
  * Resolve API URL based on current origin.
  * Priority: mapped URL for current origin > REACT_CARE_API_URL fallback
@@ -75,9 +66,10 @@ const toOrigin = (url: string) => {
 const resolveApiUrl = (): string => {
   if (typeof window !== "undefined") {
     const { origin } = window.location;
+    // Without an exact key, keys that disagree about the backend pick none.
+    const backends = [...backendsFor(apiUrlMap, origin)];
     const mappedUrl =
-      apiUrlMap[origin] ||
-      Object.entries(apiUrlMap).find(([key]) => toOrigin(key) === origin)?.[1];
+      apiUrlMap[origin] || (backends.length === 1 ? backends[0] : undefined);
     if (mappedUrl) return mappedUrl;
   }
   return env.REACT_CARE_API_URL ?? "";
