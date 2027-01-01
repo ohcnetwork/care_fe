@@ -1,6 +1,8 @@
 import { faker } from "@faker-js/faker";
 import { expect, type Locator, type Page } from "tests/test";
 
+import type { Classification } from "@/types/emr/activityDefinition/activityDefinition";
+
 import { apiRequest } from "tests/helper/api";
 import {
   createResourceCategory,
@@ -344,8 +346,8 @@ export interface SeededActivityDefinition extends SeededDefinition {
 }
 
 /**
- * Creates an activity definition (Active, Laboratory, the fixture Lipid Panel
- * code) in the category `category` (a full category slug). Requirements are
+ * Creates an activity definition with the fixture Lipid Panel code in the
+ * supplied category. Defaults to Active and Laboratory. Requirements are
  * full slugs; locations are location ids.
  */
 export function createActivityDefinitionViaApi(
@@ -354,6 +356,7 @@ export function createActivityDefinitionViaApi(
     title: string;
     category: string;
     status?: DefinitionStatus;
+    classification?: keyof typeof Classification;
     slugValue?: string;
     chargeItemDefinitions?: string[];
     specimenRequirements?: string[];
@@ -372,7 +375,7 @@ export function createActivityDefinitionViaApi(
       status: opts.status ?? "active",
       description: `Seeded ${opts.title}`,
       usage: "Seeded by the Playwright suite",
-      classification: "laboratory",
+      classification: opts.classification ?? "laboratory",
       kind: "service_request",
       code: FIXTURE_ACTIVITY_CODE,
       body_site: opts.bodySite ?? null,
