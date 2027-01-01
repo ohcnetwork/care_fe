@@ -422,24 +422,26 @@ function AddAllergySearch({
   );
 }
 
-/**
- * Whether every option's label fits on the line beside its radio. Each label
- * is measured on one line (set and reset before the browser paints); the
- * group stacks as soon as one label doesn't fit, so the cards in a group
- * always share one layout.
- */
 // gap-2 between the radio and its label on one line; a constant, so the
 // check gives the same answer in either layout.
 const INLINE_CHOICE_GAP = 8;
 
-function useChoicesFitInline(optionsKey: string) {
-  const groupRef = useRef<HTMLDivElement>(null);
+/**
+ * Whether every choice label in the card fits on the line beside its radio.
+ * Each label is measured on one line (set and reset before the browser
+ * paints); as soon as one label doesn't fit, every radio group in the card
+ * stacks, so all its choice cards share one layout.
+ */
+function useChoicesFitInline(choicesKey: string) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const [inline, setInline] = useState(false);
   useLayoutEffect(() => {
-    const group = groupRef.current;
-    if (!group) return;
+    const container = containerRef.current;
+    if (!container) return;
     const check = () => {
-      const fields = group.querySelectorAll<HTMLElement>("[data-slot=field]");
+      const fields = container.querySelectorAll<HTMLElement>(
+        "[data-choice-field]",
+      );
       const fits = Array.from(fields).every((field) => {
         const text = field.querySelector<HTMLElement>("[data-choice-label]");
         const radio = field.querySelector<HTMLElement>(
@@ -466,18 +468,18 @@ function useChoicesFitInline(optionsKey: string) {
     check();
     // Card widths follow the screen, label widths the loaded font.
     const observer = new ResizeObserver(check);
-    observer.observe(group);
+    observer.observe(container);
     document.fonts.addEventListener("loadingdone", check);
     return () => {
       observer.disconnect();
       document.fonts.removeEventListener("loadingdone", check);
     };
-  }, [optionsKey]);
-  return { groupRef, inline };
+  }, [choicesKey]);
+  return { containerRef, inline };
 }
 
 /** One-tap choices laid out as radio cards: the radio beside its label
- *  when every label fits, otherwise above it. */
+ *  when every label in the card fits (`inline`), otherwise above it. */
 function ChoiceCards<T extends string>({
   ref,
   label,
@@ -489,6 +491,7 @@ function ChoiceCards<T extends string>({
   render,
   invalid,
   error,
+  inline,
 }: {
   ref?: Ref<HTMLDivElement>;
   label: string;
@@ -500,16 +503,15 @@ function ChoiceCards<T extends string>({
   render: (value: T) => ReactNode;
   invalid?: boolean;
   error?: string;
+  inline: boolean;
 }) {
   const id = useId();
-  const { groupRef, inline } = useChoicesFitInline(options.join());
   return (
     <div ref={ref} className="flex flex-col gap-2 border-t px-1 pt-3 pb-4">
       <span id={`${id}-label`} className="text-sm text-muted-foreground">
         {label}
       </span>
       <RadioGroup
-        ref={groupRef}
         data-layout={inline ? "inline" : "stacked"}
         aria-labelledby={`${id}-label`}
         aria-invalid={invalid || undefined}
@@ -531,6 +533,7 @@ function ChoiceCards<T extends string>({
             )}
           >
             <Field
+              data-choice-field
               orientation="horizontal"
               data-disabled={disabled}
               className={cn(
@@ -588,10 +591,16 @@ function AllergyCard({
   /** Receives the card's leave guard, so a swipe or Esc close is held too. */
   leaveRef: Ref<(leave: () => void) => () => void>;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const id = useId();
   const saved = !!allergy.id;
   const enteredInError = allergy.verification_status === "entered_in_error";
+  const categoryLocked = saved && !!allergy.category;
+  // Labels change with the fields shown (a locked category, "entered in
+  // error" on a saved record) and the language.
+  const { containerRef: choicesRef, inline } = useChoicesFitInline(
+    `${categoryLocked}|${saved}|${i18n.language}`,
+  );
   const categoryRef = useRef<HTMLDivElement>(null);
   const [warned, setWarned] = useState(false);
   const [occurrenceOpen, setOccurrenceOpen] = useState(false);
@@ -663,7 +672,10 @@ function AllergyCard({
         />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-6">
+      <div
+        ref={choicesRef}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-6"
+      >
         <div className="mb-3 flex flex-col items-start gap-1">
           <DrawerTitle
             className={cn(
@@ -704,6 +716,7 @@ function AllergyCard({
             value={allergy.category}
             onChange={(category) => onUpdate({ category })}
             disabled={disabled}
+            inline={inline}
             render={(category) => <CategoryLabel category={category} />}
             invalid={showCategoryError}
             error={
@@ -719,6 +732,7 @@ function AllergyCard({
           value={allergy.clinical_status}
           onChange={(clinical_status) => onUpdate({ clinical_status })}
           disabled={disabled}
+          inline={inline}
           render={(status) => t(status)}
         />
 
@@ -729,6 +743,7 @@ function AllergyCard({
           value={allergy.criticality as (typeof ALLERGY_CRITICALITY)[number]}
           onChange={(criticality) => onUpdate({ criticality })}
           disabled={disabled}
+          inline={inline}
           render={(criticality) => t(criticality)}
         />
 
@@ -745,6 +760,7 @@ function AllergyCard({
           value={allergy.verification_status}
           onChange={(verification_status) => onUpdate({ verification_status })}
           disabled={disabled}
+          inline={inline}
           render={(status) => t(status)}
         />
 

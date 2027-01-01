@@ -330,39 +330,47 @@ test.describe("mobile", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
-  test("choices sit beside their radio only when every label in the group fits", async ({
+  test("all choices sit beside their radio only when every label in the card fits", async ({
     page,
   }) => {
+    const groups = ["Status", "Criticality", "Verification"];
+    const layouts = async () => {
+      const drawer = page.getByRole("dialog");
+      return Promise.all(
+        groups.map((name) =>
+          drawer.getByRole("radiogroup", { name }).getAttribute("data-layout"),
+        ),
+      );
+    };
+    const radioAndText = async (group: string, option: string) => {
+      const card = page
+        .getByRole("dialog")
+        .getByRole("radiogroup", { name: group })
+        .locator("label")
+        .filter({ hasText: option });
+      return {
+        radio: (await card.getByRole("radio").boundingBox())!,
+        text: (await card.getByText(option, { exact: true }).boundingBox())!,
+      };
+    };
+
     await page.goto(`${BASE}index.html`);
     await list(page)
       .getByRole("button", { name: /Peanut/ })
       .click();
-    const drawer = page.getByRole("dialog");
-    const radioTop = async (group: string, option: string) => {
-      const card = drawer
-        .getByRole("radiogroup", { name: group })
-        .locator("label")
-        .filter({ hasText: option });
-      const radio = await card.getByRole("radio").boundingBox();
-      const text = await card.getByText(option, { exact: true }).boundingBox();
-      return { radio, text };
-    };
-    // "Unconfirmed" fits beside its radio, so all verification cards do.
-    await expect(
-      drawer.getByRole("radiogroup", { name: "Verification" }),
-    ).toHaveAttribute("data-layout", "inline");
-    const inline = await radioTop("Verification", "Refuted");
-    expect(inline.text!.x).toBeGreaterThan(
-      inline.radio!.x + inline.radio!.width,
+    // "Unable to Assess" doesn't fit beside its radio at 375px, so every
+    // group in the card stacks, even those whose labels would fit.
+    await expect.poll(layouts).toEqual(["stacked", "stacked", "stacked"]);
+    const stacked = await radioAndText("Verification", "Refuted");
+    expect(stacked.text.y).toBeGreaterThan(
+      stacked.radio.y + stacked.radio.height,
     );
-    // "Unable to Assess" doesn't, so every criticality card stacks.
-    await expect(
-      drawer.getByRole("radiogroup", { name: "Criticality" }),
-    ).toHaveAttribute("data-layout", "stacked");
-    const stacked = await radioTop("Criticality", "Low");
-    expect(stacked.text!.y).toBeGreaterThan(
-      stacked.radio!.y + stacked.radio!.height,
-    );
+
+    // Wider, every label fits, so every group puts its radio beside it.
+    await page.setViewportSize({ width: 700, height: 800 });
+    await expect.poll(layouts).toEqual(["inline", "inline", "inline"]);
+    const inline = await radioAndText("Criticality", "Unable to Assess");
+    expect(inline.text.x).toBeGreaterThan(inline.radio.x + inline.radio.width);
   });
 
   test("adding opens the new card; a category is one tap", async ({ page }) => {
