@@ -393,6 +393,10 @@ function StackedLabel({ id, children }: { id?: string; children: string }) {
 
 const cellClassName =
   "border-r align-top @max-4xl:block @max-4xl:border-r-0 @max-4xl:p-0";
+// Stacked as a card: category, status and criticality three to a line,
+// verification and occurrence two; a narrow card puts two on every line.
+const threeUpCell = "@max-4xl:col-span-2 @max-lg:col-span-3";
+const twoUpCell = "@max-4xl:col-span-3";
 
 function AllergyTableRow({
   rowKey,
@@ -445,7 +449,7 @@ function AllergyTableRow({
         disabled && "pointer-events-none opacity-40",
       )}
     >
-      <TableRow className="@max-4xl:grid @max-4xl:grid-cols-2 @max-4xl:gap-3 @max-4xl:border-0 @max-4xl:p-3">
+      <TableRow className="@max-4xl:grid @max-4xl:grid-cols-6 @max-4xl:gap-3 @max-4xl:border-0 @max-4xl:p-3">
         <TableCell
           data-row-head
           tabIndex={-1}
@@ -479,7 +483,10 @@ function AllergyTableRow({
           </p>
         </TableCell>
 
-        <TableCell data-col="category" className={cellClassName}>
+        <TableCell
+          data-col="category"
+          className={cn(cellClassName, threeUpCell)}
+        >
           <StackedLabel>{t("category")}</StackedLabel>
           {saved && allergy.category ? (
             // A saved category can't change: text, not a field.
@@ -517,7 +524,7 @@ function AllergyTableRow({
           )}
         </TableCell>
 
-        <TableCell data-col="status" className={cellClassName}>
+        <TableCell data-col="status" className={cn(cellClassName, threeUpCell)}>
           <StackedLabel>{t("status")}</StackedLabel>
           <span id={`${id}-status`} className="sr-only">
             {t("status")}
@@ -530,7 +537,10 @@ function AllergyTableRow({
           />
         </TableCell>
 
-        <TableCell data-col="criticality" className={cellClassName}>
+        <TableCell
+          data-col="criticality"
+          className={cn(cellClassName, threeUpCell)}
+        >
           <StackedLabel>{t("criticality")}</StackedLabel>
           <span id={`${id}-criticality`} className="sr-only">
             {t("criticality")}
@@ -543,7 +553,10 @@ function AllergyTableRow({
           />
         </TableCell>
 
-        <TableCell data-col="verification" className={cellClassName}>
+        <TableCell
+          data-col="verification"
+          className={cn(cellClassName, twoUpCell)}
+        >
           <StackedLabel>{t("verification")}</StackedLabel>
           <span id={`${id}-verification`} className="sr-only">
             {t("verification")}
@@ -559,7 +572,10 @@ function AllergyTableRow({
           />
         </TableCell>
 
-        <TableCell data-col="occurrence" className={cellClassName}>
+        <TableCell
+          data-col="occurrence"
+          className={cn(cellClassName, twoUpCell)}
+        >
           <StackedLabel>{t("occurrence")}</StackedLabel>
           <span id={`${id}-occurrence`} className="sr-only">
             {t("occurrence")}
