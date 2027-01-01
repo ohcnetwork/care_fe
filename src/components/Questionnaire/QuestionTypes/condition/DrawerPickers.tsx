@@ -1,10 +1,15 @@
 import { isSameYear, subDays, subMonths, subWeeks, subYears } from "date-fns";
 import type { TFunction } from "i18next";
-import { CalendarDays, Check, ChevronRight, X } from "lucide-react";
+import { CalendarDays, Check, ChevronRight } from "lucide-react";
 import { type ComponentProps, type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { relativeDistance } from "@/components/ui/date-input-parser";
+import {
+  DatePickerFooter,
+  useDateLabel,
+} from "@/components/ui/date-picker-parts";
 import {
   DrawerDescription,
   DrawerHeader,
@@ -283,12 +288,13 @@ export function DatePresetPicker({
   /** Names a chosen date that isn't a quick pick, listed so it shows as chosen. */
   currentLabel: string;
   onPick: (date: string) => void;
-  /** Offers "Clear date" while a date is set, for an optional date. */
+  /** For an optional date: a footer with the date chosen and Clear. */
   onClear?: () => void;
   /** Leaves the drawer without a new date. */
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const formatDate = useDateLabel();
   const [view, setView] = useState<"picks" | "calendar">("picks");
   const today = new Date();
 
@@ -316,6 +322,12 @@ export function DatePresetPicker({
     }),
   );
   const current = parseLocalDate(value);
+  const relative = (date: Date) => {
+    const { value: amount, unit } = relativeDistance(date, today);
+    return new Intl.RelativeTimeFormat(i18n.language, {
+      numeric: unit === "day" ? "auto" : "always",
+    }).format(amount, unit);
+  };
   const options =
     value && current && !presets.some((preset) => preset.value === value)
       ? [
@@ -334,7 +346,8 @@ export function DatePresetPicker({
       <div
         className={cn(
           drawerList,
-          "min-h-0 overflow-y-auto pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+          "min-h-0 overflow-y-auto",
+          onClear ? "pb-2" : "pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
         )}
       >
         <OptionList value={value} options={options} onPick={onPick} />
@@ -352,18 +365,32 @@ export function DatePresetPicker({
             className="ms-auto size-5 text-muted-foreground"
           />
         </Button>
-        {onClear && value && (
+      </div>
+      {/* As the desktop picker's footer: what's chosen, and Clear. */}
+      {onClear && (
+        <DatePickerFooter
+          className="pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+          summary={
+            <span className="text-sm text-muted-foreground">
+              {current
+                ? t("date_picker_selected", {
+                    date: formatDate(current),
+                    relative: relative(current),
+                  })
+                : t("date_picker_future_blocked")}
+            </span>
+          }
+        >
           <Button
             type="button"
             variant="ghost"
-            className="h-12 w-full justify-start gap-3 px-2 text-base font-semibold text-destructive hover:text-destructive"
+            disabled={!value}
             onClick={onClear}
           >
-            <X aria-hidden="true" className="size-5" />
-            {t("clear_date")}
+            {t("clear")}
           </Button>
-        )}
-      </div>
+        </DatePickerFooter>
+      )}
     </>
   );
 }

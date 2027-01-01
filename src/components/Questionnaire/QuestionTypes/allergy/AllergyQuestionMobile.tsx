@@ -760,10 +760,7 @@ function AllergyCard({
                 onUpdate({ last_occurrence });
                 setOccurrenceOpen(false);
               }}
-              onClear={() => {
-                onUpdate({ last_occurrence: undefined });
-                setOccurrenceOpen(false);
-              }}
+              onClear={() => onUpdate({ last_occurrence: undefined })}
               onClose={() => setOccurrenceOpen(false)}
             />
           )}

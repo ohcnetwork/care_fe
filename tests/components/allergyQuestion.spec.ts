@@ -414,11 +414,17 @@ test.describe("mobile", () => {
       card.getByRole("button", { name: /^Occurrence/ }),
     ).toContainText(/Dec 15|15 Dec/);
 
+    // Clear, in a footer with the date chosen, as on desktop; the drawer
+    // stays open for another pick.
     await card.getByRole("button", { name: /^Occurrence/ }).click();
-    await page
-      .getByRole("dialog", { name: "Occurrence" })
-      .getByRole("button", { name: "Clear date" })
-      .click();
+    await expect(picker).toContainText(/Selected .*yesterday/i);
+    await picker.getByRole("button", { name: "Clear", exact: true }).click();
+    await expect(picker).toContainText("Future dates are blocked");
+    await expect(
+      picker.getByRole("button", { name: "Clear", exact: true }),
+    ).toBeDisabled();
+    await picker.getByRole("button", { name: "Close" }).click();
+    await expect(picker).toHaveCount(0);
     await expect(
       card.getByRole("button", { name: /^Occurrence/ }),
     ).toContainText("Select date");
