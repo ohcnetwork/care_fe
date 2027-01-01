@@ -15,6 +15,7 @@ import {
   useEffect,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -421,8 +422,62 @@ function AddAllergySearch({
   );
 }
 
-/** One-tap choices laid out as radio cards, as the diagnosis card's
- *  severity. */
+/**
+ * Whether every option's label fits on the line beside its radio. Each label
+ * is measured on one line (set and reset before the browser paints); the
+ * group stacks as soon as one label doesn't fit, so the cards in a group
+ * always share one layout.
+ */
+// gap-2 between the radio and its label on one line; a constant, so the
+// check gives the same answer in either layout.
+const INLINE_CHOICE_GAP = 8;
+
+function useChoicesFitInline(optionsKey: string) {
+  const groupRef = useRef<HTMLDivElement>(null);
+  const [inline, setInline] = useState(false);
+  useLayoutEffect(() => {
+    const group = groupRef.current;
+    if (!group) return;
+    const check = () => {
+      const fields = group.querySelectorAll<HTMLElement>("[data-slot=field]");
+      const fits = Array.from(fields).every((field) => {
+        const text = field.querySelector<HTMLElement>("[data-choice-label]");
+        const radio = field.querySelector<HTMLElement>(
+          "[data-slot=radio-group-item]",
+        );
+        if (!text || !radio) return true;
+        const style = getComputedStyle(field);
+        const room =
+          field.clientWidth -
+          parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight) -
+          radio.offsetWidth -
+          INLINE_CHOICE_GAP;
+        const { whiteSpace, width } = text.style;
+        text.style.whiteSpace = "nowrap";
+        text.style.width = "max-content";
+        const needed = text.getBoundingClientRect().width;
+        text.style.whiteSpace = whiteSpace;
+        text.style.width = width;
+        return needed <= room;
+      });
+      setInline(fits);
+    };
+    check();
+    // Card widths follow the screen, label widths the loaded font.
+    const observer = new ResizeObserver(check);
+    observer.observe(group);
+    document.fonts.addEventListener("loadingdone", check);
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", check);
+    };
+  }, [optionsKey]);
+  return { groupRef, inline };
+}
+
+/** One-tap choices laid out as radio cards: the radio beside its label
+ *  when every label fits, otherwise above it. */
 function ChoiceCards<T extends string>({
   ref,
   label,
@@ -447,12 +502,15 @@ function ChoiceCards<T extends string>({
   error?: string;
 }) {
   const id = useId();
+  const { groupRef, inline } = useChoicesFitInline(options.join());
   return (
     <div ref={ref} className="flex flex-col gap-2 border-t px-1 pt-3 pb-4">
       <span id={`${id}-label`} className="text-sm text-muted-foreground">
         {label}
       </span>
       <RadioGroup
+        ref={groupRef}
+        data-layout={inline ? "inline" : "stacked"}
         aria-labelledby={`${id}-label`}
         aria-invalid={invalid || undefined}
         aria-describedby={error ? `${id}-error` : undefined}
@@ -465,8 +523,8 @@ function ChoiceCards<T extends string>({
           <FieldLabel
             key={option}
             htmlFor={`${id}-${option}`}
-            // Top-aligned so a label that wraps ("Unable to Assess") keeps
-            // its radio in line with the other cards in the row.
+            // Stacked cards are top-aligned so a label that wraps ("Unable
+            // to Assess") keeps its radio in line with the other cards.
             className={cn(
               "w-full justify-start!",
               invalid && "border-destructive",
@@ -475,10 +533,16 @@ function ChoiceCards<T extends string>({
             <Field
               orientation="horizontal"
               data-disabled={disabled}
-              className="flex-col items-start! gap-1.5"
+              className={cn(
+                inline
+                  ? "items-center! gap-2"
+                  : "flex-col items-start! gap-1.5",
+              )}
             >
               <RadioGroupItem value={option} id={`${id}-${option}`} />
-              <span className="text-base font-medium">{render(option)}</span>
+              <span data-choice-label className="min-w-0 text-base font-medium">
+                {render(option)}
+              </span>
             </Field>
           </FieldLabel>
         ))}

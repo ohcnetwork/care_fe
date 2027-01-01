@@ -330,6 +330,41 @@ test.describe("mobile", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
+  test("choices sit beside their radio only when every label in the group fits", async ({
+    page,
+  }) => {
+    await page.goto(`${BASE}index.html`);
+    await list(page)
+      .getByRole("button", { name: /Peanut/ })
+      .click();
+    const drawer = page.getByRole("dialog");
+    const radioTop = async (group: string, option: string) => {
+      const card = drawer
+        .getByRole("radiogroup", { name: group })
+        .locator("label")
+        .filter({ hasText: option });
+      const radio = await card.getByRole("radio").boundingBox();
+      const text = await card.getByText(option, { exact: true }).boundingBox();
+      return { radio, text };
+    };
+    // "Unconfirmed" fits beside its radio, so all verification cards do.
+    await expect(
+      drawer.getByRole("radiogroup", { name: "Verification" }),
+    ).toHaveAttribute("data-layout", "inline");
+    const inline = await radioTop("Verification", "Refuted");
+    expect(inline.text!.x).toBeGreaterThan(
+      inline.radio!.x + inline.radio!.width,
+    );
+    // "Unable to Assess" doesn't, so every criticality card stacks.
+    await expect(
+      drawer.getByRole("radiogroup", { name: "Criticality" }),
+    ).toHaveAttribute("data-layout", "stacked");
+    const stacked = await radioTop("Criticality", "Low");
+    expect(stacked.text!.y).toBeGreaterThan(
+      stacked.radio!.y + stacked.radio!.height,
+    );
+  });
+
   test("adding opens the new card; a category is one tap", async ({ page }) => {
     await page.goto(`${BASE}index.html`);
     await page.getByRole("combobox", { name: "Add another Allergy" }).click();
