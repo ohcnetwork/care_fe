@@ -16,9 +16,13 @@ const IconIndex: React.FC = () => {
     iconName.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast.success(t("copied_to_clipboard"));
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(t("copied_to_clipboard"));
+    } catch {
+      toast.error(t("something_went_wrong"));
+    }
   };
 
   return (
