@@ -390,7 +390,12 @@ function ChoiceCards<T extends string>({
           <FieldLabel
             key={option}
             htmlFor={`${id}-${option}`}
-            className={cn("w-full", invalid && "border-destructive")}
+            // Top-aligned so a label that wraps ("Unable to Assess") keeps
+            // its radio in line with the other cards in the row.
+            className={cn(
+              "w-full justify-start!",
+              invalid && "border-destructive",
+            )}
           >
             <Field
               orientation="horizontal"
@@ -553,7 +558,7 @@ function AllergyCard({
           value={allergy.clinical_status}
           onChange={(clinical_status) => onUpdate({ clinical_status })}
           disabled={disabled}
-          render={(status) => <StatusLabel status={status} />}
+          render={(status) => t(status)}
         />
 
         <ChoiceCards
