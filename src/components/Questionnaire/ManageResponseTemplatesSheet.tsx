@@ -30,6 +30,7 @@ import {
   formatFrequency,
 } from "@/components/Medicine/utils";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,7 +38,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { EmptyState } from "@/components/ui/empty-state";
 import {
   Form,
   FormControl,

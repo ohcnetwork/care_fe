@@ -1018,7 +1018,8 @@ a named export; the few default exports are marked below.
 
 | What                  | Import                                                                                                                                                                                                                                                                                                                                                                           |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Primitives            | `{ Button }`, `{ Badge }`, `{ Skeleton }`, `{ Spinner }`, `{ EmptyState }`… from `@/components/ui/<file>`                                                                                                                                                                                                                                                                        |
+| Primitives            | `{ Button }`, `{ Badge }`, `{ Skeleton }`, `{ Spinner }`… from `@/components/ui/<file>`                                                                                                                                                                                                                                                                                          |
+| Common components     | `{ EmptyState }` from `@/components/Common/EmptyState`                                                                                                                                                                                                                                                                                                                           |
 | Table                 | `{ Table, TableHeader, TableBody, TableRow, TableHead, TableCell }` from `@/components/ui/table` (`@/components/Common/Table` re-exports the same)                                                                                                                                                                                                                               |
 | List rows             | `{ Item, ItemContent, ItemTitle, ItemDescription, ItemActions }` from `@/components/ui/item`                                                                                                                                                                                                                                                                                     |
 | Menus                 | `{ DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem }` from `@/components/ui/dropdown-menu`                                                                                                                                                                                            |
@@ -1293,7 +1294,7 @@ aria-busy:delay-300`. The delay is only on the way out, so a fast load
   included. The repo's list pages use it throughout for their search
   field; keep to that.
 
-**Empty states** → `@src/components/ui/empty-state.tsx`.
+**Empty states** → `@src/components/Common/EmptyState.tsx`.
 `<EmptyState icon title description action />`. The icon is a lucide icon
 at `size-6 text-primary`. The title names what's missing; the description
 gives one line of context. The action is at most one button. When filters
@@ -1368,7 +1369,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyState } from "@/components/Common/EmptyState";
 import {
   InputGroup,
   InputGroupAddon,

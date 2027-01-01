@@ -15,8 +15,8 @@ import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { SidebarUserAvatar } from "@/components/ui/sidebar/sidebar-user-avatar";

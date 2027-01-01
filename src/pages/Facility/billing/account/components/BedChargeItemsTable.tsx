@@ -25,8 +25,8 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
-import { EmptyState } from "@/components/ui/empty-state";
 
 import useFilters from "@/hooks/useFilters";
 import { chargeItemListSearch } from "@/lib/router/search/billing";

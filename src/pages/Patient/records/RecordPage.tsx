@@ -1,8 +1,8 @@
 import { ChevronLeft, FileText } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import BackButton from "@/components/Common/BackButton";

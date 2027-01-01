@@ -1,4 +1,4 @@
-import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyState } from "@/components/Common/EmptyState";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ExternalLink, Monitor, Unlink } from "lucide-react";
@@ -31,6 +31,7 @@ import { RESULTS_PER_PAGE_LIMIT } from "@/common/constants";
 
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
+import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 import AssociateDeviceSheet from "@/pages/Encounters/AssociateDeviceSheet";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import deviceApi from "@/types/device/deviceApi";
@@ -48,7 +49,7 @@ export const EncounterDevicesTab = () => {
 
   const limit = RESULTS_PER_PAGE_LIMIT;
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["devices", facilityId, patientId, page, limit],
     queryFn: query(deviceApi.list, {
       pathParams: { facility_id: facilityId },
@@ -74,6 +75,9 @@ export const EncounterDevicesTab = () => {
       },
     });
 
+  if (isError && !data) {
+    return <ClinicalListError isFetching={isFetching} onRetry={refetch} />;
+  }
   return (
     <div className="space-y-6">
       {isLoading ? (

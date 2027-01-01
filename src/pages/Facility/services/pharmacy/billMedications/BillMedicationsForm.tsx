@@ -1,4 +1,4 @@
-import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyState } from "@/components/Common/EmptyState";
 import { Form } from "@/components/ui/form";
 import useCurrentLocation from "@/pages/Facility/locations/utils/useCurrentLocation";
 import { BillMedicationsFooter } from "@/pages/Facility/services/pharmacy/billMedications/BillMedicationsFooter";

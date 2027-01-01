@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyState } from "@/components/Common/EmptyState";
 import { Input } from "@/components/ui/input";
 
 import Page from "@/components/Common/Page";

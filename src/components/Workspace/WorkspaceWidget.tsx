@@ -2,8 +2,8 @@ import { Blocks, ShieldAlert } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { PluginErrorBoundary } from "@/components/Common/PluginErrorBoundary";

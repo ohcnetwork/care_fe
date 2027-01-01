@@ -23,7 +23,7 @@ import { ObservationStatus } from "@/types/emr/observation/observation";
 import observationApi from "@/types/emr/observation/observationApi";
 import query from "@/Utils/request/query";
 
-import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyState } from "@/components/Common/EmptyState";
 import { FileExclamationPointIcon } from "lucide-react";
 import { ObservationDetailContent } from "./ObservationDetailContent";
 import {

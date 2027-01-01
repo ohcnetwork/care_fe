@@ -33,7 +33,7 @@ import useBreakpoints from "@/hooks/useBreakpoints";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { formatName } from "@/Utils/utils";
 import { ButtonLink } from "@/components/Common/ButtonLink";
-import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyState } from "@/components/Common/EmptyState";
 import { Input } from "@/components/ui/input";
 import { FacilityBareMinimum } from "@/types/facility/facility";
 import { Organization, getOrgLabel } from "@/types/organization/organization";

@@ -28,7 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { ProductKnowledgeSelect } from "@/pages/Facility/services/inventory/ProductKnowledgeSelect";
 
-import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyState } from "@/components/Common/EmptyState";
 import { Separator } from "@/components/ui/separator";
 import UpsertLimitCallout from "@/pages/Facility/services/inventory/externalSupply/components/UpsertLimitCallout";
 import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";

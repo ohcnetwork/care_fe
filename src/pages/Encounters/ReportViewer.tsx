@@ -34,9 +34,9 @@ import {
   PERMISSION_LIST_TEMPLATE,
 } from "@/common/Permissions";
 import BackButton from "@/components/Common/BackButton";
+import { EmptyState } from "@/components/Common/EmptyState";
 import Loading from "@/components/Common/Loading";
 import Page from "@/components/Common/Page";
-import { EmptyState } from "@/components/ui/empty-state";
 import { usePermissions } from "@/context/PermissionContext";
 import { cn } from "@/lib/utils";
 import { useCurrentFacilitySilently } from "@/pages/Facility/utils/useCurrentFacility";

@@ -34,6 +34,7 @@ import {
 import React, { useEffect, useState } from "react";
 
 import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
+import { EmptyState } from "@/components/Common/EmptyState";
 import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 import { ClinicalListError } from "@/components/Patient/Common/ClinicalListError";
 import {
@@ -41,7 +42,6 @@ import {
   isWithinEditWindow,
 } from "@/components/QuestionnaireV2/fill/editResponse";
 import { RegisteredGroupAnswerView } from "@/components/QuestionnaireV2/groups/RegisteredGroupAnswerView";
-import { EmptyState } from "@/components/ui/empty-state";
 import { useAuthContext } from "@/hooks/useAuthUser";
 import { HrefLink } from "@/lib/router/HrefLink";
 import { usePathname } from "@/lib/router/location";

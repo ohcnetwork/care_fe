@@ -14,8 +14,8 @@ import {
 
 import { formatDateTime } from "@/Utils/utils";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { FileExclamationPointIcon } from "lucide-react";
 import {
   ResolvedObservationEntry,

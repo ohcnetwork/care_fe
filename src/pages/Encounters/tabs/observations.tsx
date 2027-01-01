@@ -2,8 +2,8 @@ import { format } from "date-fns";
 import { Activity, ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 
 import { cn } from "@/lib/utils";
 

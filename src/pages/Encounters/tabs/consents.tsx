@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { isPast } from "date-fns";
-import { List, Search } from "lucide-react";
+import { FileCheck, List, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -16,7 +16,7 @@ import { consentListSearch } from "@/lib/router/search/encounter";
 
 import query from "@/Utils/request/query";
 import { formatDateTime } from "@/Utils/utils";
-import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyState } from "@/components/Common/EmptyState";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { buildEncounterUrl } from "@/pages/Encounters/utils/utils";
 import { ConsentModel } from "@/types/consent/consent";
@@ -207,7 +207,7 @@ export const EncounterConsentsTab = () => {
 
       {!filteredConsents || filteredConsents.length === 0 ? (
         <EmptyState
-          icon={<List aria-hidden="true" />}
+          icon={<FileCheck aria-hidden="true" />}
           title={t("no_consent_found")}
           description={t("no_consent_description")}
         />

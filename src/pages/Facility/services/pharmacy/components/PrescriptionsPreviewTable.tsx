@@ -1,4 +1,5 @@
 import { ButtonLink } from "@/components/Common/ButtonLink";
+import { EmptyState } from "@/components/Common/EmptyState";
 import { MedicationDosageSummary } from "@/components/Medicine/MedicationDosageSummary";
 import { formatTotalUnits } from "@/components/Medicine/utils";
 import TagBadge from "@/components/Tags/TagBadge";
@@ -10,7 +11,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Markdown } from "@/components/ui/markdown";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";

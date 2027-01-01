@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -21,7 +22,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 
 import { getPermissions } from "@/common/Permissions";

@@ -7,10 +7,10 @@ import { useQueryParams } from "@/lib/router/queryParams";
 import { deviceShowSearch } from "@/lib/router/search/settings";
 import { cn } from "@/lib/utils";
 
+import { EmptyState } from "@/components/Common/EmptyState";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 import {
   ExpandableText,
   ExpandableTextContent,
