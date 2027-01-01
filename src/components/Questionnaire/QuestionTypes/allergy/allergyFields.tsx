@@ -122,7 +122,8 @@ export function CategorySelect({
 }: FieldSelectProps<AllergyCategory> & {
   invalid?: boolean;
   open?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  /** `escaped`: closed with Esc, wherever focus was. */
+  onOpenChange?: (open: boolean, escaped: boolean) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -132,7 +133,9 @@ export function CategorySelect({
       onValueChange={(category) => category && onChange(category)}
       disabled={disabled}
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next, details) =>
+        onOpenChange?.(next, details.reason === "escape-key")
+      }
     >
       <SelectTrigger
         data-field="category"

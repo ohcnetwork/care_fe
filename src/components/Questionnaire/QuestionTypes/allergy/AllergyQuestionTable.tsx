@@ -354,11 +354,19 @@ export function AllergyQuestionTable({
               flashing={flashKey === key}
               onActivate={() => setActiveKey(key)}
               categoryOpen={categoryOpenKey === key}
-              onCategoryOpenChange={(open) => {
+              onCategoryOpenChange={(open, escaped) => {
                 if (open) return;
+                const opened = categoryOpenKey === key;
                 // Closing the list a new row opened: back to the search
                 // once chosen, the row staying active; otherwise left here.
                 setCategoryOpenKey(null);
+                // Esc on that list leaves the row even when the list never
+                // took focus (still in the search), where the table's own
+                // Esc handling doesn't see the key.
+                if (opened && escaped) {
+                  setActiveKey(null);
+                  onLeave();
+                }
               }}
               onUpdate={(updates) => {
                 onUpdate(index, updates);
@@ -421,7 +429,7 @@ function AllergyTableRow({
   flashing: boolean;
   onActivate: () => void;
   categoryOpen: boolean;
-  onCategoryOpenChange: (open: boolean) => void;
+  onCategoryOpenChange: (open: boolean, escaped: boolean) => void;
   onUpdate: (updates: Partial<AllergyIntoleranceRequest>) => void;
   onRemove: () => void;
 }) {
@@ -510,9 +518,9 @@ function AllergyTableRow({
                 disabled={disabled}
                 invalid={categoryMissing && !allergy.category}
                 open={categoryOpen || categoryListOpen}
-                onOpenChange={(open) => {
+                onOpenChange={(open, escaped) => {
                   setCategoryListOpen(open);
-                  if (!open) onCategoryOpenChange(false);
+                  if (!open) onCategoryOpenChange(false, escaped);
                 }}
               />
               {categoryMissing && !allergy.category && (
