@@ -75,9 +75,6 @@ export const EncounterDevicesTab = () => {
       },
     });
 
-  if (isError && !data) {
-    return <ClinicalListError isFetching={isFetching} onRetry={refetch} />;
-  }
   return (
     <div className="space-y-6">
       {isLoading ? (
@@ -86,7 +83,9 @@ export const EncounterDevicesTab = () => {
         <div className="space-y-6">
           <Card className="overflow-hidden [&_[data-slot=table-container]]:rounded-none [&_[data-slot=table-container]]:border-0">
             <CardContent className="p-0">
-              {data?.results?.length ? (
+              {isError && !data ? (
+                <ClinicalListError isFetching={isFetching} onRetry={refetch} />
+              ) : data?.results?.length ? (
                 <Table className="w-full overflow-x-auto whitespace-nowrap">
                   <TableHeader className="bg-gray-50">
                     <TableRow>
