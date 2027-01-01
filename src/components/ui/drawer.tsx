@@ -76,6 +76,10 @@ const drawerHeightClasses = {
     "data-[swipe-axis=y]:h-[calc(80dvh+var(--drawer-keyboard-inset,0px))] data-[swipe-axis=y]:max-h-[min(calc(36rem+var(--drawer-keyboard-inset,0px)),calc(100dvh-env(safe-area-inset-top,0px)-1rem))]",
   child:
     "data-[swipe-axis=y]:h-[calc(70dvh+var(--drawer-keyboard-inset,0px))] data-[swipe-axis=y]:max-h-[min(calc(32rem+var(--drawer-keyboard-inset,0px)),calc(100dvh-env(safe-area-inset-top,0px)-1rem))]",
+  // A full-height work surface: up to 1rem below the safe area, the most the
+  // other heights allow, instead of the default 6rem of page above it. The
+  // content's room is the panel less the 0.75rem swipe handle.
+  full: "data-[swipe-axis=y]:h-[calc(100dvh-env(safe-area-inset-top,0px)-1rem)] data-[swipe-axis=y]:max-h-[calc(100dvh-env(safe-area-inset-top,0px)-1rem)] [--drawer-content-top-room:1.75rem]",
 } as const;
 
 type DrawerHeight = keyof typeof drawerHeightClasses;
@@ -83,9 +87,10 @@ type DrawerHeight = keyof typeof drawerHeightClasses;
 // A drawer focuses its popup, not the search field inside it. On iOS the keyboard
 // only opens if the field is focused while the tap is still being handled, which
 // is when the content mounts (what native autoFocus relies on) and not Base UI's
-// deferred initial focus. Mark a field with data-autofocus to opt in.
+// deferred initial focus. Mark a field with data-autofocus to opt in, or
+// data-autofocus="false" to opt a search field out.
 const DRAWER_AUTOFOCUS_SELECTOR =
-  '[data-autofocus], [data-slot="command-input"], input[role="combobox"]';
+  ':is([data-autofocus], [data-slot="command-input"], input[role="combobox"]):not([data-autofocus="false"])';
 
 function focusDrawerSearchInput(popup: HTMLElement | null) {
   if (!popup) return;
@@ -569,7 +574,7 @@ function DrawerContent({
                     "flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain rounded-[inherit]",
                     // Callers override the popup's max-height, so the room left
                     // above the keyboard is enforced on the content instead.
-                    "group-data-[swipe-axis=y]/drawer-popup:max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-env(safe-area-inset-top,0px)-3rem)]",
+                    "group-data-[swipe-axis=y]/drawer-popup:max-h-[calc(100dvh-var(--drawer-keyboard-inset,0px)-env(safe-area-inset-top,0px)-var(--drawer-content-top-room,3rem))]",
                     // Max-height follows the keyboard inset without a transition:
                     // Base UI measures right after setting the inset, and a
                     // half-grown layout reads as overlap it pads for.
@@ -620,7 +625,9 @@ function DrawerHeader({
       )}
       {...props}
     >
-      <div>{children}</div>
+      {/* Takes the room beside the close button, so a long title or a
+          truncating control inside it uses that room before it cuts off. */}
+      <div className="min-w-0 flex-1">{children}</div>
       {showCloseButton && (
         <DrawerClose asChild>
           <Button variant="ghost" size="icon">

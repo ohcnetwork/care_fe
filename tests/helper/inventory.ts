@@ -507,6 +507,8 @@ export async function seedStock(
     price?: string | null;
     purchasePrice?: string;
     facilityId?: string;
+    /** Product knowledge category slug. */
+    category?: string;
   } = {},
 ): Promise<SeededStock> {
   const facilityId = opts.facilityId ?? getFacilityId();
@@ -540,6 +542,7 @@ export async function seedStock(
       names: [],
       storage_guidelines: [],
       definitional: null,
+      category: opts.category,
     },
   );
   const price = opts.price === undefined ? "10" : opts.price;

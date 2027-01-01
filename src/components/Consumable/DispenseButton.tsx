@@ -1,12 +1,7 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-
-import careConfig from "@careConfig";
-
-import { LocationSelectorDialog } from "@/components/ui/sidebar/facility/location/location-switcher";
 
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import { buildEncounterUrl } from "@/pages/Encounters/utils/utils";
@@ -14,8 +9,6 @@ import { createAndIssueInvoice } from "@/pages/Facility/services/pharmacy/utils/
 import usePatientDefaultBillingAccount from "@/types/billing/account/hooks/useDefaultBillingAccount";
 import { ChargeItemRead } from "@/types/billing/chargeItem/chargeItem";
 import { InvoiceCreate } from "@/types/billing/invoice/invoice";
-import { LocationRead } from "@/types/location/location";
-import { getLocationPath } from "@/types/location/utils";
 
 import DispenseDrawer from "./DispenseDrawer";
 
@@ -31,8 +24,6 @@ export const DispenseButton = ({
   facilityId: string;
 }) => {
   const { t } = useTranslation();
-  const [location, setLocation] = useState<LocationRead | undefined>(undefined);
-  const [showDrawer, setShowDrawer] = useState(false);
   const { selectedEncounter } = useEncounter();
   const queryClient = useQueryClient();
 
@@ -42,12 +33,13 @@ export const DispenseButton = ({
       facilityId,
     });
 
-  const { mutate: issueInvoice } = useMutation({
+  const { mutate: issueInvoice, isPending: isIssuingInvoice } = useMutation({
     mutationFn: (data: Pick<InvoiceCreate, "account" | "charge_items">) =>
       createAndIssueInvoice(facilityId, data),
     onSuccess: (invoice) => {
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
       toast.success(t("invoice_issued_successfully"));
+      setOpen(false);
       if (!selectedEncounter) return;
       const sourceUrl = buildEncounterUrl(
         selectedEncounter.patient.id,
@@ -60,60 +52,32 @@ export const DispenseButton = ({
     },
   });
 
-  const handleLocationSelect = (selectedLocation: LocationRead) => {
-    setLocation(selectedLocation);
-    setOpen(false);
-    setShowDrawer(true);
+  /** Invoices the charge items to the patient's open account. Without one,
+   *  the automatic invoice after a dispense is skipped quietly; the manual
+   *  action says why nothing happened. */
+  const invoice = async (chargeItems: ChargeItemRead[], manual = false) => {
+    const accountId = account?.id ?? (await refetchAccount()).data?.id;
+    if (!accountId) {
+      if (manual) toast.error(t("dispense_no_billing_account"));
+      return;
+    }
+    issueInvoice({
+      account: accountId,
+      charge_items: chargeItems.map((item) => item.id),
+    });
   };
 
+  if (!selectedEncounter) return null;
+
   return (
-    <>
-      <LocationSelectorDialog
-        facilityId={selectedEncounter?.facility.id || ""}
-        location={location}
-        setLocation={setLocation}
-        open={open}
-        setOpen={setOpen}
-        navigateUrl={undefined}
-        myLocations={true}
-        onLocationSelect={handleLocationSelect}
-      />
-
-      {location && selectedEncounter && (
-        <DispenseDrawer
-          open={showDrawer}
-          onOpenChange={(isOpen: boolean) => {
-            setShowDrawer(isOpen);
-            if (!isOpen) {
-              setLocation(undefined);
-            }
-          }}
-          patientId={selectedEncounter.patient.id}
-          encounterId={selectedEncounter.id}
-          selectedLocation={{
-            ...location,
-            path: getLocationPath(location),
-          }}
-          onDispenseComplete={async (chargeItems: ChargeItemRead[]) => {
-            setShowDrawer(false);
-            setLocation(undefined);
-
-            if (
-              careConfig.enableAutoInvoiceAfterDispense &&
-              chargeItems.length > 0
-            ) {
-              const accountId =
-                account?.id ?? (await refetchAccount()).data?.id;
-              if (accountId) {
-                issueInvoice({
-                  account: accountId,
-                  charge_items: chargeItems.map((item) => item.id),
-                });
-              }
-            }
-          }}
-        />
-      )}
-    </>
+    <DispenseDrawer
+      open={open}
+      onOpenChange={setOpen}
+      patientId={selectedEncounter.patient.id}
+      encounterId={selectedEncounter.id}
+      onDispenseComplete={(chargeItems) => invoice(chargeItems)}
+      onCreateInvoice={(chargeItems) => invoice(chargeItems, true)}
+      isCreatingInvoice={isIssuingInvoice}
+    />
   );
 };

@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { type LucideIcon, Plus } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { fieldTriggerLayout } from "@/components/ui/field-trigger-styles";
@@ -41,10 +41,13 @@ export function AddConditionTrigger({
  */
 export function AddConditionField({
   id,
+  icon: Icon = Plus,
   children,
 }: {
   /** On the frame: the picker's input carries an id of its own. */
   id?: string;
+  /** The lead icon; a search narrowed by a filter shows a search icon. */
+  icon?: LucideIcon;
   children: ReactNode;
 }) {
   return (
@@ -58,7 +61,7 @@ export function AddConditionField({
         "has-disabled:pointer-events-none has-disabled:opacity-50",
       )}
     >
-      <Plus aria-hidden="true" className="size-4 shrink-0 text-primary" />
+      <Icon aria-hidden="true" className="size-4 shrink-0 text-primary" />
       {children}
     </div>
   );
