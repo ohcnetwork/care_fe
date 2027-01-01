@@ -1,4 +1,11 @@
-import { ChevronDown, ChevronLeft, ChevronUp, Lock, Plus } from "lucide-react";
+import {
+  CalendarIcon,
+  ChevronDown,
+  ChevronLeft,
+  ChevronUp,
+  Lock,
+  Plus,
+} from "lucide-react";
 import {
   type ComponentProps,
   Fragment,
@@ -14,8 +21,14 @@ import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useDateLabel } from "@/components/ui/date-picker-parts";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  fieldTriggerLayout,
+  fieldTriggerSurface,
+  triggerFocus,
+} from "@/components/ui/field-trigger-styles";
 import {
   Item,
   ItemContent,
@@ -30,13 +43,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { StickyAddBar } from "@/components/Questionnaire/QuestionTypes/StickyAddBar";
 import { AddConditionTrigger } from "@/components/Questionnaire/QuestionTypes/condition/AddConditionTrigger";
 import { ConditionActionsMenu } from "@/components/Questionnaire/QuestionTypes/condition/ConditionActionsMenu";
-import {
-  DatePresetPicker,
-  SettingRow,
-  datePresets,
-  shortDate,
-} from "@/components/Questionnaire/QuestionTypes/condition/DrawerPickers";
-import { formatOnsetDate } from "@/components/Questionnaire/QuestionTypes/condition/conditionDisplay";
+import { DatePresetPicker } from "@/components/Questionnaire/QuestionTypes/condition/DrawerPickers";
 import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import { formatDateTime, parseLocalDate } from "@/Utils/utils";
@@ -511,7 +518,7 @@ function AllergyCard({
   /** Receives the card's leave guard, so a swipe or Esc close is held too. */
   leaveRef: Ref<(leave: () => void) => () => void>;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const id = useId();
   const saved = !!allergy.id;
   const enteredInError = allergy.verification_status === "entered_in_error";
@@ -519,9 +526,7 @@ function AllergyCard({
   const [warned, setWarned] = useState(false);
   const [occurrenceOpen, setOccurrenceOpen] = useState(false);
   const occurrence = parseLocalDate(allergy.last_occurrence);
-  const occurrencePreset = datePresets(t, i18n.language).find(
-    (preset) => preset.value === allergy.last_occurrence,
-  );
+  const formatDate = useDateLabel();
   const showCategoryError = (categoryMissing || warned) && !allergy.category;
   // The first try to leave a new allergy without a category keeps the card
   // open and points at the field; a second try leaves (submit still checks).
@@ -673,32 +678,34 @@ function AllergyCard({
           render={(status) => t(status)}
         />
 
-        <SettingRow
-          label={t("occurrence")}
-          disabled={disabled}
-          className="mb-1"
-          value={
-            // A quick pick reads as it does in the picker: "1 week ago · 25 Dec".
-            occurrence ? (
-              occurrencePreset ? (
-                <>
-                  {occurrencePreset.label}
-                  <span className="font-normal text-muted-foreground">
-                    {" · "}
-                    {shortDate(occurrence, i18n.language)}
-                  </span>
-                </>
-              ) : (
-                formatOnsetDate(occurrence, i18n.language)
-              )
-            ) : (
-              <span className="font-normal text-placeholder-foreground">
-                {t("select_date")}
-              </span>
-            )
-          }
-          onClick={() => setOccurrenceOpen(true)}
-        />
+        <div className="flex flex-col gap-1.5 border-t px-1 pt-3 pb-4">
+          <span
+            id={`${id}-occurrence`}
+            className="text-sm text-muted-foreground"
+          >
+            {t("occurrence")}
+          </span>
+          {/* Looks like the date field; the picker opens in a nested drawer. */}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-labelledby={`${id}-occurrence ${id}-occurrence-value`}
+            disabled={disabled}
+            onClick={() => setOccurrenceOpen(true)}
+            className={cn(
+              fieldTriggerLayout,
+              fieldTriggerSurface,
+              triggerFocus,
+              "w-full justify-start font-normal",
+              !occurrence && "text-placeholder-foreground",
+            )}
+          >
+            <CalendarIcon aria-hidden="true" className="size-4 shrink-0" />
+            <span id={`${id}-occurrence-value`} className="truncate">
+              {occurrence ? formatDate(occurrence) : t("select_date")}
+            </span>
+          </button>
+        </div>
 
         <div className="border-t px-1 pt-3">
           <Label

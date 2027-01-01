@@ -412,7 +412,7 @@ test.describe("mobile", () => {
       .toBe("2026-12-15");
     await expect(
       card.getByRole("button", { name: /^Occurrence/ }),
-    ).toContainText("Yesterday");
+    ).toContainText(/Dec 15|15 Dec/);
 
     await card.getByRole("button", { name: /^Occurrence/ }).click();
     await page
