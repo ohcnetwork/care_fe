@@ -8,7 +8,11 @@ import { getFacilityId } from "tests/support/facilityId";
 import { getPatientId } from "tests/support/patientId";
 import { expect, test } from "tests/test";
 
-test.use({ storageState: "tests/.auth/user.json" });
+test.use({
+  storageState: "tests/.auth/user.json",
+  // playwright.config.ts blocks service workers; this spec registers one.
+  serviceWorkers: "allow",
+});
 
 test.describe("Clear Cache in profile successfully", () => {
   test("should clear caches and unregister service workers", async ({
