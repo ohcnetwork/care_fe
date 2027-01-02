@@ -56,6 +56,12 @@ test.describe("Find and print a dispense order", () => {
         page.getByRole("heading", { name: patient.name }),
       ).toBeVisible();
     });
+
+    await test.step("Back returns to the list", async () => {
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await expect(page).toHaveURL(dispenseOrdersPath(patient, "pending"));
+      await expect(row).toHaveCount(1);
+    });
   });
 
   test("prints a completed order", async ({ page }) => {

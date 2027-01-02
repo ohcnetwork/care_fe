@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { createDepartment } from "tests/helper/facilitySeed";
-import { expectToast } from "tests/helper/ui";
+import { expectAndDismissToast, expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 import { expect, test, type Page } from "tests/test";
 
@@ -58,11 +58,9 @@ test.describe("Department/Team Creation", () => {
   }
 
   async function verifyOrganizationCreated(page: Page) {
-    await expect(
-      page
-        .locator("li[data-sonner-toast]")
-        .getByText("Organization created successfully"),
-    ).toBeVisible({ timeout: 10000 });
+    // Close the toast, so the next creation's check can't match this one
+    // (both read the same text).
+    await expectAndDismissToast(page, "Organization created successfully");
   }
 
   async function createOrganization(
@@ -233,9 +231,10 @@ test.describe("Department/Team Creation", () => {
 
     await createOrganization(page, departmentName, "Department", description);
 
-    await page
-      .getByRole("searchbox", { name: "Search departments..." })
-      .fill(departmentName);
+    const search = page.getByRole("searchbox", {
+      name: "Search departments...",
+    });
+    await search.fill(departmentName);
     await page
       .getByRole("list", { name: "Search departments..." })
       .getByRole("button", { name: departmentName })
@@ -244,16 +243,9 @@ test.describe("Department/Team Creation", () => {
     await expect(
       page.getByRole("heading", { name: departmentName }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("searchbox", { name: "Search departments..." }),
-    ).toHaveValue("");
-  });
+    await expect(search).toHaveValue("");
 
-  test("Tree search shows a message when nothing matches", async ({ page }) => {
-    await page
-      .getByRole("searchbox", { name: "Search departments..." })
-      .fill(faker.string.uuid());
-
+    await search.fill(faker.string.uuid());
     await expect(page.getByText("No departments found")).toBeVisible();
   });
 

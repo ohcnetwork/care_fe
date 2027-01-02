@@ -1,12 +1,4 @@
 import { faker } from "@faker-js/faker";
-import {
-  type APIRequestContext,
-  expect,
-  type Locator,
-  type Page,
-  type Request,
-  test,
-} from "@playwright/test";
 import { createDevice } from "tests/helper/facilitySeed";
 import {
   draftFormNoteText,
@@ -26,6 +18,14 @@ import {
 import { apiRequest } from "tests/helper/roleUser";
 import { expectToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
+import {
+  type APIRequestContext,
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+  test,
+} from "tests/test";
 
 /**
  * Using a form on each of the five subjects a form can be filled for
