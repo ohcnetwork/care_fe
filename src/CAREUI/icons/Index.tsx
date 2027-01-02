@@ -32,23 +32,34 @@ const IconIndex: React.FC = () => {
         onChange={(e) => setSearchTerm(e.target.value)}
       />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-        {filteredIcons.map((iconName) => (
-          <div
-            key={iconName}
-            className="flex flex-col items-center rounded-lg border border-gray-200 bg-white p-4 shadow-xs"
+        {filteredIcons.length === 0 ? (
+          <p
+            role="status"
+            className="col-span-full py-12 text-center text-gray-500"
           >
-            <CareIcon icon={iconName as IconName} className="mb-2 text-3xl" />
-            <span className="mb-2 text-sm font-medium">{iconName}</span>
-            <Button
-              variant="ghost"
-              type="button"
-              onClick={() => copyToClipboard(`<CareIcon icon="${iconName}" />`)}
-              className="h-auto rounded bg-gray-100 px-2 py-1 text-xs transition duration-150 ease-in-out hover:bg-gray-200"
+            {t("no_icons_found")}
+          </p>
+        ) : (
+          filteredIcons.map((iconName) => (
+            <div
+              key={iconName}
+              className="flex flex-col items-center rounded-lg border border-gray-200 bg-white p-4 shadow-xs"
             >
-              {t("copy_jsx")}
-            </Button>
-          </div>
-        ))}
+              <CareIcon icon={iconName as IconName} className="mb-2 text-3xl" />
+              <span className="mb-2 text-sm font-medium">{iconName}</span>
+              <Button
+                variant="ghost"
+                type="button"
+                onClick={() =>
+                  copyToClipboard(`<CareIcon icon="${iconName}" />`)
+                }
+                className="h-auto rounded bg-gray-100 px-2 py-1 text-xs transition duration-150 ease-in-out hover:bg-gray-200"
+              >
+                {t("copy_jsx")}
+              </Button>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );
