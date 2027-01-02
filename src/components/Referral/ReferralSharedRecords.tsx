@@ -166,10 +166,24 @@ function SharedRecordRow({
   );
   const viewerUrlQuery = useCallback(
     (viewed: { id: string }): ViewerUrlQuery => ({
-      queryKey: ["referral-file-url", viewed.id, fileUrl],
-      queryFn: async () => fileUrl ?? "",
+      queryKey: ["referral-file-url", attachment.id, viewed.id],
+      // Resolves the record again for a fresh signed link, so Try Again can
+      // renew an expired one. The viewer shows its own error; an expired
+      // session still goes to the session-expired page.
+      queryFn: async () => {
+        const fresh = await callApi(referralResourceApi.resolve, {
+          pathParams: {
+            referralId: attachment.referral,
+            resourceId: attachment.id,
+          },
+          silent: (res) => res.status !== 401,
+        });
+        const resource =
+          fresh.resource_type === "file_upload" ? fresh.resource : undefined;
+        return resource?.read_signed_url || resource?.signed_url || "";
+      },
     }),
-    [fileUrl],
+    [attachment.referral, attachment.id],
   );
   const unavailable = resolved.isError || (isFile && !!file && !fileUrl);
   const hasNativeCard =

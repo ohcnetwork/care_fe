@@ -10,8 +10,12 @@ import { FileTypeIcon } from "@/components/Files/FileViewer/FileTypeIcon";
 
 const BAR_COUNT = 96;
 const SPEEDS = [1, 1.25, 1.5, 2];
-// Larger recordings skip the waveform rather than decode the whole file.
+// Larger or longer recordings skip the waveform rather than decode it all.
 const MAX_WAVEFORM_BYTES = 30 * 1024 * 1024;
+const MAX_WAVEFORM_SECONDS = 15 * 60;
+// Peaks need no fidelity: decoding at a low rate keeps the decoded audio
+// small (15 minutes of stereo is under 60 MB).
+const WAVEFORM_SAMPLE_RATE = 8000;
 
 const formatTime = (seconds: number) => {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -19,10 +23,15 @@ const formatTime = (seconds: number) => {
   return `${minutes}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 };
 
-/** Loudness peaks of the recording, 0 to 1, or null when it can't be read. */
-function useWaveform(url: string) {
+/**
+ * Loudness peaks of the recording, 0 to 1, or null when it can't be read.
+ * Waits for the duration, so a long recording is never decoded.
+ */
+function useWaveform(url: string, duration: number) {
   const [peaks, setPeaks] = useState<number[] | null>(null);
+  const decodable = duration > 0 && duration <= MAX_WAVEFORM_SECONDS;
   useEffect(() => {
+    if (!decodable) return;
     const controller = new AbortController();
     (async () => {
       try {
@@ -31,7 +40,7 @@ function useWaveform(url: string) {
         if (!response.ok || !length || Number(length) > MAX_WAVEFORM_BYTES) {
           return;
         }
-        const context = new OfflineAudioContext(1, 1, 44100);
+        const context = new OfflineAudioContext(1, 1, WAVEFORM_SAMPLE_RATE);
         const buffer = await context.decodeAudioData(
           await response.arrayBuffer(),
         );
@@ -53,7 +62,7 @@ function useWaveform(url: string) {
       }
     })();
     return () => controller.abort();
-  }, [url]);
+  }, [url, decodable]);
   return peaks;
 }
 
@@ -75,7 +84,7 @@ export default function AudioView({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
-  const peaks = useWaveform(url);
+  const peaks = useWaveform(url, duration);
   const progress = duration ? currentTime / duration : 0;
 
   const seekTo = (seconds: number) => {
