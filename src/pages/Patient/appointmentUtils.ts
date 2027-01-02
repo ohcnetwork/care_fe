@@ -58,10 +58,13 @@ export async function shareAppointment(
   if (navigator.share) {
     try {
       await navigator.share({ title: t("appointment"), text });
-    } catch {
-      // The user closed the share sheet.
+      return;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        // The user closed the share sheet.
+        return;
+      }
     }
-    return;
   }
   await navigator.clipboard.writeText(text);
   toast.success(t("copied_to_clipboard"));
