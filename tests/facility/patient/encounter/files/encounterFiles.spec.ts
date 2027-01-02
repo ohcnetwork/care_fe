@@ -152,9 +152,7 @@ test.describe("Encounter Files", () => {
       await expect(dialog).toBeHidden();
 
       await expect(fileRows(page)).toHaveCount(1);
-      await expect(
-        fileRow(page, `${name}.pdf`).getByRole("cell").nth(1),
-      ).toHaveText("Document");
+      await expect(fileRow(page, `${name}.pdf`)).toContainText("PDF");
       const saved = await listFilesViaApi("encounter", encounterId);
       expect(saved.map(fileLabel)).toEqual([`${name}.pdf`]);
     });

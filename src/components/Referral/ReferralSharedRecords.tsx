@@ -25,11 +25,20 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import FilePreviewDialog from "@/components/Common/FilePreviewDialog";
+import { FileViewer } from "@/components/Files/FileViewer/FileViewer";
+import { ViewerUrlQuery } from "@/components/Files/FileViewer/types";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -151,6 +160,31 @@ function SharedRecordRow({
       : (file?.name ?? title);
   const fileName = extension ? `${baseFileName}.${extension}` : baseFileName;
   const fileDate = file?.created_date ?? attachment.created_date;
+  const viewerFiles = useMemo(
+    () => (file ? [{ ...file, name: baseFileName, extension }] : []),
+    [file, baseFileName, extension],
+  );
+  const viewerUrlQuery = useCallback(
+    (viewed: { id: string }): ViewerUrlQuery => ({
+      queryKey: ["referral-file-url", attachment.id, viewed.id],
+      // Resolves the record again for a fresh signed link, so Try Again can
+      // renew an expired one. The viewer shows its own error; an expired
+      // session still goes to the session-expired page.
+      queryFn: async () => {
+        const fresh = await callApi(referralResourceApi.resolve, {
+          pathParams: {
+            referralId: attachment.referral,
+            resourceId: attachment.id,
+          },
+          silent: (res) => res.status !== 401,
+        });
+        const resource =
+          fresh.resource_type === "file_upload" ? fresh.resource : undefined;
+        return resource?.read_signed_url || resource?.signed_url || "";
+      },
+    }),
+    [attachment.referral, attachment.id],
+  );
   const unavailable = resolved.isError || (isFile && !!file && !fileUrl);
   const hasNativeCard =
     !resolved.isError &&
@@ -287,21 +321,13 @@ function SharedRecordRow({
           {actions}
         </footer>
       )}
-      {preview && file && fileUrl && !unavailable && (
-        <FilePreviewDialog
-          show
+      {file && fileUrl && !unavailable && (
+        <FileViewer
+          open={preview}
           onClose={() => setPreview(false)}
-          file_state={{
-            open: true,
-            isImage,
-            name: baseFileName,
-            extension,
-            isZoomInDisabled: false,
-            isZoomOutDisabled: false,
-          }}
-          fileUrl={fileUrl}
-          downloadURL={fileUrl}
-          currentIndex={0}
+          files={viewerFiles}
+          fileId={file.id}
+          urlQuery={viewerUrlQuery}
         />
       )}
     </section>

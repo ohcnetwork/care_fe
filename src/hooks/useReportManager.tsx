@@ -20,16 +20,14 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-import FilePreviewDialog, {
-  StateInterface,
-} from "@/components/Common/FilePreviewDialog";
+import { FileViewer } from "@/components/Files/FileViewer/FileViewer";
+import { ViewerUrlQuery } from "@/components/Files/FileViewer/types";
 
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { QueryParams } from "@/Utils/request/types";
 import { ReportReadList, ReportType } from "@/types/emr/report/report";
 import reportApi from "@/types/emr/report/reportApi";
-import { FILE_EXTENSIONS, FileReadMinimal } from "@/types/files/file";
 
 export interface UseReportManagerOptions {
   associatingId: string;
@@ -64,18 +62,8 @@ export default function useReportManager({
   const [archiveReason, setArchiveReason] = useState("");
   const [archiveReasonError, setArchiveReasonError] = useState("");
 
-  // File preview state
-  const [fileState, setFileState] = useState<StateInterface>({
-    open: false,
-    isImage: false,
-    name: "",
-    extension: "",
-    isZoomInDisabled: false,
-    isZoomOutDisabled: false,
-  });
-  const [fileUrl, setFileUrl] = useState<string>("");
-  const [downloadURL, setDownloadURL] = useState<string>("");
-  const [currentIndex, setCurrentIndex] = useState<number>(-1);
+  // The report open in the file viewer.
+  const [viewingId, setViewingId] = useState<string | null>(null);
 
   // Fetch reports
   const {
@@ -108,41 +96,25 @@ export default function useReportManager({
     });
   };
 
-  // Get file extension from URL
-  const getExtension = (url: string) => {
-    const fileNameSplit = url.split("?")[0].split(".");
-    return fileNameSplit[fileNameSplit.length - 1].toLowerCase();
-  };
+  const urlQuery = useCallback(
+    (report: ReportReadList): ViewerUrlQuery => ({
+      queryKey: ["report-url", report.id],
+      queryFn: async () => {
+        // The viewer shows its own error, so no toast; an expired session
+        // still goes to the session-expired page.
+        const data = await query(reportApi.retrieveReport, {
+          pathParams: { id: report.id },
+          silent: (res) => res.status !== 401,
+        })({ signal: new AbortController().signal });
+        return data.read_signed_url;
+      },
+    }),
+    [],
+  );
 
-  // View file handler
   const viewFile = useCallback(
-    async (report: ReportReadList) => {
-      const index =
-        reportsData?.results?.findIndex((r) => r.id === report.id) ?? -1;
-      setCurrentIndex(index);
-      setFileUrl("");
-      setFileState((prev) => ({ ...prev, open: true }));
-
-      const data = await retrieveReport(report.id);
-      if (!data) return;
-
-      const signedUrl = data.read_signed_url;
-      const extension = getExtension(signedUrl);
-
-      setFileState({
-        open: true,
-        name: data.name,
-        extension,
-        isImage: FILE_EXTENSIONS.IMAGE.includes(
-          extension as (typeof FILE_EXTENSIONS.IMAGE)[number],
-        ),
-        isZoomInDisabled: false,
-        isZoomOutDisabled: false,
-      });
-      setDownloadURL(signedUrl);
-      setFileUrl(signedUrl);
-    },
-    [reportsData?.results],
+    (report: ReportReadList) => setViewingId(report.id),
+    [],
   );
 
   // Download file handler
@@ -168,17 +140,6 @@ export default function useReportManager({
     } catch {
       toast.error(t("file_download_failed"));
     }
-  };
-
-  // Handle file preview close
-  const handleFilePreviewClose = () => {
-    setDownloadURL("");
-    setFileState((prev) => ({
-      ...prev,
-      open: false,
-      isZoomInDisabled: false,
-      isZoomOutDisabled: false,
-    }));
   };
 
   // Archive report mutation
@@ -231,45 +192,19 @@ export default function useReportManager({
     });
   };
 
-  // Convert reports to format expected by FilePreviewDialog
-  const uploadedFiles = reportsData?.results?.map((report) => ({
-    id: report.id,
-    name: report.name,
-    extension: `.${report.extension}`,
-    associating_id: report.associating_id,
-    archived_by: report.archived_by,
-    archived_datetime: report.archived_datetime,
-    upload_completed: report.upload_completed,
-    is_archived: report.is_archived,
-    archive_reason: report.archive_reason,
-    created_date: report.created_date,
-    uploaded_by: report.uploaded_by,
-  })) as FileReadMinimal[] | undefined;
-
-  // Wrapper to adapt loadFile signature for FilePreviewDialog
-  const handleLoadFile = useCallback(
-    (file: FileReadMinimal) => {
-      const report = reportsData?.results?.find((r) => r.id === file.id);
-      if (report) {
-        viewFile(report);
-      }
-    },
-    [reportsData?.results, viewFile],
-  );
-
   // Dialogs
   const Dialogs = (
     <>
-      <FilePreviewDialog
-        show={fileState.open}
-        fileUrl={fileUrl}
-        file_state={fileState}
-        downloadURL={downloadURL}
-        uploadedFiles={uploadedFiles}
-        onClose={handleFilePreviewClose}
-        className="h-[80vh] w-full md:h-screen"
-        loadFile={handleLoadFile}
-        currentIndex={currentIndex}
+      <FileViewer
+        open={!!viewingId}
+        onClose={() => setViewingId(null)}
+        files={reportsData?.results ?? []}
+        fileId={viewingId}
+        urlQuery={urlQuery}
+        title={t("reports")}
+        onArchive={(report, reason) =>
+          archiveReportMutation({ reportId: report.id, archive_reason: reason })
+        }
       />
       <Dialog
         open={!!archiveDialogOpen}
